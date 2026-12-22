@@ -10,7 +10,7 @@ A command-line tool (`aimi`) and a web page that find the AI-generation markers 
 
 ## Development
 
-You need Node 24 LTS (`.nvmrc`).
+You need Node 24 LTS, 24.15 or later (`.nvmrc`).
 
 ```sh
 git clone --recurse-submodules https://github.com/Toms15/ai-media-inspector-tool.git
