@@ -6,7 +6,7 @@ A ticket is done when all of these hold:
 
 1. Work sits on a branch `<issue>-<slug>` from an up-to-date `main`; commits are conventional commits and carry no AI attribution.
 2. Every acceptance criterion of the ticket is covered by a test at the cheapest seam that can see it (see "Test budget" in `CODING_STANDARDS.md`). A criterion about tooling or documentation gets a direct check, reported in the PR, instead of a test. Later tickets' scope stays out.
-3. `npm run check` passes on Node 24 (typecheck and Vitest), and so does `npm run build` when the ticket touches the CLI, the web page or the build.
+3. `npm run check` passes on Node 24 (typecheck, Vitest and the page's Playwright test), and so does `npm run build` when the ticket touches the CLI, the web page or the build.
 4. A PR is open with `Closes #<issue>` and a table mapping each acceptance criterion to the test or check that verifies it, plus any decision the reviewer should weigh and anything that could not be verified in the environment. The PR carries no AI attribution and stays unmerged.
 5. CI on the PR's latest commit is green.
 6. Every process you started (dev server, watcher, browser) is stopped.
