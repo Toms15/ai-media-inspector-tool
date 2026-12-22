@@ -60,6 +60,28 @@ export class CheckedBytes {
     return this.#view.getUint32(offset, this.#littleEndian);
   }
 
+  /** As a bigint, since a number is not exact above 2^53. One that needs the 64th bit is Damage, as in the plugin. */
+  u64(offset: number): bigint {
+    this.#check(offset, 8);
+    const value = this.#view.getBigUint64(offset, this.#littleEndian);
+    if (value >= 2n ** 63n) throw new Damage(this.#reason);
+    return value;
+  }
+
+  /** A few bytes, such as a type, as text with one character per byte. */
+  text(offset: number, length: number): string {
+    let text = '';
+    for (const byte of this.slice(offset, length)) text += String.fromCharCode(byte);
+    return text;
+  }
+
+  /** The position of the first NUL from `offset` on, which must be there. */
+  indexOfNul(offset: number): number {
+    const position = this.#bytes.indexOf(0, offset);
+    if (position === -1) throw new Damage(this.#reason);
+    return position;
+  }
+
   #check(offset: number, length: number): void {
     if (offset < 0 || length < 0 || offset > this.length || length > this.length - offset) {
       throw new Damage(this.#reason);
