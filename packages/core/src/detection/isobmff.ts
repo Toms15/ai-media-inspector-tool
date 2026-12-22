@@ -1,3 +1,4 @@
+import { trimAscii } from '../domain/text.ts';
 import type { BoundedReader } from './bounded-reader.ts';
 import { CheckedBytes, concatBytes } from './bytes.ts';
 import { Damage } from './damage.ts';
@@ -39,8 +40,7 @@ const BRANDS: ReadonlySet<string> = new Set(
   'avif avis heic heix heim heis hevc hevx hevm hevs heif mif1 msf1'.split(' '),
 );
 
-/** An XMP item's content type, in any letter case and with white space around it. */
-const XMP_CONTENT_TYPE = /^[ \t\n\r\v]*application\/rdf\+xml[ \t\n\r\v]*$/i;
+const XMP_CONTENT_TYPE = 'application/rdf+xml';
 
 interface Box {
   readonly type: string;
@@ -211,8 +211,9 @@ function findItems(iinf: CheckedBytes): ReadonlyMap<number, ItemKind> {
     } else if (type === 'mime') {
       const nameEnd = infe.indexOfNul(typeStart + 4);
       const contentTypeEnd = infe.indexOfNul(nameEnd + 1);
-      const contentType = infe.text(nameEnd + 1, contentTypeEnd - nameEnd - 1);
-      if (XMP_CONTENT_TYPE.test(contentType)) kinds.set(id, 'xmp');
+      // Decoded in one go: it can be as long as the whole `meta` box.
+      const contentType = new TextDecoder('latin1').decode(infe.slice(nameEnd + 1, contentTypeEnd - nameEnd - 1));
+      if (trimAscii(contentType).toLowerCase() === XMP_CONTENT_TYPE) kinds.set(id, 'xmp');
     }
   }
 

@@ -68,7 +68,7 @@ export class CheckedBytes {
     return value;
   }
 
-  /** Bytes as text, one character per byte. */
+  /** A few bytes, such as a type, as text with one character per byte. */
   text(offset: number, length: number): string {
     let text = '';
     for (const byte of this.slice(offset, length)) text += String.fromCharCode(byte);
