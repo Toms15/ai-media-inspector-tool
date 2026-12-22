@@ -15,11 +15,11 @@ aimi scan photos            # the images that need a look, then the counts
 aimi scan --all photos a.jpg
 ```
 
-Folders are scanned with their subfolders. Hidden files and folders and symlinks inside them are skipped, and files that are not images are ignored. Texts are in Italian or English, following the system's language.
+Folders are scanned with their subfolders. Hidden files and folders and symlinks inside them are skipped, and files that are not images are ignored. Texts are in Italian or English, following `LC_ALL`, `LC_MESSAGES` or `LANG`.
 
 | Exit code | Meaning |
 | --- | --- |
-| 0 | No image is generated, edited, to review or in error. It never means "no AI" |
+| 0 | No image is generated, edited, to review or in error. It never means "no AI": unsupported images were not read, and they do not change the code |
 | 1 | At least one is, or a folder could not be read |
 | 2 | Usage error, such as a path that does not exist: nothing was scanned |
 | 130 | Interrupted with Ctrl-C, after a partial Report |
