@@ -24,8 +24,14 @@ const XMP =
   '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description ' +
   `xmlns:ext="http://iptc.org/std/Iptc4xmpExt/2008-02-29/" ext:DigitalSourceType="${GENERATED}"/></rdf:RDF>`;
 
-/** A TIFF block with the Software `GIMP`. */
-const TIFF = `MM\0\x2a${integer(8, 4)}${integer(1, 2)}${integer(0x0131, 2)}${integer(2, 2)}${integer(5, 4)}${integer(26, 4)}${integer(0, 4)}GIMP\0`;
+/** Where the Software value starts in a TIFF block built here. */
+const VALUE = 26;
+
+/** A TIFF block with only a Software value, of more than 4 bytes. */
+const tiff = (software: string): string =>
+  `MM\0\x2a${integer(8, 4)}${integer(1, 2)}${integer(0x0131, 2)}${integer(2, 2)}${integer(software.length, 4)}${integer(VALUE, 4)}${integer(0, 4)}${software}`;
+
+const TIFF = tiff('GIMP\0');
 
 const CLEAN = { status: 'generated', error: null };
 const NOTHING = { status: 'no_marker', signals: [], tool: null, error: null };
@@ -106,7 +112,7 @@ interface Item {
 
 interface Iloc {
   readonly version?: number;
-  /** Bytes of an extent's offset, of its length, of the item's base offset and of an extent's index. */
+  /** Bytes of an extent's offset, of its length, of the item's base offset and of an extent's index, which is never used. */
   readonly sizes?: readonly [number, number, number, number];
   readonly count?: number;
 }
@@ -122,7 +128,7 @@ const iloc = (items: Item[], { version = 1, sizes = [4, 4, 0, 0], count = items.
       integer(base, baseSize),
       integer(extents.length, 2),
       ...extents.map(
-        ([offset, length]) => '\0'.repeat(indexSize) + integer(offset, offsetSize) + integer(length, lengthSize),
+        ([offset, length]) => '\xff'.repeat(indexSize) + integer(offset, offsetSize) + integer(length, lengthSize),
       ),
     ].join(''),
   );
@@ -161,6 +167,7 @@ test.each([
   ['64-bit fields', LISTED + iloc([{ extents: WHOLE }], { sizes: [8, 8, 8, 8] })],
   ['a base offset and no other', LISTED + iloc([{ base: DATA, extents: [[0, XMP.length]] }], { sizes: [0, 4, 4, 0] })],
   ['several extents', LISTED + iloc([{ base: DATA, extents: [[0, 9], [9, XMP.length - 9]] }], { sizes: [4, 4, 8, 4] })],
+  ['iinf version 1', box('iinf', `\x01\0\0\0${integer(1, 4)}${infe()}`) + iloc([{ extents: WHOLE }])],
   ['iloc before iinf', iloc([{ extents: WHOLE }]) + LISTED],
   ['another case of the content type', iinf(infe({ contentType: ' Application/RDF+XML\t' })) + iloc([{ extents: WHOLE }])],
   ['a second box of a type, which does not count', LISTED + iloc([{ extents: WHOLE }]) + iinf()],
@@ -193,6 +200,7 @@ test.each([
   ['with an extent of unknown length', LISTED + iloc([{ extents: [...WHOLE, [DATA, 0]] }])],
   ['with no extents', LISTED + iloc([{ extents: [] }])],
   ['with fields that take no bytes', LISTED + iloc([{ extents: WHOLE }], { sizes: [0, 0, 0, 0] })],
+  ['after one whose extents have only an index', LISTED + iloc([{ id: 2, extents: WHOLE }, { extents: WHOLE }], { sizes: [0, 0, 0, 8] })],
   ['of another content type', iinf(infe({ contentType: 'text/plain' })) + iloc([{ extents: WHOLE }])],
   ['with no location', LISTED],
 ])('an item %s is skipped', async (_kind, metaBoxes) => {
@@ -251,6 +259,29 @@ test.each([
     error: 'partial_read',
     error_reason: 'damaged_structure',
   });
+});
+
+// The directory of this block is at 0x80, a byte that is replaced where it is read as text.
+const inner = `${integer(0, 4)}MM\0\x2a${integer(0x80, 4)}${'z'.repeat(0x78)}\0\0`;
+const outer = integer(0, 4) + tiff(inner);
+
+test.each([
+  ['a Software that is not UTF-8', webp(chunk('EXIF', tiff('Caf\xe9 1\0')))],
+  [
+    'a Software that covers another EXIF item',
+    heic(
+      outer,
+      iinf(infe({ type: 'Exif' }), infe({ id: 2, type: 'Exif' })),
+      iloc([{ extents: [[DATA, outer.length]] }, { id: 2, extents: [[DATA + 4 + VALUE, inner.length]] }]),
+    ),
+  ],
+])('a Buffer with %s is left as it was, and read as any other bytes', async (_value, bytes) => {
+  const buffer = Buffer.from(bytes, 'latin1');
+  const result = await detect(buffer);
+
+  expect(result).toMatchObject({ status: 'no_marker', error: null });
+  expect(result).toEqual(await detect(file(bytes)));
+  expect(buffer.equals(file(bytes))).toBe(true);
 });
 
 test('only the metadata of an image is read', async () => {
