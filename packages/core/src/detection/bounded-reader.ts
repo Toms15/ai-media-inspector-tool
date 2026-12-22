@@ -24,7 +24,9 @@ export class BoundedReader {
   #windowStart = 0;
 
   constructor(file: Blob | Uint8Array) {
-    this.#file = file;
+    // A Node `Buffer` is a Uint8Array whose `slice` shares its memory instead of
+    // copying it: a parser that changes its own copy would change the caller's file.
+    this.#file = file instanceof Uint8Array ? new Uint8Array(file.buffer, file.byteOffset, file.length) : file;
     this.size = file instanceof Uint8Array ? file.length : file.size;
   }
 
