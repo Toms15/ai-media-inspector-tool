@@ -1,0 +1,18 @@
+# The tool may add a Digital Source Type, to a copy by default and only to files named one by one
+
+Status: accepted (grilling of 2026-12-22), for version 1.1.0 of the tool
+
+A person who knows that an image was made or edited with AI, when the file does not say so, needs to record it in the file. The plugin does this (plugin ADR 0018), and the owner wants it here too. So the tool is not read-only, and must not be described as such; what stays true is that files never leave the computer. It ships after the first, read-only release, so that every written file can be checked with a detector already proven on the corpus.
+
+**The plugin's rules hold.** JPEG and PNG only; `generated` or `edited` only, plus an optional AI system name; it only adds. A file with an embedded C2PA manifest or a Remote manifest reference is refused, and so is a different value already present. The Detected status must be neither `generated` nor `edited`, with one exception: when the file already carries exactly the values asked for, there is nothing to write and that is a success.
+
+**A copy by default.** The Marked copy takes the suffix `-ai` (`photo-ai.jpg`). If that name is taken, the CLI refuses, so that running a command twice does not pile up copies. Only the CLI can change the source file, with `--in-place`, through a temporary file and a rename and without a backup. The web page only offers the copy as a download, because writing to local files is not available in every browser.
+
+**Files named one by one.** Each marking is a person's declaration about an image. The CLI takes file names, never a folder, and requires the origin; the web page marks one image at a time, from its details.
+
+**The same rules as the plugin, not the same bytes.** The corpus covers reading only, and two languages will not produce identical XML. The tool's own tests check that the written file is read back with the expected status, that everything else in it is unchanged, and that a refusal changes nothing. The new XMP text is inserted into the existing packet instead of rebuilding it, which needs no DOM library (ADR 0001).
+
+## Considered options
+
+- **A read-only tool**: simpler to explain and unable to damage a file, but it leaves people outside WordPress with no way to record what they know.
+- **Marking a whole folder**: faster, but one wrong command would make a false declaration about every image in it.
