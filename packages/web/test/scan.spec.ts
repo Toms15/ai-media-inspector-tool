@@ -55,6 +55,15 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     await expect(page.locator('html')).toHaveAttribute('lang', 'it');
     await expect(page.locator('tbody tr')).toContainText('Modificata con IA');
 
+    // An empty folder replaces the Report.
+    const empty = testInfo.outputPath('empty');
+    await mkdir(empty);
+    const secondChooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Scegli una cartella' }).click();
+    await (await secondChooser).setFiles(empty);
+    await expect(page.getByText('Nessuna immagine trovata in ciò che è stato letto.')).toBeVisible();
+    await expect(page.locator('tbody tr')).toHaveCount(0);
+
     expect(requests).toEqual([]);
     // And the page's policy is in force: it refuses a fetch.
     const refused = page.evaluate(

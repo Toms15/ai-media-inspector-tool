@@ -275,7 +275,9 @@ for (const [button, input] of [
   button.addEventListener('click', () => input.click());
   input.addEventListener('change', () => {
     const { files } = input;
-    if (!files || files.length === 0) return;
+    // An empty folder gives no files, and is scanned as such. Cancelling the
+    // dialog is not a change.
+    if (!files || (files.length === 0 && input !== el.folder)) return;
     const listing = listPicked(files);
     // So that choosing the same files again is a change.
     input.value = '';
