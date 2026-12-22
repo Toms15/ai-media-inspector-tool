@@ -1,6 +1,6 @@
 import { trimAscii } from '../domain/text.ts';
 import type { BoundedReader } from './bounded-reader.ts';
-import { CheckedBytes, concatBytes } from './bytes.ts';
+import { CheckedBytes, concatBytes, latin1Bytes, startsWith } from './bytes.ts';
 import { Damage } from './damage.ts';
 import type { MetadataPayloads } from './payloads.ts';
 import { MAX_XMP_LENGTH } from './xmp.ts';
@@ -42,11 +42,27 @@ const BRANDS: ReadonlySet<string> = new Set(
 
 const XMP_CONTENT_TYPE = 'application/rdf+xml';
 
+/** The extended type of the `uuid` box that holds a C2PA manifest store. */
+const C2PA_UUID = latin1Bytes('\xd8\xfe\xc3\xd6\x1b\x0e\x48\x3c\x92\x97\x58\x28\x87\x7e\xc4\x81');
+
+/** Bytes read to identify a `uuid` box: its extended type, version and flags, and a purpose of up to 63 bytes with its NUL. */
+const UUID_PROBE = 84;
+
+/** The offset of the first Merkle box, between the purpose and the store. It is not followed. */
+const MERKLE_OFFSET_LENGTH = 8;
+
 interface Box {
   readonly type: string;
   /** Whole length, header included. Never less than the header's. */
   readonly length: number;
   readonly headerLength: number;
+}
+
+/** A C2PA manifest store, located but not read yet. */
+interface ManifestStore {
+  readonly isUpdate: boolean;
+  readonly start: number;
+  readonly length: number;
 }
 
 type ItemKind = 'exif' | 'xmp';
@@ -85,9 +101,15 @@ export function isAvifOrHeif(ftyp: Uint8Array): boolean {
   return false;
 }
 
-/** Walks the boxes at the top of an AVIF or HEIF file, and reads the EXIF and XMP items its `meta` box lists. */
+/**
+ * Walks the boxes at the top of an AVIF or HEIF file, and reads the EXIF and
+ * XMP items its `meta` box lists, and its C2PA manifest store. An `update` box
+ * holds the active manifest, so with one no other store counts; that is known
+ * only once the walk ends.
+ */
 export async function readIsobmff(file: BoundedReader, payloads: MetadataPayloads): Promise<void> {
   let offset = 0;
+  const stores: ManifestStore[] = [];
 
   // Fewer bytes left than a box header are padding.
   for (let boxes = 0; offset + BOX_HEADER_LENGTH <= file.size; boxes++) {
@@ -97,15 +119,45 @@ export async function readIsobmff(file: BoundedReader, payloads: MetadataPayload
     const header = checked(await file.read(offset, Math.min(LARGE_BOX_HEADER_LENGTH, available)));
     const box = readBoxHeader(header, 0, available);
 
-    // The C2PA `uuid` boxes, which hold manifest stores, belong here too (#25).
     if (box.type === 'meta') {
       if (box.length > MAX_META_LENGTH) throw new Damage('over_limit');
       const content = await file.read(offset + box.headerLength, box.length - box.headerLength);
       await readItems(file, checked(content), payloads);
+    } else if (box.type === 'uuid') {
+      const store = await locateStore(file, offset + box.headerLength, box.length - box.headerLength, payloads);
+      if (store) stores.push(store);
     }
 
     offset += box.length;
   }
+
+  const updates = stores.filter(({ isUpdate }) => isUpdate);
+  for (const { start, length } of updates.length > 0 ? updates : stores) {
+    payloads.c2pa.push(payloads.admit(await file.read(start, length)));
+  }
+}
+
+/** Where the manifest store of a `uuid` box is; null for a box of another use, such as C2PA's own Merkle boxes. */
+async function locateStore(
+  file: BoundedReader,
+  start: number,
+  length: number,
+  payloads: MetadataPayloads,
+): Promise<ManifestStore | null> {
+  const probe = await file.read(start, Math.min(UUID_PROBE, length));
+  if (!startsWith(probe, C2PA_UUID)) return null;
+  payloads.hasC2pa = true;
+
+  const bytes = new CheckedBytes(probe, 'damaged_c2pa');
+  const purposeStart = C2PA_UUID.length + VERSION_LENGTH;
+  const purposeEnd = bytes.indexOfNul(purposeStart);
+  const purpose = bytes.text(purposeStart, purposeEnd - purposeStart);
+  const isUpdate = purpose === 'update';
+  if (!isUpdate && purpose !== 'manifest' && purpose !== 'original') return null;
+
+  const skipped = purposeEnd + 1 + (isUpdate ? 0 : MERKLE_OFFSET_LENGTH);
+  if (skipped > length) throw new Damage('damaged_c2pa');
+  return { isUpdate, start: start + skipped, length: length - skipped };
 }
 
 function checked(bytes: Uint8Array): CheckedBytes {

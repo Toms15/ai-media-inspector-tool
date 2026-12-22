@@ -2,6 +2,7 @@ import type { BoundedReader } from './bounded-reader.ts';
 import { CheckedBytes, concatBytes, latin1Bytes, startsWith } from './bytes.ts';
 import { Damage } from './damage.ts';
 import { findIimBlocks } from './iptc.ts';
+import { MAX_STORE_LENGTH, STORE_UUID } from './jumbf.ts';
 import type { MetadataPayloads } from './payloads.ts';
 import { MAX_XMP_LENGTH, parseXmp } from './xmp.ts';
 
@@ -17,6 +18,7 @@ const RST7 = 0xd7;
 const EOI = 0xd9;
 const SOS = 0xda;
 const APP1 = 0xe1;
+const APP11 = 0xeb;
 const APP13 = 0xed;
 
 /** Bytes read to identify a segment before its body is read. Enough for the longest header, with its GUID. */
@@ -27,10 +29,37 @@ const XMP_HEADER = latin1Bytes('http://ns.adobe.com/xap/1.0/\0');
 const EXTENDED_XMP_HEADER = latin1Bytes('http://ns.adobe.com/xmp/extension/\0');
 const PHOTOSHOP_HEADER = latin1Bytes('Photoshop 3.0\0');
 
+/** The type of a description box, and the label in that of a C2PA manifest store. */
+const DESCRIPTION_TYPE = latin1Bytes('jumd');
+const STORE_LABEL = latin1Bytes('c2pa\0');
+
 const GUID_LENGTH = 32;
 
 /** The full length of the Extended XMP and the chunk's offset in it, 4 bytes each. */
 const CHUNK_FIELDS_LENGTH = 8;
+
+/** Before the box in a JUMBF segment: `JP`, the number of the box, and that of the segment. */
+const JUMBF_FIELDS_LENGTH = 8;
+
+/** The length and type of the box, repeated in every segment. */
+const BOX_HEADER_LENGTH = 8;
+
+/** One segment of a JUMBF box, located but not read yet. */
+interface JumbfPart {
+  /** Its place among the segments of the box, from 1. */
+  readonly sequence: number;
+  /** The length it gives for the whole box. */
+  readonly boxLength: number;
+  readonly start: number;
+  readonly length: number;
+}
+
+/** A JUMBF box split over APP11 segments. */
+interface JumbfBox {
+  /** Whether its first segment starts a C2PA manifest store: APP11 has other uses. */
+  isStore: boolean;
+  readonly parts: JumbfPart[];
+}
 
 /** One segment of an Extended XMP, located but not read yet. */
 interface Chunk {
@@ -46,6 +75,8 @@ interface SplitMetadata {
   readonly resources: Uint8Array[];
   /** Extended XMP by GUID. Its chunks may come in any order, even before the packet that names them. */
   readonly chunks: Map<string, Chunk[]>;
+  /** JUMBF boxes by their number. */
+  readonly boxes: Map<number, JumbfBox>;
 }
 
 /**
@@ -53,7 +84,7 @@ interface SplitMetadata {
  * its header, and its body is read only when it is used.
  */
 export async function readJpeg(file: BoundedReader, payloads: MetadataPayloads): Promise<void> {
-  const split: SplitMetadata = { resources: [], chunks: new Map() };
+  const split: SplitMetadata = { resources: [], chunks: new Map(), boxes: new Map() };
   let offset = 2;
 
   for (let segments = 0; segments < MAX_SEGMENTS; segments++) {
@@ -61,8 +92,13 @@ export async function readJpeg(file: BoundedReader, payloads: MetadataPayloads):
     offset = marker.end;
 
     if (marker.type === SOS || marker.type === EOI) {
-      if (split.resources.length > 0) payloads.iptc.push(...findIimBlocks(concatBytes(split.resources)));
-      await joinExtendedXmp(file, split.chunks, payloads);
+      try {
+        await joinStore(file, split.boxes, payloads);
+      } finally {
+        // Also after a damaged store, which spoils only itself.
+        if (split.resources.length > 0) payloads.iptc.push(...findIimBlocks(concatBytes(split.resources)));
+        await joinExtendedXmp(file, split.chunks, payloads);
+      }
       return;
     }
     if (marker.type === TEM || (marker.type >= RST0 && marker.type <= RST7)) continue; // These carry no length.
@@ -99,13 +135,15 @@ async function readSegment(
   payloads: MetadataPayloads,
   split: SplitMetadata,
 ): Promise<void> {
-  if (type !== APP1 && type !== APP13) return;
+  if (type !== APP1 && type !== APP11 && type !== APP13) return;
 
   const probe = await file.read(start, Math.min(HEADER_PROBE, length));
   const readBody = async (header: Uint8Array): Promise<Uint8Array> =>
     payloads.admit(await file.read(start + header.length, length - header.length));
 
-  if (type === APP13) {
+  if (type === APP11) {
+    locateJumbf(probe, start, length, split.boxes);
+  } else if (type === APP13) {
     if (startsWith(probe, PHOTOSHOP_HEADER)) split.resources.push(await readBody(PHOTOSHOP_HEADER));
   } else if (startsWith(probe, EXIF_HEADER)) {
     payloads.exif.push(await readBody(EXIF_HEADER));
@@ -119,6 +157,60 @@ async function readSegment(
     chunks.push({ start: start + fields, length: length - fields - CHUNK_FIELDS_LENGTH });
     split.chunks.set(guid, chunks);
   }
+}
+
+/**
+ * Notes where a JUMBF segment's part of its box is. The box header is repeated
+ * in every segment, and belongs to the box only in the first one.
+ */
+function locateJumbf(probe: Uint8Array, start: number, length: number, boxes: SplitMetadata['boxes']): void {
+  const bytes = new CheckedBytes(probe, 'damaged_c2pa');
+  const headers = JUMBF_FIELDS_LENGTH + BOX_HEADER_LENGTH;
+  if (length < headers || bytes.text(0, 2) !== 'JP' || bytes.text(12, 4) !== 'jumb') return;
+
+  const number = bytes.u16(2);
+  const sequence = bytes.u32(4);
+  const boxLength = bytes.u32(JUMBF_FIELDS_LENGTH);
+  const box = boxes.get(number) ?? { isStore: false, parts: [] };
+  boxes.set(number, box);
+
+  if (sequence === 1) box.isStore = startsStore(probe.subarray(boxLength === 1 ? headers + 8 : headers));
+  const skipped = sequence === 1 ? JUMBF_FIELDS_LENGTH : headers;
+  box.parts.push({ sequence, boxLength, start: start + skipped, length: length - skipped });
+}
+
+/** Whether the content of a JUMBF box starts with the description box of a C2PA manifest store. */
+function startsStore(content: Uint8Array): boolean {
+  return (
+    startsWith(content.subarray(4), DESCRIPTION_TYPE) &&
+    startsWith(content.subarray(8), STORE_UUID) &&
+    // After the toggles, 1 byte.
+    startsWith(content.subarray(8 + STORE_UUID.length + 1), STORE_LABEL)
+  );
+}
+
+/**
+ * Joins the segments of the C2PA manifest store. They must be numbered from 1
+ * without gap or repeat, agree on the length of the box, and add up to it.
+ */
+async function joinStore(file: BoundedReader, boxes: SplitMetadata['boxes'], payloads: MetadataPayloads): Promise<void> {
+  const [store, ...others] = [...boxes.values()].filter(({ isStore }) => isStore);
+  if (!store) return;
+  payloads.hasC2pa = true;
+  if (others.length > 0) throw new Damage('several_c2pa_stores');
+
+  const parts = store.parts.toSorted((a, b) => a.sequence - b.sequence);
+  const boxLength = parts[0]?.boxLength ?? 0;
+  if (boxLength > MAX_STORE_LENGTH) throw new Damage('over_limit');
+  // Also a 64-bit length, written as 1: how segments repeat it is not settled.
+  const isWhole =
+    parts.every((part, index) => part.sequence === index + 1 && part.boxLength === boxLength) &&
+    parts.reduce((length, part) => length + part.length, 0) === boxLength;
+  if (!isWhole) throw new Damage('damaged_c2pa');
+
+  const joined: Uint8Array[] = [];
+  for (const { start, length } of parts) joined.push(await file.read(start, length));
+  payloads.c2pa.push(payloads.admit(concatBytes(joined)));
 }
 
 /** A GUID's bytes as text, one character per byte. */

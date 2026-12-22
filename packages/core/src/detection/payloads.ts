@@ -23,6 +23,12 @@ export class MetadataPayloads {
   /** The texts of PNG `Software` chunks. */
   readonly pngSoftware: Uint8Array[] = [];
 
+  /** C2PA manifest stores. */
+  readonly c2pa: Uint8Array[] = [];
+
+  /** Whether the file embeds a C2PA manifest store, also one that could not be put in `c2pa`. */
+  hasC2pa = false;
+
   #length = 0;
   #count = 0;
 

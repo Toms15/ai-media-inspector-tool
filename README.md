@@ -6,6 +6,7 @@ A command-line tool (`aimi`) and a web page that find the AI-generation markers 
 
 > [!WARNING]
 > - **"No marker found" does not mean "not AI".** The tool reads only what a file declares, and metadata is often missing or removed.
+> - **C2PA signatures are not verified.** What a manifest declares counts as it is written, and could have been altered.
 > - **The tool does not guarantee compliance with the EU AI Act.**
 
 ## Usage

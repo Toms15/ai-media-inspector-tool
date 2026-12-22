@@ -6,6 +6,18 @@ export function latin1Bytes(text: string): Uint8Array {
   return Uint8Array.from(text, (character) => character.charCodeAt(0));
 }
 
+/** Bytes made into text at once: each one is an argument of a call, and an engine limits their number. */
+const TEXT_STEP = 8192;
+
+/** The bytes as text with one character per byte, the opposite of `latin1Bytes`. */
+export function latin1Text(bytes: Uint8Array): string {
+  let text = '';
+  for (let start = 0; start < bytes.length; start += TEXT_STEP) {
+    text += String.fromCharCode(...bytes.subarray(start, start + TEXT_STEP));
+  }
+  return text;
+}
+
 export function startsWith(bytes: Uint8Array, prefix: Uint8Array): boolean {
   return bytes.length >= prefix.length && prefix.every((byte, index) => bytes[index] === byte);
 }
@@ -68,11 +80,9 @@ export class CheckedBytes {
     return value;
   }
 
-  /** A few bytes, such as a type, as text with one character per byte. */
+  /** Text with one character per byte. */
   text(offset: number, length: number): string {
-    let text = '';
-    for (const byte of this.slice(offset, length)) text += String.fromCharCode(byte);
-    return text;
+    return latin1Text(this.slice(offset, length));
   }
 
   /** The position of the first NUL from `offset` on, which must be there. */

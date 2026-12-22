@@ -6,6 +6,7 @@ import { cutUtf8, decodeUtf8, trimAscii } from '../domain/text.ts';
 import { deriveVerdict } from '../domain/verdict.ts';
 import type { Container, ErrorReason } from '../domain/vocabulary.ts';
 import { BoundedReader } from './bounded-reader.ts';
+import { parseC2pa } from './c2pa.ts';
 import { firstCreationDate } from './creation-date.ts';
 import { Damage } from './damage.ts';
 import { parseExif } from './exif.ts';
@@ -71,6 +72,13 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
 
     // The order decides which software is the tool and which date comes first:
     // C2PA, XMP, EXIF, IPTC, PNG text.
+    const [store, another] = payloads.c2pa;
+    // Of several stores none counts (C2PA 14.5.2.1).
+    if (another) damage ??= 'several_c2pa_stores';
+    const c2pa = store && !another ? parse(parseC2pa, store) : null;
+    if (c2pa) findings.signals.push(...c2pa.signals);
+    if (c2pa?.generator) findings.software.push({ value: c2pa.generator, container: 'c2pa' });
+
     const { extendedXmp } = payloads;
     // Parsed here and not in the loop: many packets could name it.
     const extension = extendedXmp && parse(parseXmp, extendedXmp.packet);
@@ -100,7 +108,7 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
       findings.software.push({ value: trimAscii(decodeUtf8(text)), container: 'png_text' });
     }
 
-    return conclude(findings, damage);
+    return conclude(findings, damage, payloads.hasC2pa ? (c2pa?.isReadable ?? false) : null);
   } catch (error) {
     return failed(error instanceof Damage ? error.reason : 'unexpected');
   }
@@ -126,15 +134,18 @@ function addXmp(facts: XmpFacts, findings: Findings): void {
  * The result of what was found. After damage an AI Signal from an intact
  * container still stands, as a partial read; without one the file cannot be
  * called read, so the status is `error` and never `no_marker`.
+ * `isStoreReadable` is null when no C2PA manifest store is embedded.
  */
-function conclude(findings: Findings, damage: ErrorReason | null): DetectionResult {
+function conclude(
+  findings: Findings,
+  damage: ErrorReason | null,
+  isStoreReadable: boolean | null,
+): DetectionResult {
   const { signals, software, dates, provenance } = findings;
   const { status } = deriveVerdict(signals, 'unsigned');
   const isFailure = damage !== null && status === 'no_marker';
 
-  const remoteUri = provenance.find(isRemoteManifestUri);
-  const c2pa: C2paProvenance | null =
-    remoteUri === undefined ? null : { presence: 'remote_reference', readable: true, remote_manifest_uri: remoteUri };
+  const c2pa = c2paProvenance(provenance, isStoreReadable);
 
   return result({
     status: isFailure ? 'error' : status,
@@ -142,11 +153,19 @@ function conclude(findings: Findings, damage: ErrorReason | null): DetectionResu
     // The first one, even when it is blank: a PNG `Software` text can be.
     tool: cutUtf8(software[0]?.value ?? '', MAX_TOOL_LENGTH) || null,
     creation_date: firstCreationDate(dates),
-    // Never fetched, so never verified.
+    // The core checks no signature.
     ...(c2pa && { c2pa, signature_state: 'not_verified' }),
     error: damage === null ? null : isFailure ? 'failed' : 'partial_read',
     error_reason: damage,
   });
+}
+
+/** An embedded store wins over a Remote manifest reference, also when it cannot be read (plugin ADR 0010). */
+function c2paProvenance(candidates: readonly string[], isStoreReadable: boolean | null): C2paProvenance | null {
+  if (isStoreReadable !== null) return { presence: 'embedded', readable: isStoreReadable, remote_manifest_uri: null };
+
+  const uri = candidates.find(isRemoteManifestUri);
+  return uri === undefined ? null : { presence: 'remote_reference', readable: true, remote_manifest_uri: uri };
 }
 
 function failed(reason: ErrorReason): DetectionResult {

@@ -55,4 +55,5 @@ export type ErrorReason =
   | 'damaged_exif'
   | 'damaged_iptc'
   | 'damaged_c2pa'
+  | 'several_c2pa_stores'
   | 'unexpected';

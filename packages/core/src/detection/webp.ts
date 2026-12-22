@@ -33,9 +33,12 @@ export async function readWebp(file: BoundedReader, payloads: MetadataPayloads):
     const start = offset + CHUNK_HEADER_LENGTH;
     if (length > end - start) throw new Damage('damaged_structure');
 
-    // The `C2PA` chunk, a manifest store, belongs here too (#25).
     if (type === 'EXIF') payloads.exif.push(payloads.admit(await file.read(start, length)));
     else if (type === 'XMP ') payloads.xmp.push(payloads.admit(await file.read(start, length)));
+    else if (type === 'C2PA') {
+      payloads.hasC2pa = true;
+      payloads.c2pa.push(payloads.admit(await file.read(start, length)));
+    }
 
     offset = start + length + (length % 2); // Chunks start at even offsets.
   }
