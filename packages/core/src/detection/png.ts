@@ -1,6 +1,7 @@
 import type { BoundedReader } from './bounded-reader.ts';
 import { CheckedBytes, latin1Bytes } from './bytes.ts';
 import { Damage } from './damage.ts';
+import { isNovelAiSettings, isParametersHead, isParametersKeyword, MAX_FIELD_LENGTH } from './generation-parameters.ts';
 import { inflate } from './inflate.ts';
 import { MAX_STORE_LENGTH } from './jumbf.ts';
 import type { MetadataPayloads } from './payloads.ts';
@@ -29,6 +30,20 @@ const KEYWORD_PROBE = 80;
 
 const XMP_KEYWORD = 'XML:com.adobe.xmp';
 const SOFTWARE_KEYWORD = 'Software';
+/** A general keyword, which NovelAI writes its settings under. */
+const COMMENT_KEYWORD = 'Comment';
+
+/** Keywords of free text, in lower case: tools write them in any. */
+const FREE_TEXT_KEYWORDS: readonly string[] = ['title', 'description', 'comment'];
+
+/** Bytes of generation parameters inflated to recognise them: never the whole prompt. */
+const PARAMETERS_HEAD = 64;
+
+/** Bytes read after the keyword of generation parameters, enough to inflate their head. */
+const PARAMETERS_PROBE = 1024;
+
+/** Most bytes read of a general text chunk: enough to inflate the cap from data that barely compresses. */
+const FIELD_PROBE = 2 * MAX_FIELD_LENGTH + KEYWORD_PROBE;
 
 const TEXT_CHUNKS = ['tEXt', 'zTXt', 'iTXt'] as const;
 type TextChunkType = (typeof TEXT_CHUNKS)[number];
@@ -79,7 +94,26 @@ async function readText(file: BoundedReader, chunk: Chunk<TextChunkType>, payloa
   const end = probe.indexOf(0);
   if (end === -1) return; // Not a valid text chunk: skipped, as decoders do.
 
-  switch (new CheckedBytes(probe, 'damaged_structure').text(0, end)) {
+  const keyword = new CheckedBytes(probe, 'damaged_structure').text(0, end);
+  if (isParametersKeyword(keyword)) {
+    // Only the start is read, so its CRC cannot be checked.
+    const { body, isCompressed } = textBody(
+      chunk.type,
+      await file.read(chunk.start, Math.min(end + PARAMETERS_PROBE, chunk.length)),
+    );
+    const head = isCompressed ? inflate(body, PARAMETERS_HEAD).bytes : body.subarray(0, PARAMETERS_HEAD);
+    if (isParametersHead(keyword, head)) payloads.parametersKeywords.push(keyword);
+    return;
+  }
+  if (FREE_TEXT_KEYWORDS.includes(keyword.toLowerCase())) {
+    // Every free text counts against the cap, but no rule reads the other ones yet.
+    if (!payloads.admitFreeText() || keyword !== COMMENT_KEYWORD) return;
+    const text = await readFieldText(file, chunk);
+    if (text && isNovelAiSettings(text.bytes, text.cut)) payloads.hasNovelAiComment = true;
+    return;
+  }
+
+  switch (keyword) {
     case XMP_KEYWORD:
       await keepWholeText(file, chunk, MAX_XMP_LENGTH, payloads, payloads.xmp);
       break;
@@ -105,6 +139,32 @@ async function keepWholeText(
   if (cut) throw new Damage('over_limit');
   if (!ended) throw new Damage('damaged_structure');
   kept.push(payloads.admit(bytes));
+}
+
+/**
+ * The text of a general chunk up to MAX_FIELD_LENGTH, and whether it is only
+ * the start, because of the cap or of compressed data that stops early. Null
+ * when it is damaged, which in such a chunk is no damage to the file.
+ */
+async function readFieldText(
+  file: BoundedReader,
+  chunk: Chunk<TextChunkType>,
+): Promise<{ bytes: Uint8Array; cut: boolean } | null> {
+  const isWhole = chunk.length <= FIELD_PROBE;
+  const data = isWhole ? await readChecked(file, chunk, FIELD_PROBE) : await file.read(chunk.start, FIELD_PROBE);
+  if (!data) return null;
+
+  try {
+    const { body, isCompressed } = textBody(chunk.type, data);
+    if (!isCompressed) {
+      return { bytes: body.subarray(0, MAX_FIELD_LENGTH), cut: !isWhole || body.length > MAX_FIELD_LENGTH };
+    }
+    const { bytes, ended } = inflate(body, MAX_FIELD_LENGTH);
+    return { bytes, cut: !ended };
+  } catch (error) {
+    if (error instanceof Damage) return null;
+    throw error;
+  }
 }
 
 /** What follows the keyword and the header fields in a text chunk's data, or in the start of it. */

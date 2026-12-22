@@ -6,6 +6,9 @@ const MAX_TOTAL_LENGTH = 8 * 1024 * 1024;
 /** Most payloads kept from one file. */
 const MAX_PAYLOADS = 256;
 
+/** Most free texts read from one file. */
+const MAX_FREE_TEXTS = 32;
+
 /** The raw metadata a container reader lifted out of one file, before it is parsed. */
 export class MetadataPayloads {
   /** XMP packets. */
@@ -29,8 +32,15 @@ export class MetadataPayloads {
   /** Whether the file embeds a C2PA manifest store, also one that could not be put in `c2pa`. */
   hasC2pa = false;
 
+  /** Keywords of the PNG text chunks holding generation parameters, whose text is not kept. */
+  readonly parametersKeywords: string[] = [];
+
+  /** Whether a PNG `Comment` holds NovelAI's settings. They count only beside its `Software`. */
+  hasNovelAiComment = false;
+
   #length = 0;
   #count = 0;
+  #freeTexts = 0;
 
   /** Counts a payload about to be kept against the caps, and gives it back. */
   admit(payload: Uint8Array): Uint8Array {
@@ -38,5 +48,10 @@ export class MetadataPayloads {
     this.#count++;
     if (this.#length > MAX_TOTAL_LENGTH || this.#count > MAX_PAYLOADS) throw new Damage('over_limit');
     return payload;
+  }
+
+  /** Whether one more free text may be read. They have a cap of their own, and more of them are no damage. */
+  admitFreeText(): boolean {
+    return ++this.#freeTexts <= MAX_FREE_TEXTS;
   }
 }
