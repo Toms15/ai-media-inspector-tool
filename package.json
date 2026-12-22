@@ -15,11 +15,14 @@
   },
   "scripts": {
     "build": "npm run build --workspaces --if-present",
-    "check": "run-p --continue-on-error --print-label typecheck test",
+    "check": "run-p --continue-on-error --print-label typecheck test test:web",
     "test": "vitest run",
-    "typecheck": "tsc -b packages/core packages/core/test packages/report packages/cli packages/cli/test packages/web"
+    "typecheck": "tsc -b packages/core packages/core/test packages/report packages/cli packages/cli/test packages/web packages/web/test",
+    "pretest:web": "playwright install --only-shell chromium",
+    "test:web": "npm run build -w packages/web && playwright test -c packages/web"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
     "npm-run-all2": "^9.1.0",
     "tsdown": "^0.23.11",
