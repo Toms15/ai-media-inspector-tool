@@ -260,11 +260,11 @@ test('JSON is read up to its depth', async () => {
 test.each([
   ['is cut', '{"actions":['],
   ['is not UTF-8', '{"a":"\xff"}'],
-  ['has half a character', '{"a":"\\ud83d"}'],
+  ['has half a character, though the key is repeated', '{"a":"\\ud83d","a":1}'],
   ['starts with a byte order mark', utf8('\ufeff{}')],
-  ['nests without end', '['.repeat(200_000)],
-])('JSON that %s is damage', async (_problem, json) => {
-  expect(await detectManifest([jsonAssertion('c2pa.actions', json)])).toMatchObject(damagedBy('damaged_c2pa'));
+  ['nests without end', '['.repeat(200_000), 'over_limit'],
+])('JSON that %s is damage', async (_problem, json, reason = 'damaged_c2pa') => {
+  expect(await detectManifest([jsonAssertion('c2pa.actions', json)])).toMatchObject(damagedBy(reason));
 });
 
 /* What the manifests declare */

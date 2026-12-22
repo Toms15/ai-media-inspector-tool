@@ -5,6 +5,7 @@ import { latin1Bytes, latin1Text } from './bytes.ts';
 import { decodeCbor, type Decoded, type DecodedMap } from './cbor.ts';
 import { Damage } from './damage.ts';
 import { type Content, type Manifest, splitStore } from './jumbf.ts';
+import { parseStrictJson, strictUtf8 } from './strict-json.ts';
 
 /** Longest chain of ingredients followed from the active manifest. */
 const MAX_CHAIN = 8;
@@ -13,7 +14,7 @@ const MAX_CHAIN = 8;
 const MAX_SIGNALS = 64;
 
 /** Deepest nesting of arrays and objects in a JSON assertion. The plugin's 32 also counts the values in them. */
-const MAX_JSON_DEPTH = 31;
+const MAX_JSON_NESTING = 31;
 
 /** Longest value kept, in UTF-8 bytes. A Signal and the tool are cut further. */
 const MAX_VALUE_LENGTH = 1024;
@@ -176,7 +177,11 @@ function field(value: Decoded, key: string): Decoded {
   return value instanceof Map ? ((value as DecodedMap).get(key) ?? null) : null;
 }
 
-/** The maps in a list, or among the values of a map as in the plugin. A list in it counts as a map without keys. */
+/**
+ * The maps in a list, or among the values of a map as in the plugin. A list in
+ * it counts as a map without keys. Only a map in a list's place can differ from
+ * the plugin, whose arrays take keys that are whole numbers for positions.
+ */
 function maps(value: Decoded): readonly Decoded[] {
   const values = value instanceof Map ? [...(value as DecodedMap).values()] : Array.isArray(value) ? value : [];
   return values.filter((item) => typeof item === 'object' && item !== null);
@@ -190,31 +195,29 @@ function decode({ type, bytes }: Content): Decoded {
 function decodeJson(bytes: Uint8Array): Decoded {
   let json: unknown;
   try {
-    json = JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes));
-  } catch {
-    throw new Damage('damaged_c2pa');
+    json = parseStrictJson(strictUtf8(bytes), MAX_JSON_NESTING);
+  } catch (error) {
+    throw error instanceof Damage ? error : new Damage('damaged_c2pa');
   }
-  return convertJson(json, 0);
+  return convertJson(json);
 }
 
 const EMPTY_MAP: DecodedMap = new Map();
 
-/** Its recursion is bounded by MAX_JSON_DEPTH. */
-function convertJson(value: unknown, depth: number): Decoded {
+/** Its recursion is bounded by MAX_JSON_NESTING. */
+function convertJson(value: unknown): Decoded {
   if (typeof value === 'string') return byteText(value);
   if (typeof value === 'number' || typeof value === 'boolean') return value;
   if (typeof value !== 'object' || value === null) return null;
 
-  if (depth === MAX_JSON_DEPTH) throw new Damage('over_limit');
-  if (Array.isArray(value)) return value.map((item) => convertJson(item, depth + 1));
+  if (Array.isArray(value)) return value.map(convertJson);
   const entries = Object.entries(value);
   // Shared, since a file can hold a million of them.
   if (entries.length === 0) return EMPTY_MAP;
-  return new Map(entries.map(([key, item]) => [byteText(key), convertJson(item, depth + 1)]));
+  return new Map(entries.map(([key, item]) => [byteText(key), convertJson(item)]));
 }
 
-/** A string's UTF-8 bytes, one character each. Half a surrogate pair is no character. */
+/** A string's UTF-8 bytes, one character each. */
 function byteText(text: string): string {
-  if (!text.isWellFormed()) throw new Damage('damaged_c2pa');
   return latin1Text(new TextEncoder().encode(text));
 }
