@@ -174,6 +174,63 @@ test('the tool is the first software of XMP, then EXIF, then PNG text', async ()
   expect(await tool(software('caf\xe9'))).toBe('caf?');
 });
 
+/** The fields a file's generation parameters were found in. */
+const parametersIn = async (...chunks: Data[]): Promise<string[]> => {
+  const result = await detect(png(...chunks));
+  expect(JSON.stringify(result)).not.toContain('SECRET');
+  return result.signals.filter(({ kind }) => kind === 'generation_parameters').map(({ value }) => value);
+};
+
+const compressed = (keyword: string, data: Data): Buffer<ArrayBuffer> => chunk('zTXt', `${keyword}\0\0`, data);
+const cut = (data: Buffer<ArrayBuffer>): Buffer<ArrayBuffer> => data.subarray(0, -20);
+const NOVELAI = '{"steps":28,"seed":1,"prompt":"SECRET, a cat in the rain"}';
+
+test.each([
+  ['parameters without their checksum', compressed('parameters', deflateSync('Steps: 20').subarray(0, -4)), 'parameters'],
+  ['parameters cut mid-stream', compressed('parameters', cut(deflateSync('SECRET, a cat in the rain'))), 'parameters'],
+  ['parameters with a bad CRC', withBadCrc(chunk('tEXt', 'parameters\0SECRET')), 'parameters'],
+  ['a graph after white space', chunk('iTXt', 'workflow\0\0\0\0\0', ' \n{SECRET'), 'workflow'],
+  ['a seed switch at the end of the head', chunk('tEXt', 'dream\0', 'a'.repeat(60), ' -S1'), 'dream'],
+])('generation parameters are read from %s, and are no damage', async (_form, text, keyword) => {
+  expect(await parametersIn(text)).toEqual([keyword]);
+  expect(await detect(png(text))).toMatchObject({ status: 'generated', error: null });
+});
+
+test.each([
+  ['blank parameters', chunk('tEXt', 'parameters\0 \n\0')],
+  ['no compressed data', compressed('parameters', '')],
+  ['a seed switch past the head', chunk('tEXt', 'Dream\0', 'a'.repeat(61), ' -S1')],
+  ['a keyword in another letter case', chunk('tEXt', 'Parameters\0SECRET')],
+])('a PNG with %s has no generation parameters, and is no damage', async (_form, text) => {
+  expect(await detect(png(text))).toMatchObject({ status: 'no_marker', signals: [], error: null });
+});
+
+test.each([
+  ['corrupt compressed data', compressed('parameters', '\x78\x9c\x07')],
+  ['no compression method', chunk('zTXt', 'prompt\0')],
+  ['an endless language tag', chunk('iTXt', 'workflow\0\0\0en')],
+])('%s under a keyword of generation parameters is damage', async (_problem, text) => {
+  const reason = { error_reason: 'damaged_structure' };
+  expect(await detect(png(text))).toMatchObject({ ...reason, status: 'error', error: 'failed' });
+  expect(await detect(png(generatedXmp, text))).toMatchObject({ ...reason, status: 'generated', error: 'partial_read' });
+});
+
+test.each([
+  ['whole', chunk('tEXt', 'Comment\0', NOVELAI), true],
+  ['cut mid-stream', compressed('Comment', cut(deflateSync(NOVELAI))), true],
+  ['over the cap, not compressed', chunk('tEXt', 'Comment\0', NOVELAI, 'x'.repeat(200 * KIB)), true],
+  ['with its seed past the cap', chunk('tEXt', 'Comment\0{"steps":28,"p":"', 'x'.repeat(64 * KIB), '","seed":1}'), false],
+  ['in lower case', chunk('tEXt', 'comment\0', NOVELAI), false],
+  ['with a bad CRC', withBadCrc(chunk('tEXt', 'Comment\0', NOVELAI)), false],
+  ['with corrupt compressed data', compressed('Comment', '\x78\x9c\x07'), false],
+  ['without its header fields', chunk('zTXt', 'Comment\0'), false],
+  ['after 32 other texts', join(...Array.from({ length: 32 }, () => chunk('tEXt', 'TITLE\0x')), chunk('tEXt', 'Comment\0', NOVELAI)), false],
+])("NovelAI's Comment %s is no damage", async (_form, comment, counts) => {
+  expect(await parametersIn(comment, software('NovelAI\n'))).toEqual(counts ? ['Comment'] : []);
+  expect(await parametersIn(comment, software('NovelAI 4'))).toEqual([]);
+  expect(await detect(png(comment, software('NovelAI')))).toMatchObject({ error: null });
+});
+
 test('image data is not read, and other text does not reach the result', async () => {
   const texts = ['parameters', 'prompt', 'Comment', 'Title', 'AIGC'].map((keyword) => chunk('tEXt', `${keyword}\0SECRET`));
   const image = new Blob([png(chunk('IDAT', noise(1024 * KIB)), ...texts, generatedXmp)]);

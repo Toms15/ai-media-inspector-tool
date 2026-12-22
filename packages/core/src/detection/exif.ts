@@ -1,6 +1,7 @@
 import { decodeUtf8, trimAscii } from '../domain/text.ts';
 import { CheckedBytes, latin1Bytes, startsWith } from './bytes.ts';
 import { Damage } from './damage.ts';
+import { isComfyUiValue, isUserCommentParameters, MAX_FIELD_LENGTH } from './generation-parameters.ts';
 
 /** Most entries read from one directory. */
 const MAX_ENTRIES = 1024;
@@ -18,21 +19,32 @@ const UNDEFINED = 7;
 const UTF8 = 129;
 
 /** Tags of the first directory (IFD0). */
-const DOCUMENT_NAME = 0x010d;
-const IMAGE_DESCRIPTION = 0x010e;
-const MAKE = 0x010f;
-const MODEL = 0x0110;
 const SOFTWARE = 0x0131;
 const EXIF_DIRECTORY = 0x8769;
+
+/** Tags of the first directory that ComfyUI writes its JSON into: Model, then downwards for each further key. */
+const COMFYUI_TAGS = [
+  [0x0110, 'Model'],
+  [0x010f, 'Make'],
+  [0x010e, 'ImageDescription'],
+  [0x010d, 'DocumentName'],
+] as const;
 
 /** Tags of the Exif directory. */
 const DATE_TIME_ORIGINAL = 0x9003;
 const USER_COMMENT = 0x9286;
 
-/** The EXIF values the detector uses: untrusted text, trimmed and never blank. */
+/** The character codes a `UserComment` starts with. Those but the first are read alike, since what is looked for is ASCII. */
+const UNICODE_CODE = latin1Bytes('UNICODE\0');
+const OTHER_CODES = ['ASCII\0\0\0', 'JIS\0\0\0\0\0', '\0\0\0\0\0\0\0\0'].map(latin1Bytes);
+const CODE_LENGTH = 8;
+
+/** What the detector uses of a TIFF block. Software and the date are untrusted text, trimmed and never blank. */
 export interface ExifFacts {
   readonly software: string | null;
   readonly dateTimeOriginal: string | null;
+  /** Names of the fields holding generation parameters, whose text is not kept. */
+  readonly generationParameters: readonly string[];
 }
 
 /** One directory entry. Its value is checked only when it is read. */
@@ -63,15 +75,27 @@ export function parseExif(block: Uint8Array): ExifFacts {
   const pointer = main.get(EXIF_DIRECTORY);
   const exif: Directory = pointer ? readDirectory(tiff, tiff.u32(pointer.field)) : new Map();
 
-  // Generation parameters may be in these tags. No rule reads their text yet,
-  // but a value outside the block could hide a `generated`, so it is damage
-  // already (plugin ADR 0016).
-  for (const tag of [DOCUMENT_NAME, IMAGE_DESCRIPTION, MAKE, MODEL]) readValue(tiff, main.get(tag), [ASCII]);
-  readValue(tiff, exif.get(USER_COMMENT), [BYTE, ASCII, UNDEFINED, UTF8]);
+  const generationParameters: string[] = [];
+  for (const [tag, name] of COMFYUI_TAGS) {
+    const value = readValue(tiff, main.get(tag), [ASCII]);
+    if (!value) continue;
+    const start = value.subarray(0, MAX_FIELD_LENGTH);
+    if (isComfyUiValue(start, value.length > MAX_FIELD_LENGTH)) generationParameters.push(name);
+  }
+
+  const comment = readValue(tiff, exif.get(USER_COMMENT), [BYTE, ASCII, UNDEFINED, UTF8]);
+  if (comment) {
+    const start = comment.subarray(0, CODE_LENGTH + MAX_FIELD_LENGTH);
+    const cut = comment.length > start.length;
+    if (userCommentTexts(start, littleEndian).some((text) => isUserCommentParameters(text, cut))) {
+      generationParameters.push('UserComment');
+    }
+  }
 
   return {
     software: readText(tiff, main.get(SOFTWARE)),
     dateTimeOriginal: readText(tiff, exif.get(DATE_TIME_ORIGINAL)),
+    generationParameters,
   };
 }
 
@@ -98,4 +122,28 @@ function readValue(tiff: CheckedBytes, entry: Entry | undefined, types: readonly
 function readText(tiff: CheckedBytes, entry: Entry | undefined): string | null {
   const value = readValue(tiff, entry, [BYTE, ASCII, UNDEFINED]);
   return (value && trimAscii(decodeUtf8(value))) || null;
+}
+
+/**
+ * The text of a `UserComment` in UTF-8, one for each way it can be read. With
+ * the code `UNICODE` it is UTF-16, in the order its byte order mark gives, or
+ * else in the file's and in the other one. Some tools leave the code out: any
+ * other start is text too.
+ */
+function userCommentTexts(value: Uint8Array, littleEndian: boolean): Uint8Array[] {
+  const text = value.subarray(CODE_LENGTH);
+  if (!startsWith(value, UNICODE_CODE)) {
+    return [OTHER_CODES.some((code) => startsWith(value, code)) ? text : value];
+  }
+
+  if (text[0] === 0xfe && text[1] === 0xff) return [utf16ToUtf8(text.subarray(2), 'utf-16be')];
+  if (text[0] === 0xff && text[1] === 0xfe) return [utf16ToUtf8(text.subarray(2), 'utf-16le')];
+  const orders = littleEndian ? (['utf-16le', 'utf-16be'] as const) : (['utf-16be', 'utf-16le'] as const);
+  return orders.map((order) => utf16ToUtf8(text, order));
+}
+
+/** A last odd byte is dropped, and half of a surrogate pair becomes U+FFFD. */
+function utf16ToUtf8(units: Uint8Array, order: 'utf-16be' | 'utf-16le'): Uint8Array {
+  const whole = units.subarray(0, units.length - (units.length % 2));
+  return new TextEncoder().encode(new TextDecoder(order, { ignoreBOM: true }).decode(whole));
 }

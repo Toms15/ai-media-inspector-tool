@@ -27,9 +27,9 @@ const XMP =
 /** Where the Software value starts in a TIFF block built here. */
 const VALUE = 26;
 
-/** A TIFF block with only a Software value, of more than 4 bytes. */
-const tiff = (software: string): string =>
-  `MM\0\x2a${integer(8, 4)}${integer(1, 2)}${integer(0x0131, 2)}${integer(2, 2)}${integer(software.length, 4)}${integer(VALUE, 4)}${integer(0, 4)}${software}`;
+/** A TIFF block with only one ASCII value, of more than 4 bytes: Software, or another tag. */
+const tiff = (value: string, tag = 0x0131): string =>
+  `MM\0\x2a${integer(8, 4)}${integer(1, 2)}${integer(tag, 2)}${integer(2, 2)}${integer(value.length, 4)}${integer(VALUE, 4)}${integer(0, 4)}${value}`;
 
 const TIFF = tiff('GIMP\0');
 
@@ -258,6 +258,16 @@ test.each([
     status: 'generated',
     error: 'partial_read',
     error_reason: 'damaged_structure',
+  });
+});
+
+test('generation parameters are read from the EXIF of a HEIC', async () => {
+  const exif = integer(0, 4) + tiff('workflow:{"nodes":[]}\0', 0x010f);
+  const image = heic(exif, iinf(infe({ type: 'Exif' })), iloc([{ extents: [[DATA, exif.length]] }]));
+
+  expect(await detect(file(image))).toMatchObject({
+    ...CLEAN,
+    signals: [{ kind: 'generation_parameters', value: 'Make', container: 'exif' }],
   });
 });
 

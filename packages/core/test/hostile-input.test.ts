@@ -229,6 +229,59 @@ test.each([
   });
 });
 
+/** A `UserComment` with its character code, 8 bytes. */
+const comment = (value: string): Tag => ({ tag: 0x9286, type: 7, value });
+const NO_CODE = '\0'.repeat(8);
+const utf16 = (text: string): string => [...text].map((character) => `\0${character}`).join('');
+const utf16le = (text: string): string => [...text].map((character) => `${character}\0`).join('');
+
+const INFOTEXT = 'SECRET\nSteps: 20, Sampler: Euler a, Seed: 1';
+const NOVELAI = '{"prompt":"SECRET","steps":28,"seed":1}';
+/** NovelAI's settings with one more value, that many objects deep, the settings included. */
+const nested = (depth: number): string =>
+  `{"steps":28,"seed":1,"a":${'{"a":'.repeat(depth - 2)}{}${'}'.repeat(depth - 2)}}`;
+
+const parametersIn = async (exif: string): Promise<object> => {
+  const result = await detect(file(SOI, exif, SCAN));
+  expect(JSON.stringify(result)).not.toContain('SECRET');
+  return result;
+};
+
+test.each([
+  ['UTF-16 in the order of a little-endian file', exifSegment([], [comment(`UNICODE\0${utf16le(INFOTEXT)}`)], true)],
+  ['UTF-16 in the other order', exifSegment([], [comment(`UNICODE\0${utf16(INFOTEXT)}`)], true)],
+  ['UTF-16 after a big-endian byte order mark', exifSegment([], [comment(`UNICODE\0\xfe\xff${utf16(NOVELAI)}`)], true)],
+  ['UTF-16 with final NULs and an odd byte', exifSegment([], [comment(`UNICODE\0${utf16(NOVELAI)}\0\0\0`)])],
+  ['text without a character code', exifSegment([], [comment(NOVELAI)])],
+  ['an infotext that is not UTF-8', exifSegment([], [comment(`${NO_CODE}\xff${INFOTEXT}`)])],
+  ['settings with a signed hash alone', exifSegment([], [comment('{"signed_hash":"SECRET"}')])],
+  ['settings with an escaped key', exifSegment([], [comment(String.raw`{"st\u0065ps":28,"seed":1,"a":"\ud83d\ude00\\ud83d"}`)])],
+  ['settings nested as deep as is read', exifSegment([], [comment(nested(63))])],
+])('generation parameters are read from a UserComment holding %s', async (_form, exif) => {
+  expect(await parametersIn(exif)).toMatchObject({
+    status: 'generated',
+    signals: [{ kind: 'generation_parameters', value: 'UserComment', container: 'exif', confidence: 'medium' }],
+    error: null,
+  });
+});
+
+test.each([
+  ['a seed on another line', [], [comment(`${NO_CODE}Steps: 20,\nSeed: 1`)]],
+  ['steps in the middle of a line', [], [comment(`${NO_CODE}SECRET Steps: 20, Seed: 1`)]],
+  ['settings without a seed', [], [comment('{"steps":28,"a":{"seed":1}}')]],
+  ['cut settings', [], [comment(NOVELAI.slice(0, -1))]],
+  ['settings that are not UTF-8', [], [comment(NOVELAI.replace('SECRET', '\xff'))]],
+  ['settings with half of a surrogate pair', [], [comment(NOVELAI.replace('SECRET', String.raw`\ud83d`))]],
+  ['settings nested too deep', [], [comment(nested(64))]],
+  ['settings nested without end', [], [comment(`{"steps":28,"seed":1,"a":${'['.repeat(60_000)}`)]],
+  ['a type that is not text', [], [{ ...comment(NOVELAI), type: 3 }]],
+  ['a Model with a prompt that is no JSON', [{ tag: 0x0110, value: 'prompt:{SECRET}\0' }], []],
+  ['a Model with JSON alone', [{ tag: 0x0110, value: '{"class_type":"SECRET"}\0' }], []],
+  ['a Model that is not ASCII', [{ tag: 0x0110, value: 'prompt:{"a":1}', type: 7 }], []],
+])('EXIF with %s has no generation parameters, and is no damage', async (_form, main, exif) => {
+  expect(await parametersIn(exifSegment(main, exif))).toMatchObject({ status: 'no_marker', signals: [], error: null });
+});
+
 const dataset = (number: number, value: string, size = value.length): string =>
   `\x1c\x02${String.fromCharCode(number)}${integer(size, 2)}${value}`;
 
