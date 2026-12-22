@@ -2,7 +2,7 @@
 
 A command-line tool (`aimi`) and a web page that find the AI-generation markers image files declare in their metadata, on your own computer. It uses the same detection rules as the [AI Media Inspector plugin](https://github.com/Toms15/ai-media-inspector) for WordPress.
 
-**Under construction:** neither the command nor the page can scan images yet.
+**Under construction:** the command reads one file at a time, and only the main XMP packet of a JPEG. The page cannot scan images yet.
 
 > [!WARNING]
 > - **"No marker found" does not mean "not AI".** The tool reads only what a file declares, and metadata is often missing or removed.

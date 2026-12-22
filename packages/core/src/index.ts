@@ -1,2 +1,14 @@
-/** The version of the plugin's detection rules this core follows. */
-export const RULES_VERSION = '1.1';
+export { detect, RULES_VERSION } from './detection/detect.ts';
+export type { C2paProvenance, DetectionResult, SkippedText } from './domain/detection-result.ts';
+export type { Signal } from './domain/signal.ts';
+export { deriveVerdict, type Verdict } from './domain/verdict.ts';
+export type {
+  Confidence,
+  Container,
+  DetectedStatus,
+  ErrorKind,
+  ErrorReason,
+  Scope,
+  SignalKind,
+  SignatureState,
+} from './domain/vocabulary.ts';
