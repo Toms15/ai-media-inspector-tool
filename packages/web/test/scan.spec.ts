@@ -56,7 +56,7 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     await expect(page.locator('tbody tr')).toContainText('Modificata con IA');
 
     expect(requests).toEqual([]);
-    // Nor could there be one: the browser refuses it.
+    // And the page's policy is in force: it refuses a fetch.
     const refused = page.evaluate(
       () =>
         new Promise((resolve) => {

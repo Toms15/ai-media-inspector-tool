@@ -26,7 +26,9 @@ Folders are scanned with their subfolders. Hidden files and folders and symlinks
 
 ### Web page
 
-Choose a folder or files, or drop them on the page: it gives the same statuses and counts as the command, in Italian or English. The files are read in the browser and never leave the computer: the page's Content Security Policy lets it make no connection. Nothing is saved, so closing the tab loses the result.
+Choose a folder or files, or drop them on the page: it gives the same statuses and counts as the command, in Italian or English. Nothing is saved, so closing the tab loses the result.
+
+The files are read in the browser and never leave the computer: once loaded, the page makes no network request. As a second safeguard, a rule written in the page, its Content Security Policy, tells the browser to block the usual ways of sending data out: background requests, forms, embedded pages and images from the web. That rule has limits. It does not block opening another address, direct connections to other computers (WebRTC), connecting to a site in advance (`preconnect`, in some browsers) or loading scripts and styles from the page's own site. The page's code does none of these once loaded.
 
 Until it is online, build it and open the address that the last command prints:
 
