@@ -2,6 +2,7 @@ import type { BoundedReader } from './bounded-reader.ts';
 import { latin1Bytes, startsWith } from './bytes.ts';
 import { readJpeg } from './jpeg.ts';
 import type { MetadataPayloads } from './payloads.ts';
+import { PNG_SIGNATURE, readPng } from './png.ts';
 
 /**
  * Walks one image format's structure and puts the metadata it finds into the
@@ -23,6 +24,7 @@ const JPEG_SIGNATURE = latin1Bytes('\xff\xd8\xff');
 /** The formats the detector reads. Any other one is `unsupported`. */
 const FORMATS: readonly ImageFormat[] = [
   { matches: (head) => startsWith(head, JPEG_SIGNATURE), read: readJpeg },
+  { matches: (head) => startsWith(head, PNG_SIGNATURE), read: readPng },
 ];
 
 /** The reader for the file's format, told from its first bytes and never from its name; null for any other format. */

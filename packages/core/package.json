@@ -6,6 +6,7 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
+    "pako": "3.0.3",
     "saxes": "6.0.0"
   }
 }

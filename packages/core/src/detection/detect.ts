@@ -2,7 +2,7 @@ import packageJson from '../../package.json' with { type: 'json' };
 import type { C2paProvenance, DetectionResult } from '../domain/detection-result.ts';
 import { isRemoteManifestUri } from '../domain/remote-manifest.ts';
 import { createSignal, type Signal } from '../domain/signal.ts';
-import { cutUtf8 } from '../domain/text.ts';
+import { cutUtf8, decodeUtf8, trimAscii } from '../domain/text.ts';
 import { deriveVerdict } from '../domain/verdict.ts';
 import type { Container, ErrorReason } from '../domain/vocabulary.ts';
 import { BoundedReader } from './bounded-reader.ts';
@@ -96,6 +96,10 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
       for (const value of programs) findings.software.push({ value, container: 'iptc' });
     }
 
+    for (const text of payloads.pngSoftware) {
+      findings.software.push({ value: trimAscii(decodeUtf8(text)), container: 'png_text' });
+    }
+
     return conclude(findings, damage);
   } catch (error) {
     return failed(error instanceof Damage ? error.reason : 'unexpected');
@@ -135,7 +139,8 @@ function conclude(findings: Findings, damage: ErrorReason | null): DetectionResu
   return result({
     status: isFailure ? 'error' : status,
     signals,
-    tool: software[0] ? cutUtf8(software[0].value, MAX_TOOL_LENGTH) : null,
+    // The first one, even when it is blank: a PNG `Software` text can be.
+    tool: cutUtf8(software[0]?.value ?? '', MAX_TOOL_LENGTH) || null,
     creation_date: firstCreationDate(dates),
     // Never fetched, so never verified.
     ...(c2pa && { c2pa, signature_state: 'not_verified' }),
