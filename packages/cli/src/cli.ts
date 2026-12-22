@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
-import { languageOf, TEXTS } from '@ai-media-inspector/report';
+import { languageOf, printable, TEXTS } from '@ai-media-inspector/report';
 import { lookUp } from './files.ts';
 import { scan } from './scan.ts';
-import { printable } from './terminal.ts';
 
 /** The exit codes. 0 never means "no AI". */
 const EXIT = {
