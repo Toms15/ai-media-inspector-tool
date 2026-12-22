@@ -2,7 +2,7 @@
 
 A command-line tool (`aimi`) and a web page that find the AI-generation markers image files declare in their metadata, on your own computer. It uses the same detection rules as the [AI Media Inspector plugin](https://github.com/Toms15/ai-media-inspector) for WordPress.
 
-**Under construction:** the command reads JPEG, PNG, WebP, AVIF and HEIC files, and not yet every marker in them; every other image format is reported as unsupported. The page cannot scan images yet.
+**Under construction:** the command reads JPEG, PNG, WebP, AVIF and HEIC files, and not yet every marker in them; it does not read any other image format. The page cannot scan images yet.
 
 > [!WARNING]
 > - **"No marker found" does not mean "not AI".** The tool reads only what a file declares, and metadata is often missing or removed.
