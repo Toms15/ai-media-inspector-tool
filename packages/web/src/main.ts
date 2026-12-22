@@ -275,8 +275,9 @@ for (const [button, input] of [
   button.addEventListener('click', () => input.click());
   input.addEventListener('change', () => {
     const { files } = input;
-    // An empty folder gives no files, and is scanned as such. Cancelling the
-    // dialog is not a change.
+    // An empty folder is a change with no files, and is scanned as such. Not in
+    // WebKit: it sends `cancel`, exactly as for the Cancel button, so nothing
+    // can be done there and the previous Report stays.
     if (!files || (files.length === 0 && input !== el.folder)) return;
     const listing = listPicked(files);
     // So that choosing the same files again is a change.
