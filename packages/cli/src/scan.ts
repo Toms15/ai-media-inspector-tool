@@ -8,12 +8,14 @@ import {
   isIgnored,
   needsALook,
   NO_IMAGES,
+  printable,
   type Reading,
   type StatusCounts,
   type Texts,
+  UNREADABLE,
 } from '@ai-media-inspector/report';
 import { findFiles, type NamedPath } from './files.ts';
-import { print, printable } from './terminal.ts';
+import { print } from './terminal.ts';
 
 export interface ScanOptions {
   readonly texts: Texts;
@@ -28,9 +30,6 @@ export interface ScanOutcome {
   /** Whether a file needs a look, or a folder could not be read, so that nobody knows. */
   readonly needsALook: boolean;
 }
-
-/** A file that could not even be opened. */
-const UNREADABLE: Reading = { status: 'error', error: 'failed', error_reason: 'unreadable_file' };
 
 /**
  * Reads the files under the named paths one at a time and prints the Report:

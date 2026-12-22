@@ -34,5 +34,5 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Typecheck and Vitest, side by side.
+      # Typecheck, Vitest and the page's Playwright test, side by side.
       - run: npm run check

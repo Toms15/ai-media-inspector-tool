@@ -2,13 +2,93 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
+    <!--
+      The page's code sends no file anywhere, and this policy backs it: the browser
+      refuses fetches, forms, frames and images from the network. It does not stop
+      navigation, WebRTC, preconnect in some browsers, or scripts and styles from
+      the page's own site, so the code must not use them after load. It comes
+      before anything it governs. worker-src is there because it would otherwise
+      fall back to script-src, and a worker loaded from a file does not inherit
+      this policy.
+    -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
     <title>AI Media Inspector</title>
+    <!-- Inline, because a browser would ask for /favicon.ico by itself. -->
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23155e63'/%3E%3Ccircle cx='7' cy='7' r='3.2' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3Cpath d='m9.5 9.5 3 3' stroke='%23fff' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="/src/page.css">
   </head>
   <body>
-    <main>
+    <!-- The texts come from the catalogue in packages/report. -->
+    <header>
       <h1>AI Media Inspector</h1>
-      <p id="status"></p>
+      <label class="language">
+        <span id="language-label"></span>
+        <select id="language">
+          <option value="en" lang="en">English</option>
+          <option value="it" lang="it">Italiano</option>
+        </select>
+      </label>
+    </header>
+    <main>
+      <p id="intro"></p>
+
+      <div id="choose" class="panel">
+        <div class="buttons">
+          <button type="button" id="choose-folder" class="primary"></button>
+          <button type="button" id="choose-files"></button>
+        </div>
+        <input type="file" id="folder" webkitdirectory hidden>
+        <input type="file" id="files" multiple hidden>
+        <p id="drop-hint"></p>
+        <p id="upload-prompt" class="note"></p>
+      </div>
+
+      <div id="scanning" class="panel" hidden>
+        <label id="progress-label" for="progress"></label>
+        <progress id="progress"></progress>
+        <button type="button" id="cancel"></button>
+      </div>
+
+      <ul class="promises">
+        <li id="privacy"></li>
+        <li id="result-lost"></li>
+      </ul>
+
+      <p id="message" role="status"></p>
+
+      <section id="report" aria-labelledby="report-heading" hidden>
+        <h2 id="report-heading" tabindex="-1"></h2>
+        <p id="partial"></p>
+        <p id="no-images"></p>
+        <p id="folders-not-read"></p>
+        <fieldset id="filter">
+          <legend id="filter-label"></legend>
+          <div id="filter-options"></div>
+        </fieldset>
+        <p id="no-marker-warning"></p>
+        <div id="images">
+          <div class="pages">
+            <p id="range" role="status"></p>
+            <div id="page-buttons" class="buttons">
+              <button type="button" id="previous"></button>
+              <button type="button" id="next"></button>
+            </div>
+          </div>
+          <table id="table">
+            <caption id="table-caption" class="visually-hidden"></caption>
+            <thead>
+              <tr>
+                <th scope="col" id="file-column"></th>
+                <th scope="col" id="status-column"></th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p id="rules-version" class="note"></p>
+      </section>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

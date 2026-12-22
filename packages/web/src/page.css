@@ -1,0 +1,310 @@
+:root {
+  --ground: #f6f8f8;
+  --surface: #fff;
+  --text: #17262a;
+  --soft-text: #4b5d62;
+  --line: #75878c;
+  --soft-line: #d5dedf;
+  --accent: #155e63;
+  --on-accent: #fff;
+  --generated: #6b3fa0;
+  --edited: #1c5fa8;
+  --review: #8a5200;
+  --no-marker: #56676c;
+  --unsupported: #56676c;
+  --error: #b3261e;
+
+  font: 1rem/1.5 system-ui, sans-serif;
+  color: var(--text);
+  background: var(--ground);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #10191b;
+    --surface: #182427;
+    --text: #e4ecec;
+    --soft-text: #a9babd;
+    --line: #7d9094;
+    --soft-line: #33444a;
+    --accent: #7fd0d0;
+    --on-accent: #0c1d1f;
+    --generated: #c9a7f2;
+    --edited: #93c1f5;
+    --review: #f0b860;
+    --no-marker: #a9babd;
+    --unsupported: #a9babd;
+    --error: #ff9d94;
+  }
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  max-width: 56rem;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 1.5rem clamp(1rem, 4vw, 2rem) 3rem;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+h2 {
+  margin: 2rem 0 0.75rem;
+  font-size: 1.3rem;
+}
+
+p {
+  margin: 0.5rem 0;
+}
+
+.note,
+.promises,
+td p {
+  color: var(--soft-text);
+  font-size: 0.9rem;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button,
+select {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  color: var(--text);
+  background: var(--surface);
+  font: inherit;
+}
+
+button {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--accent);
+}
+
+.primary {
+  border-color: var(--accent);
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+[aria-disabled='true'] {
+  border-style: dashed;
+  color: var(--soft-text);
+  cursor: default;
+}
+
+.language {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.panel {
+  margin: 1.25rem 0;
+  padding: clamp(1rem, 4vw, 2rem);
+  border: 2px dashed var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+#choose p {
+  margin: 1rem 0 0;
+}
+
+.dropping #choose {
+  border-color: var(--accent);
+  border-style: solid;
+}
+
+#scanning {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  border-style: solid;
+  border-width: 1px;
+}
+
+progress {
+  width: 100%;
+  height: 0.75rem;
+  accent-color: var(--accent);
+}
+
+#message {
+  min-height: 1.5em;
+  font-weight: 600;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 1rem 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Not the fieldset itself: WebKit gives its legend a cell of the grid. */
+#filter-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: 0.5rem;
+}
+
+legend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+  font-weight: 600;
+}
+
+fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--soft-line);
+  border-left: 0.3rem solid var(--status, var(--line));
+  border-radius: 0.5rem;
+  background: var(--surface);
+}
+
+fieldset:enabled label {
+  cursor: pointer;
+}
+
+fieldset label:has(:checked) {
+  border-color: var(--status, var(--accent));
+}
+
+fieldset label:has(:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+fieldset input {
+  margin: 0;
+  outline: 0;
+  accent-color: var(--accent);
+}
+
+fieldset strong {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The colour only repeats what the text beside it says. */
+[data-status='generated'] {
+  --status: var(--generated);
+}
+
+[data-status='edited'] {
+  --status: var(--edited);
+}
+
+[data-status='review'] {
+  --status: var(--review);
+}
+
+[data-status='no_marker'] {
+  --status: var(--no-marker);
+}
+
+[data-status='unsupported'] {
+  --status: var(--unsupported);
+}
+
+[data-status='error'] {
+  --status: var(--error);
+}
+
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 1.5rem 0 0.75rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+}
+
+th,
+td {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--soft-line);
+  border-width: 1px 0;
+  text-align: start;
+  vertical-align: top;
+}
+
+tbody th {
+  font-weight: 400;
+  /* A name shows the spaces it has, and a long one wraps. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+td {
+  width: 40%;
+}
+
+td p {
+  margin: 0.2rem 0 0;
+}
+
+.status {
+  color: var(--status);
+  font-weight: 600;
+}
+
+.promises {
+  margin: 1rem 0;
+  padding-left: 1.2rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

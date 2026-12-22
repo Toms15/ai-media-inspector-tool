@@ -1,0 +1,95 @@
+import { detect } from '@ai-media-inspector/core';
+import {
+  countStatus,
+  isIgnored,
+  NO_IMAGES,
+  UNREADABLE,
+  type Reading,
+  type StatusCounts,
+} from '@ai-media-inspector/report';
+import type { FoundFile } from './files.ts';
+
+/** Shortest time between two updates of the page, in milliseconds. */
+const UPDATE_INTERVAL = 100;
+
+export interface ScannedImage {
+  readonly path: string;
+  readonly reading: Reading;
+}
+
+export interface ScanOutcome {
+  readonly images: readonly ScannedImage[];
+  readonly counts: StatusCounts;
+  /** Whether it was cancelled before the last file. */
+  readonly isPartial: boolean;
+}
+
+/**
+ * Reads the files one at a time. It runs in the page and not in a worker: one
+ * loaded from a file would not be under the page's CSP, and one made from a
+ * `blob:` URL would need a looser CSP. Cancelling takes effect after the current file.
+ */
+export async function scan(
+  files: readonly FoundFile[],
+  signal: AbortSignal,
+  onProgress: (filesRead: number, counts: StatusCounts) => void,
+): Promise<ScanOutcome> {
+  const images: ScannedImage[] = [];
+  let counts = NO_IMAGES;
+  let filesRead = 0;
+  let lastUpdate = performance.now();
+
+  for (const { path, open } of files) {
+    if (signal.aborted) return { images, counts, isPartial: true };
+
+    const reading = await read(open);
+    filesRead++;
+    if (!isIgnored(path.slice(path.lastIndexOf('/') + 1), reading)) {
+      images.push({ path, reading });
+      counts = countStatus(counts, reading.status);
+    }
+
+    if (performance.now() - lastUpdate >= UPDATE_INTERVAL) {
+      onProgress(filesRead, counts);
+      await nextTask();
+      lastUpdate = performance.now();
+    }
+  }
+  return { images, counts, isPartial: false };
+}
+
+async function read(open: FoundFile['open']): Promise<Reading> {
+  let file: File;
+  try {
+    file = await open();
+    // Chromium gives a size of 0 to a file that is gone too: only reading it tells.
+    if (file.size === 0 && !(await isEmpty(file))) return UNREADABLE;
+  } catch {
+    return UNREADABLE;
+  }
+  return detect(file);
+}
+
+/**
+ * Whether a file has no bytes. Rejects when it cannot be read. It asks for the
+ * first bytes alone: `arrayBuffer` would load all of a file that has grown since
+ * it was chosen.
+ */
+async function isEmpty(file: File): Promise<boolean> {
+  const reader = file.stream().getReader();
+  const { done } = await reader.read();
+  await reader.cancel();
+  return done;
+}
+
+/** Lets the browser handle clicks and draw. Unlike a timer, it is not slowed down in a background tab. */
+function nextTask(): Promise<void> {
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      resolve();
+    };
+    port2.postMessage(null);
+  });
+}

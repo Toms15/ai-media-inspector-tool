@@ -27,6 +27,34 @@ export interface Texts {
     readonly notFound: (path: string) => string;
     readonly notFileOrFolder: (path: string) => string;
   };
+  /** What only the web page says. Its numbers come already formatted. */
+  readonly page: {
+    readonly language: string;
+    readonly intro: string;
+    readonly chooseFolder: string;
+    readonly chooseFiles: string;
+    readonly dropHint: string;
+    /** Browsers ask to confirm an "upload" when a folder is chosen. */
+    readonly uploadPrompt: string;
+    readonly privacy: string;
+    readonly resultLost: string;
+    readonly listing: string;
+    readonly filesRead: (read: string, total: string) => string;
+    readonly percentRead: (percent: string) => string;
+    readonly cancel: string;
+    readonly cancelling: string;
+    readonly complete: (images: string) => string;
+    readonly cancelled: (images: string) => string;
+    readonly report: string;
+    readonly allImages: string;
+    readonly images: string;
+    readonly range: (first: string, last: string, total: string) => string;
+    readonly noneWithStatus: string;
+    readonly previous: string;
+    readonly next: string;
+    readonly file: string;
+    readonly status: string;
+  };
 }
 
 /*
@@ -70,6 +98,32 @@ const en: Texts = {
     notFound: (path) => `Not found: ${path}`,
     notFileOrFolder: (path) => `Not a file or a folder: ${path}`,
   },
+  page: {
+    language: 'Language',
+    intro: 'Find the AI-generation markers that image files declare in their metadata.',
+    chooseFolder: 'Choose a folder',
+    chooseFiles: 'Choose files',
+    dropHint: 'Or drop files and folders anywhere on this page.',
+    uploadPrompt: 'Your browser may call this an “upload”. Nothing is sent: it only lets this page read the files.',
+    privacy: 'Your files never leave this device. They are read in your browser, and once loaded this page makes no network requests.',
+    resultLost: 'Nothing is saved. If you close or reload this tab, you lose the result.',
+    listing: 'Listing the files…',
+    filesRead: (read, total) => `Files read: ${read} of ${total}`,
+    percentRead: (percent) => `${percent}% of the files read.`,
+    cancel: 'Cancel scan',
+    cancelling: 'Cancelling after the current file…',
+    complete: (images) => `Scan complete. Images: ${images}.`,
+    cancelled: (images) => `Scan cancelled. Images: ${images}.`,
+    report: 'Report',
+    allImages: 'All images',
+    images: 'Images',
+    range: (first, last, total) => `Images ${first}–${last} of ${total}`,
+    noneWithStatus: 'No images with this status.',
+    previous: 'Previous',
+    next: 'Next',
+    file: 'File',
+    status: 'Status',
+  },
 };
 
 const it: Texts = {
@@ -107,6 +161,32 @@ const it: Texts = {
     unknownOption: (option) => `Opzione sconosciuta: ${option}`,
     notFound: (path) => `Non trovato: ${path}`,
     notFileOrFolder: (path) => `Non è un file né una cartella: ${path}`,
+  },
+  page: {
+    language: 'Lingua',
+    intro: 'Trova i marcatori di generazione con IA che i file immagine dichiarano nei metadati.',
+    chooseFolder: 'Scegli una cartella',
+    chooseFiles: 'Scegli dei file',
+    dropHint: 'Oppure trascina file e cartelle in un punto qualsiasi della pagina.',
+    uploadPrompt: 'Il browser potrebbe parlare di “caricamento”. Non viene inviato nulla: permette solo a questa pagina di leggere i file.',
+    privacy: 'I tuoi file non lasciano mai questo dispositivo. Vengono letti nel browser e, una volta caricata, la pagina non fa richieste di rete.',
+    resultLost: 'Non viene salvato nulla. Se chiudi o ricarichi questa scheda, perdi il risultato.',
+    listing: 'Elenco dei file in corso…',
+    filesRead: (read, total) => `File letti: ${read} su ${total}`,
+    percentRead: (percent) => `Letto il ${percent}% dei file.`,
+    cancel: 'Annulla scansione',
+    cancelling: 'Annullamento dopo il file in corso…',
+    complete: (images) => `Scansione completata. Immagini: ${images}.`,
+    cancelled: (images) => `Scansione annullata. Immagini: ${images}.`,
+    report: 'Report',
+    allImages: 'Tutte le immagini',
+    images: 'Immagini',
+    range: (first, last, total) => `Immagini ${first}–${last} su ${total}`,
+    noneWithStatus: 'Nessuna immagine con questo stato.',
+    previous: 'Precedenti',
+    next: 'Successive',
+    file: 'File',
+    status: 'Stato',
   },
 };
 
