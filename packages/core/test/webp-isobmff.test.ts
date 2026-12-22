@@ -27,9 +27,9 @@ const XMP =
 /** Where the Software value starts in a TIFF block built here. */
 const VALUE = 26;
 
-/** A TIFF block with only a Software value, of more than 4 bytes. */
-const tiff = (software: string): string =>
-  `MM\0\x2a${integer(8, 4)}${integer(1, 2)}${integer(0x0131, 2)}${integer(2, 2)}${integer(software.length, 4)}${integer(VALUE, 4)}${integer(0, 4)}${software}`;
+/** A TIFF block with only one ASCII value, of more than 4 bytes: Software, or another tag. */
+const tiff = (value: string, tag = 0x0131): string =>
+  `MM\0\x2a${integer(8, 4)}${integer(1, 2)}${integer(tag, 2)}${integer(2, 2)}${integer(value.length, 4)}${integer(VALUE, 4)}${integer(0, 4)}${value}`;
 
 const TIFF = tiff('GIMP\0');
 
@@ -259,6 +259,42 @@ test.each([
     error: 'partial_read',
     error_reason: 'damaged_structure',
   });
+});
+
+test.each([
+  ['Make', 0x010f],
+  ['ImageDescription', 0x010e],
+  ['DocumentName', 0x010d],
+])('generation parameters are read from %s in the EXIF of a HEIC', async (field, tag) => {
+  const exif = integer(0, 4) + tiff('workflow:{"nodes":[]}\0', tag);
+  const image = heic(exif, iinf(infe({ type: 'Exif' })), iloc([{ extents: [[DATA, exif.length]] }]));
+
+  expect(await detect(file(image))).toMatchObject({
+    ...CLEAN,
+    signals: [{ kind: 'generation_parameters', value: field, container: 'exif' }],
+  });
+});
+
+/** A TIFF block with only a UserComment, of more than 4 bytes. */
+const commentTiff = (value: string): string =>
+  `MM\0\x2a${integer(8, 4)}${integer(1, 2)}${integer(0x8769, 2)}${integer(4, 2)}${integer(1, 4)}${integer(26, 4)}${integer(0, 4)}` +
+  `${integer(1, 2)}${integer(0x9286, 2)}${integer(7, 2)}${integer(value.length, 4)}${integer(44, 4)}${integer(0, 4)}${value}`;
+
+/** Here and not beside the other EXIF tests, since a JPEG segment cannot hold a value over the cap. */
+const pastCap = (start: string, end = ''): string => start + 'x'.repeat(64 * 1024) + end;
+const CODE = 'ASCII\0\0\0';
+
+test.each([
+  ['a UserComment with its keys before the cap', commentTiff(pastCap(`${CODE}{"steps":28,"seed":1,"p":"`)), ['UserComment']],
+  ['a UserComment with its seed past the cap', commentTiff(pastCap(`${CODE}{"steps":28,"p":"`, '","seed":1}')), []],
+  ['a UserComment with its infotext line past the cap', commentTiff(pastCap(CODE, '\nSteps: 20, Seed: 1')), []],
+  ['a ComfyUI prompt with no node before the cap', tiff(pastCap('prompt:{"1":{"p":"', '","class_type":"a"}}'), 0x0110), []],
+  ['a ComfyUI workflow', tiff(pastCap('workflow:{"class_type":"', '"}'), 0x0110), []],
+])('of %s, longer than the cap, only the start counts', async (_form, exif, fields) => {
+  const { signals, error } = await detect(file(webp(chunk('EXIF', exif))));
+
+  expect(signals.map(({ value }) => value)).toEqual(fields);
+  expect(error).toBeNull();
 });
 
 // The directory of this block is at 0x80, a byte that is replaced where it is read as text.

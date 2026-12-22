@@ -85,10 +85,17 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
       findings.signals.push(createSignal(kind, field, 'xmp', 'low'));
     }
 
+    for (const keyword of payloads.parametersKeywords) {
+      findings.signals.push(createSignal('generation_parameters', keyword, 'png_text', 'medium'));
+    }
+
     for (const block of payloads.exif) {
       const facts = parse(parseExif, block);
       if (facts?.software) findings.software.push({ value: facts.software, container: 'exif' });
       if (facts?.dateTimeOriginal) findings.dates.push(facts.dateTimeOriginal);
+      for (const field of facts?.generationParameters ?? []) {
+        findings.signals.push(createSignal('generation_parameters', field, 'exif', 'medium'));
+      }
     }
 
     for (const block of payloads.iptc) {
@@ -98,6 +105,12 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
 
     for (const text of payloads.pngSoftware) {
       findings.software.push({ value: trimAscii(decodeUtf8(text)), container: 'png_text' });
+    }
+
+    // NovelAI writes under general keywords: its Comment counts only beside its Software.
+    const isFromNovelAi = findings.software.some(({ value, container }) => container === 'png_text' && value === 'NovelAI');
+    if (payloads.hasNovelAiComment && isFromNovelAi) {
+      findings.signals.push(createSignal('generation_parameters', 'Comment', 'png_text', 'medium'));
     }
 
     return conclude(findings, damage);
