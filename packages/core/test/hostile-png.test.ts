@@ -1,4 +1,4 @@
-import { crc32, deflateSync, gzipSync } from 'node:zlib';
+import { constants, crc32, deflateSync, gzipSync } from 'node:zlib';
 import { expect, test } from 'vitest';
 import { detect } from '@ai-media-inspector/core';
 
@@ -99,10 +99,12 @@ test('Software is read up to its cap, compressed or not', async () => {
 });
 
 test('decompression stops at its cap, and never reaches damage far past it', async () => {
-  // About 1 KiB of data for each MiB of text.
-  const data = deflateSync(Buffer.alloc(8 * KIB * KIB));
-  const damaged = join(data.subarray(0, -1000), '\xff'.repeat(1000));
+  // The flush ends the data at a whole byte; a block of the reserved type follows.
+  const damagedAfter = (length: number): Buffer<ArrayBuffer> =>
+    join(deflateSync(Buffer.alloc(length), { finishFlush: constants.Z_SYNC_FLUSH }), '\x07');
+  const damaged = damagedAfter(8 * KIB * KIB);
 
+  expect(await detect(png(compressedSoftware(damagedAfter(KIB))))).toMatchObject({ error_reason: 'damaged_structure' });
   expect(await detect(png(compressedSoftware(damaged)))).toMatchObject({ error_reason: 'over_limit' });
   expect(await detect(png(compressedXmp(damaged)))).toMatchObject({ error_reason: 'over_limit' });
 });
