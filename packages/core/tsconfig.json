@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // ADR 0001: web-standard APIs only. "types": [] keeps @types/node out, so a
+  // Node import or global fails the typecheck; WebWorker, unlike DOM, also
+  // leaves out the page (document, window).
+  "compilerOptions": {
+    "lib": ["es2024", "webworker"],
+    "types": []
+  },
+  "include": ["src"]
+}
