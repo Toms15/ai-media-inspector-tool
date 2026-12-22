@@ -138,3 +138,217 @@ test('a Blob that can no longer be read is an error', async () => {
 
   expect(await detect(image)).toMatchObject({ status: 'error', error: 'failed', error_reason: 'unreadable_file' });
 });
+
+/** An unsigned integer of `length` bytes, as one character per byte. */
+const integer = (value: number, length: number, littleEndian = false): string => {
+  const bytes = Array.from({ length }, (_, index) => String.fromCharCode(Math.floor(value / 256 ** index) % 256));
+  return (littleEndian ? bytes : bytes.reverse()).join('');
+};
+
+interface Tag {
+  readonly tag: number;
+  readonly value?: string;
+  readonly type?: number;
+  /** A false offset in place of the value's own. */
+  readonly offset?: number;
+}
+
+const ASCII = 2;
+const PAST_THE_END = 0xffffff00;
+
+/** An EXIF segment with the tags of its first directory and of the Exif one. */
+const exifSegment = (main: Tag[], exif: Tag[] = [], littleEndian = false): string => {
+  const number = (value: number, length: number): string => integer(value, length, littleEndian);
+  const directory = (tags: Tag[], start: number): string => {
+    let data = '';
+    const entries = tags.map(({ tag, value = '', type = ASCII, offset }) => {
+      const count = offset === undefined ? value.length : 100;
+      const own = start + 2 + 12 * tags.length + 4 + data.length;
+      const isInline = offset === undefined && count <= 4;
+      if (!isInline) data += value;
+      const field = isInline ? value.padEnd(4, '\0') : number(offset ?? own, 4);
+      return number(tag, 2) + number(type, 2) + number(count, 4) + field;
+    });
+    return number(tags.length, 2) + entries.join('') + number(0, 4) + data;
+  };
+
+  const exifStart = 8;
+  const exifDirectory = directory(exif, exifStart);
+  const mainStart = exifStart + exifDirectory.length;
+  const pointer: Tag = { tag: 0x8769, value: number(exifStart, 4), type: 4 };
+  const header = littleEndian ? 'II\x2a\0' : 'MM\0\x2a';
+  return segment(0xe1, `Exif\0\0${header}${number(mainStart, 4)}${exifDirectory}${directory([...main, pointer], mainStart)}`);
+};
+
+const SOFTWARE: Tag = { tag: 0x0131, value: 'GIMP 2.10\0' };
+
+test.each([
+  ['big-endian', exifSegment([SOFTWARE], [{ tag: 0x9003, value: '2026:11:30 09:15:00\0' }]), 'GIMP 2.10'],
+  ['little-endian', exifSegment([SOFTWARE], [{ tag: 0x9003, value: '2026:11:30 09:15:00\0' }], true), 'GIMP 2.10'],
+  [
+    'with a value inside its entry',
+    exifSegment([{ ...SOFTWARE, value: 'ACR\0' }], [{ tag: 0x9003, value: '2026:11:30 09:15:00\0' }]),
+    'ACR',
+  ],
+  [
+    'with bytes that are not UTF-8',
+    exifSegment([{ ...SOFTWARE, value: 'a\xe2\x82b\xff\xc3\xa9' }], [{ tag: 0x9003, value: '2026:11:30 09:15:00\0' }]),
+    'a??b?\u00e9',
+  ],
+])('the tool and the creation date are read from EXIF %s', async (_form, exif, tool) => {
+  expect(await detect(file(SOI, exif, SCAN))).toMatchObject({
+    status: 'no_marker',
+    signals: [],
+    tool,
+    creation_date: '2026-11-30T09:15:00+00:00',
+    error: null,
+  });
+});
+
+test.each([
+  ['a false header', segment(0xe1, 'Exif\0\0MM\x2a\0'), 'damaged_exif'],
+  ['a directory past the end', segment(0xe1, `Exif\0\0MM\0\x2a${integer(PAST_THE_END, 4)}`), 'damaged_exif'],
+  ['too many entries', segment(0xe1, `Exif\0\0MM\0\x2a${integer(8, 4)}\xff\xff${'\0'.repeat(60000)}`), 'over_limit'],
+  ['a false offset in Software', exifSegment([{ ...SOFTWARE, offset: PAST_THE_END }]), 'damaged_exif'],
+  ['a false offset in DateTimeOriginal', exifSegment([SOFTWARE], [{ tag: 0x9003, offset: PAST_THE_END }]), 'damaged_exif'],
+  ['a false offset in UserComment', exifSegment([SOFTWARE], [{ tag: 0x9286, type: 7, offset: PAST_THE_END }]), 'damaged_exif'],
+  ['a false offset in Model', exifSegment([SOFTWARE, { tag: 0x0110, offset: PAST_THE_END }]), 'damaged_exif'],
+])('EXIF with %s is damage, and gives nothing', async (_problem, exif, reason) => {
+  expect(await detect(file(SOI, exif, SCAN))).toMatchObject({ status: 'error', error_reason: reason, tool: null });
+});
+
+test.each([
+  ['XPTitle', { tag: 0x9c9b, type: 1, offset: PAST_THE_END }],
+  ['an ImageDescription that is not ASCII', { tag: 0x010e, type: 129, offset: PAST_THE_END }],
+  ['a tag that is not used', { tag: 0x013b, offset: PAST_THE_END }],
+])('a false EXIF offset in %s is skipped', async (_tag, tag) => {
+  expect(await detect(file(SOI, exifSegment([tag, SOFTWARE]), SCAN))).toMatchObject({
+    status: 'no_marker',
+    tool: 'GIMP 2.10',
+    error: null,
+  });
+});
+
+const dataset = (number: number, value: string, size = value.length): string =>
+  `\x1c\x02${String.fromCharCode(number)}${integer(size, 2)}${value}`;
+
+const imageResource = (id: number, data: string): string =>
+  `8BIM${integer(id, 2)}\x03abc${integer(data.length, 4)}${data}${data.length % 2 ? '\0' : ''}`;
+
+const photoshopSegment = (part: string): string => segment(0xed, `Photoshop 3.0\0${part}`);
+
+test('IPTC is read from image resources split at any byte', async () => {
+  const resources = imageResource(0x03ed, 'odd') + imageResource(0x0404, dataset(5, 'A title') + dataset(65, ' Capture One '));
+
+  for (let at = 0; at <= resources.length; at++) {
+    const parts = [resources.slice(0, at), resources.slice(at)].map(photoshopSegment);
+    expect(await detect(file(SOI, ...parts, SCAN))).toMatchObject({ status: 'no_marker', tool: 'Capture One', error: null });
+  }
+});
+
+test('an IPTC dataset with a false size is damage, and an extended one ends the block', async () => {
+  const jpeg = (last: string): Uint8Array =>
+    file(SOI, photoshopSegment(imageResource(0x0404, dataset(65, 'Capture One') + last)), SCAN);
+
+  expect(await detect(jpeg(dataset(120, 'cut', 100)))).toMatchObject({
+    status: 'error',
+    error_reason: 'damaged_iptc',
+    tool: null,
+  });
+  expect(await detect(jpeg(dataset(120, 'large', 0x8004)))).toMatchObject({ status: 'no_marker', tool: 'Capture One' });
+});
+
+const GUID = '0123456789ABCDEF0123456789ABCDEF';
+
+const extendedSegment = (part: string, fullLength: number, offset: number, guid = GUID): string =>
+  segment(0xe1, `http://ns.adobe.com/xmp/extension/\0${guid}${integer(fullLength, 4)}${integer(offset, 4)}${part}`);
+
+const naming = packet(`xmlns:note="http://ns.adobe.com/xmp/note/" note:HasExtendedXMP="${GUID}"`);
+const size = generatedPacket.length;
+const [first, second] = [generatedPacket.slice(0, 100), generatedPacket.slice(100)];
+
+test.each([
+  ['a gap', extendedSegment(first, size, 0) + extendedSegment(second.slice(1), size, 101), 'damaged_xmp'],
+  ['an overlap', extendedSegment(first, size, 0) + extendedSegment(second, size, 99), 'damaged_xmp'],
+  ['a repeated chunk', extendedSegment(first, size, 0).repeat(2) + extendedSegment(second, size, 100), 'damaged_xmp'],
+  ['chunks that disagree on the length', extendedSegment(first, size, 0) + extendedSegment(second, size + 1, 100), 'damaged_xmp'],
+  ['a missing end', extendedSegment(first, size, 0), 'damaged_xmp'],
+  ['a length over the cap', extendedSegment(first, 0xffffffff, 0), 'over_limit'],
+  ['only chunks of another GUID', extendedSegment(generatedPacket, size, 0, GUID.toLowerCase()), 'damaged_xmp'],
+  ['XML that is not well-formed', extendedSegment(first, first.length, 0), 'damaged_xmp'],
+])('Extended XMP with %s is damage, and gives no Signal', async (_problem, chunks, reason) => {
+  expect(await detect(file(SOI, xmpSegment(naming), chunks, SCAN))).toMatchObject({
+    status: 'error',
+    signals: [],
+    error_reason: reason,
+  });
+});
+
+test('Extended XMP that no packet names is ignored, even a false one', async () => {
+  const chunk = extendedSegment(first, 0xffffffff, 7);
+
+  expect(await detect(file(SOI, xmpSegment(camera), chunk, SCAN))).toMatchObject({ status: 'no_marker', error: null });
+});
+
+test('Extended XMP counts once when a second packet does not name it', async () => {
+  const { status, signals } = await detect(
+    file(SOI, xmpSegment(naming), xmpSegment(camera), extendedSegment(generatedPacket, size, 0), SCAN),
+  );
+
+  expect(status).toBe('generated');
+  expect(signals.filter(({ value }) => value === GENERATED)).toHaveLength(1);
+});
+
+test.each([
+  ['an attribute', packet('ext:AIPromptInformation="SECRET"'), 'review', ['AIPromptInformation']],
+  ['CDATA', packet('', '<ext:AISystemUsed><![CDATA[SECRET]]></ext:AISystemUsed>'), 'review', ['AISystemUsed']],
+  [
+    'an array, whose first item is blank',
+    packet('', '<ext:AIPromptInformation><rdf:Alt><rdf:li> </rdf:li><rdf:li>SECRET</rdf:li></rdf:Alt></ext:AIPromptInformation>'),
+    'review',
+    ['AIPromptInformation'],
+  ],
+  [
+    'both of the fields that are information only',
+    packet('ext:AISystemVersionUsed="SECRET"', '<ext:AIPromptWriterName>SECRET</ext:AIPromptWriterName>'),
+    'no_marker',
+    ['AISystemVersionUsed', 'AIPromptWriterName'],
+  ],
+  ['fields left blank', packet('ext:AISystemUsed=" "', '<ext:AIPromptInformation> </ext:AIPromptInformation>'), 'no_marker', []],
+])('IPTC AI fields are read from %s, and their text is not kept', async (_form, xml, status, fields) => {
+  // Twice, since a field counts once however many packets fill it in.
+  const result = await detect(file(SOI, xmpSegment(xml).repeat(2), SCAN));
+
+  expect(result).toMatchObject({ status, error: null });
+  expect(result.signals.map(({ value }) => value)).toEqual(fields);
+  expect(JSON.stringify(result)).not.toContain('SECRET');
+});
+
+const provenance = (uri: string): string => packet(`xmlns:dcterms="http://purl.org/dc/terms/" dcterms:provenance="${uri}"`);
+
+test.each([
+  ['http', 'http://example.com/m'],
+  ['a host that is not plain', 'https://user@example.com/m'],
+  ['a label that ends in a hyphen', 'https://example-.com/m'],
+  ['a space', 'https://example.com/a manifest'],
+  ['a character outside ASCII', utf8('https://example.com/\u00e9')],
+  ['256 bytes', `https://example.com/${'a'.repeat(236)}`],
+])('a provenance URI with %s is no Remote manifest reference', async (_problem, uri) => {
+  expect(await detect(jpegWithXmp(provenance(uri)))).toMatchObject({
+    c2pa: { presence: 'none', remote_manifest_uri: null },
+    signature_state: 'unsigned',
+  });
+});
+
+test('a Remote manifest reference of 255 bytes is kept whole, also from Extended XMP', async () => {
+  const uri = `https://example.com:8443/${'a'.repeat(230)}`;
+  const extended = provenance(uri);
+
+  expect(
+    await detect(file(SOI, xmpSegment(naming), extendedSegment(extended, extended.length, 0), SCAN)),
+  ).toMatchObject({
+    status: 'no_marker',
+    c2pa: { presence: 'remote_reference', readable: true, remote_manifest_uri: uri },
+    signature_state: 'not_verified',
+  });
+});
