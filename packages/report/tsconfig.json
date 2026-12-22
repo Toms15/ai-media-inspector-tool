@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // Shared by the command and the page, so it has the core's limits: no Node
+  // API ("types": [] keeps @types/node out) and no page (WebWorker, not DOM).
+  "compilerOptions": {
+    "lib": ["es2024", "webworker"],
+    "types": []
+  },
+  "include": ["src"]
+}
