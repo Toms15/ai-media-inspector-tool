@@ -261,13 +261,17 @@ test.each([
   });
 });
 
-test('generation parameters are read from the EXIF of a HEIC', async () => {
-  const exif = integer(0, 4) + tiff('workflow:{"nodes":[]}\0', 0x010f);
+test.each([
+  ['Make', 0x010f],
+  ['ImageDescription', 0x010e],
+  ['DocumentName', 0x010d],
+])('generation parameters are read from %s in the EXIF of a HEIC', async (field, tag) => {
+  const exif = integer(0, 4) + tiff('workflow:{"nodes":[]}\0', tag);
   const image = heic(exif, iinf(infe({ type: 'Exif' })), iloc([{ extents: [[DATA, exif.length]] }]));
 
   expect(await detect(file(image))).toMatchObject({
     ...CLEAN,
-    signals: [{ kind: 'generation_parameters', value: 'Make', container: 'exif' }],
+    signals: [{ kind: 'generation_parameters', value: field, container: 'exif' }],
   });
 });
 

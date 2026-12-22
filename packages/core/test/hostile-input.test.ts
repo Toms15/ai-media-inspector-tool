@@ -268,6 +268,8 @@ test.each([
 test.each([
   ['a seed on another line', [], [comment(`${NO_CODE}Steps: 20,\nSeed: 1`)]],
   ['steps in the middle of a line', [], [comment(`${NO_CODE}SECRET Steps: 20, Seed: 1`)]],
+  ['no comma after the steps', [], [comment(`${NO_CODE}Steps: 20 Seed: 1`)]],
+  ['a word that ends in Seed', [], [comment(`${NO_CODE}Steps: 20, VariationSeed: 1`)]],
   ['settings without a seed', [], [comment('{"steps":28,"a":{"seed":1}}')]],
   ['cut settings', [], [comment(NOVELAI.slice(0, -1))]],
   ['settings that are not UTF-8', [], [comment(NOVELAI.replace('SECRET', '\xff'))]],

@@ -200,6 +200,7 @@ test.each([
   ['blank parameters', chunk('tEXt', 'parameters\0 \n\0')],
   ['no compressed data', compressed('parameters', '')],
   ['a seed switch past the head', chunk('tEXt', 'Dream\0', 'a'.repeat(61), ' -S1')],
+  ['a seed switch in the middle of a word', chunk('tEXt', 'Dream\0a cat-S1')],
   ['a keyword in another letter case', chunk('tEXt', 'Parameters\0SECRET')],
 ])('a PNG with %s has no generation parameters, and is no damage', async (_form, text) => {
   expect(await detect(png(text))).toMatchObject({ status: 'no_marker', signals: [], error: null });
@@ -228,6 +229,7 @@ test.each([
 ])("NovelAI's Comment %s is no damage", async (_form, comment, counts) => {
   expect(await parametersIn(comment, software('NovelAI\n'))).toEqual(counts ? ['Comment'] : []);
   expect(await parametersIn(comment, software('NovelAI 4'))).toEqual([]);
+  expect(await parametersIn(comment, chunk('eXIf', exifWithSoftware('NovelAI')))).toEqual([]);
   expect(await detect(png(comment, software('NovelAI')))).toMatchObject({ error: null });
 });
 
