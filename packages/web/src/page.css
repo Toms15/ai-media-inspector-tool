@@ -171,13 +171,17 @@ progress {
 }
 
 fieldset {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
-  gap: 0.5rem;
   min-width: 0;
   margin: 1rem 0;
   padding: 0;
   border: 0;
+}
+
+/* Not the fieldset itself: WebKit gives its legend a cell of the grid. */
+#filter-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: 0.5rem;
 }
 
 legend {
@@ -292,7 +296,7 @@ td p {
 }
 
 .promises {
-  margin: 2rem 0 0;
+  margin: 1rem 0;
   padding-left: 1.2rem;
 }
 

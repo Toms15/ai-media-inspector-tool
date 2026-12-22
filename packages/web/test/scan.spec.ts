@@ -10,7 +10,8 @@ test('scans a chosen folder without any network request', async ({ page }, testI
   const folder = testInfo.outputPath('photos');
   const files = {
     'generated.jpg': 'jpeg/xmp-generated.jpg',
-    'deep/<i>edited<i>.jpg': 'jpeg/xmp-edited.jpg',
+    // Compressed metadata, inflated in the browser.
+    'deep/<i>edited<i>.png': 'png/itxt-xmp-compressed-edited.png',
     'plain.jpg': 'jpeg/no-metadata.jpg',
     'animation.gif': 'other/gif.gif',
     '.hidden/generated.jpg': 'jpeg/xmp-generated.jpg',
@@ -48,7 +49,7 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     ]);
 
     await page.getByRole('radio', { name: 'Edited with AI' }).check();
-    await expect(page.locator('tbody tr')).toHaveText(['photos/deep/<i>edited<i>.jpgEdited with AI']);
+    await expect(page.locator('tbody tr')).toHaveText(['photos/deep/<i>edited<i>.pngEdited with AI']);
 
     await page.getByLabel('Language').selectOption('it');
     await expect(page.locator('html')).toHaveAttribute('lang', 'it');

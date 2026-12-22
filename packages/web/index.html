@@ -47,6 +47,11 @@
         <button type="button" id="cancel"></button>
       </div>
 
+      <ul class="promises">
+        <li id="privacy"></li>
+        <li id="result-lost"></li>
+      </ul>
+
       <p id="message" role="status"></p>
 
       <section id="report" aria-labelledby="report-heading" hidden>
@@ -56,6 +61,7 @@
         <p id="folders-not-read"></p>
         <fieldset id="filter">
           <legend id="filter-label"></legend>
+          <div id="filter-options"></div>
         </fieldset>
         <p id="no-marker-warning"></p>
         <div id="images">
@@ -79,11 +85,6 @@
         </div>
         <p id="rules-version" class="note"></p>
       </section>
-
-      <ul class="promises">
-        <li id="privacy"></li>
-        <li id="result-lost"></li>
-      </ul>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -46,6 +46,7 @@ const el = {
   report: element('report', HTMLElement),
   reportHeading: element('report-heading', HTMLElement),
   filter: element('filter', HTMLFieldSetElement),
+  filterOptions: element('filter-options', HTMLElement),
   images: element('images', HTMLElement),
   range: element('range', HTMLElement),
   pageButtons: element('page-buttons', HTMLElement),
@@ -80,7 +81,7 @@ const filterOptions = [null, ...DETECTED_STATUSES].map((status) => {
   const label = document.createElement('label');
   label.dataset.status = status ?? 'all';
   label.append(input, name, count);
-  el.filter.append(label);
+  el.filterOptions.append(label);
   return { status, input, name, count };
 });
 
