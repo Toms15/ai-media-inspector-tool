@@ -48,9 +48,9 @@ export async function readPng(file: BoundedReader, payloads: MetadataPayloads): 
   let offset = PNG_SIGNATURE.length;
 
   for (let chunks = 0; chunks < MAX_CHUNKS; chunks++) {
-    const header = await file.read(offset, HEADER_LENGTH);
-    const length = new CheckedBytes(header, 'damaged_structure').u32(0);
-    const type = latin1(header.subarray(4));
+    const header = new CheckedBytes(await file.read(offset, HEADER_LENGTH), 'damaged_structure');
+    const length = header.u32(0);
+    const type = header.text(4, 4);
     const start = offset + HEADER_LENGTH;
     if (length > MAX_CHUNK_LENGTH || length > file.size - start - CRC_LENGTH) throw new Damage('damaged_structure');
 
@@ -74,7 +74,7 @@ async function readText(file: BoundedReader, chunk: Chunk<TextChunkType>, payloa
   const end = probe.indexOf(0);
   if (end === -1) return; // Not a valid text chunk: skipped, as decoders do.
 
-  switch (latin1(probe.subarray(0, end))) {
+  switch (new CheckedBytes(probe, 'damaged_structure').text(0, end)) {
     case XMP_KEYWORD:
       await keepWholeText(file, chunk, MAX_XMP_LENGTH, payloads, payloads.xmp);
       break;
@@ -105,21 +105,15 @@ async function keepWholeText(
 /** What follows the keyword and the header fields in a text chunk's data, or in the start of it. */
 function textBody(type: TextChunkType, data: Uint8Array): { body: Uint8Array; isCompressed: boolean } {
   const fields = new CheckedBytes(data, 'damaged_structure');
-  const pastNul = (from: number): number => {
-    const nul = data.indexOf(0, from);
-    if (nul === -1) throw new Damage('damaged_structure');
-    return nul + 1;
-  };
-
-  let position = pastNul(0);
+  let position = fields.indexOfNul(0) + 1;
   let isCompressed = false;
   if (type === 'zTXt') {
     isCompressed = true;
     position += 1; // The compression method.
   } else if (type === 'iTXt') {
     isCompressed = fields.u8(position) === 1;
-    position = pastNul(position + 2); // The language tag, after the compression flag and method.
-    position = pastNul(position); // The translated keyword.
+    position = fields.indexOfNul(position + 2) + 1; // The language tag, after the compression flag and method.
+    position = fields.indexOfNul(position) + 1; // The translated keyword.
   }
   return { body: fields.slice(position, data.length - position), isCompressed };
 }
@@ -135,11 +129,6 @@ async function readChecked(file: BoundedReader, { type, start, length }: Chunk, 
 
 function isTextChunk(type: string): type is TextChunkType {
   return (TEXT_CHUNKS as readonly string[]).includes(type);
-}
-
-/** A few bytes as text, one character per byte. */
-function latin1(bytes: Uint8Array): string {
-  return String.fromCharCode(...bytes);
 }
 
 /** The CRC of each byte value, for the polynomial of the PNG specification (annex D). */

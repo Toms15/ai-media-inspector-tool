@@ -189,3 +189,11 @@ test('image data is not read, and other text does not reach the result', async (
   expect(JSON.stringify(result)).not.toContain('SECRET');
   expect(read).toBeLessThan(16 * KIB);
 });
+
+test('a Buffer is left as it was, also where its text is not UTF-8', async () => {
+  const image = png(software('caf\xe9'), chunk('eXIf', exifWithSoftware('caf\xe9')), generatedXmp);
+  const before = Uint8Array.from(image);
+
+  expect(await detect(image)).toEqual(await detect(before.slice()));
+  expect(image.equals(before)).toBe(true);
+});
