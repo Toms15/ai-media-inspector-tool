@@ -23,6 +23,7 @@
     "build": "tsdown"
   },
   "devDependencies": {
-    "@ai-media-inspector/core": "0.0.0"
+    "@ai-media-inspector/core": "0.0.0",
+    "@ai-media-inspector/report": "0.0.0"
   }
 }
