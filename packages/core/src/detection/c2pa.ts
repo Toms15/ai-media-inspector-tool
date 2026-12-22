@@ -180,7 +180,8 @@ function field(value: Decoded, key: string): Decoded {
 /**
  * The maps in a list, or among the values of a map as in the plugin. A list in
  * it counts as a map without keys. Only a map in a list's place can differ from
- * the plugin, whose arrays take keys that are whole numbers for positions.
+ * the plugin, when its keys are whole numbers: JavaScript lists those of a JSON
+ * object in numeric order, and a PHP array takes them for positions.
  */
 function maps(value: Decoded): readonly Decoded[] {
   const values = value instanceof Map ? [...(value as DecodedMap).values()] : Array.isArray(value) ? value : [];

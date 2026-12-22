@@ -259,6 +259,10 @@ test('JSON is read up to its depth', async () => {
 
   expect(await detectManifest([json(31)])).toMatchObject(READ);
   expect(await detectManifest([json(32)])).toMatchObject(damagedBy('over_limit'));
+
+  // Brackets in a string do not count, also after an escaped quote.
+  const inText = jsonAssertion('c2pa.actions', `{"a":"\\"${'['.repeat(32)}","actions":[{"digitalSourceType":"${GENERATED}"}]}`);
+  expect(await detectManifest([inText])).toMatchObject(READ);
 });
 
 test.each([
