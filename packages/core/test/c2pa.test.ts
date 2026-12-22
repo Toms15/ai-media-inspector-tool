@@ -206,6 +206,10 @@ test.each([
   expect(await detect(image(store))).toMatchObject(damagedBy('damaged_c2pa'));
 });
 
+test('a manifest of the type c2md is read', async () => {
+  expect(await detect(image(STORE.replace('c2ma', 'c2md')))).toMatchObject(READ);
+});
+
 /* CBOR and JSON */
 
 const withValue = (value: string): string => map({ other: value, actions: list(action(GENERATED)) });
@@ -225,7 +229,7 @@ test.each([
   ['a text longer than the data', '\x7a\xff\xff\xff\xffx', 'damaged_c2pa'],
   ['a text of a 64-bit length', '\x7b\xff\xff\xff\xff\xff\xff\xff\xff', 'damaged_c2pa'],
   ['a map of 4 billion entries', '\xba\xff\xff\xff\xff', 'damaged_c2pa'],
-  ['a reserved length', '\x1c', 'damaged_c2pa'],
+  ['a reserved length', '\x1c'.padEnd(17, '\0'), 'damaged_c2pa'],
   ['a text of indefinite length', '\x7f\x61a\xff', 'damaged_c2pa'],
   ['nothing', '', 'damaged_c2pa'],
   ['bytes after the item', '\xa0\0', 'damaged_c2pa'],
@@ -294,6 +298,14 @@ test('a chain is followed for 8 links, and a manifest past them is an ingredient
   expect(await scopes(...chain)).toMatchObject({ v9: 'active', v8: 'parent_of', v1: 'parent_of', v0: 'ingredient' });
 });
 
+test.each(['c2pa.ingredient', 'c2pa.ingredient.v2', 'c2pa.ingredient.v3'])('a %s points to its activeManifest before its c2pa_manifest', async (label) => {
+  const reference = (target: string) => map({ url: text(`self#jumbf=/c2pa/${target}`) });
+  const both = map({ relationship: text('parentOf'), c2pa_manifest: reference('old'), activeManifest: reference('new') });
+  const manifests = [manifest('old', [actions('old')]), manifest('new', [actions('new')])];
+
+  expect(await scopes(...manifests, manifest('active', [cborAssertion(label, both)]))).toEqual({ new: 'parent_of', old: 'ingredient' });
+});
+
 test.each([
   ['a label two manifests share', 'self#jumbf=/c2pa/twin'],
   ['another box', 'self#jumbf=/other/twin'],
@@ -355,8 +367,12 @@ test('a Signal value is cut, and no other text of a manifest is kept', async () 
 test('a signature outcome leaves a file without an embedded store, and an error, as they are', async () => {
   const outcome = { signature_state: 'invalid', ingredient_failure: false } as const;
   const none = await detect(webp(riffChunk('XMP ', XMP)));
+  const provenance = 'xmlns:dcterms="http://purl.org/dc/terms/" dcterms:provenance="https://cai.example.com/m"';
+  const remote = await detect(webp(riffChunk('XMP ', XMP.replace('/></rdf:RDF>', ` ${provenance}/></rdf:RDF>`))));
   const damaged = await detect(image(STORE.slice(0, -1)));
 
   expect(applySignatureOutcome(none, outcome)).toEqual(none);
+  expect(remote.c2pa.presence).toBe('remote_reference');
+  expect(applySignatureOutcome(remote, outcome)).toEqual(remote);
   expect(applySignatureOutcome(damaged, outcome)).toEqual({ ...damaged, signature_state: 'invalid' });
 });
