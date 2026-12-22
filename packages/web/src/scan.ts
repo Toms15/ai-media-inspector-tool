@@ -25,8 +25,9 @@ export interface ScanOutcome {
 }
 
 /**
- * Reads the files one at a time. It runs in the page and not in a worker, which
- * would not be under the page's CSP. Cancelling takes effect after the current file.
+ * Reads the files one at a time. It runs in the page and not in a worker: one
+ * loaded from a file would not be under the page's CSP, and one made from a
+ * `blob:` URL would need a looser CSP. Cancelling takes effect after the current file.
  */
 export async function scan(
   files: readonly FoundFile[],
@@ -61,10 +62,24 @@ async function read(open: FoundFile['open']): Promise<Reading> {
   let file: File;
   try {
     file = await open();
+    // Chromium gives a size of 0 to a file that is gone too: only reading it tells.
+    if (file.size === 0 && !(await isEmpty(file))) return UNREADABLE;
   } catch {
     return UNREADABLE;
   }
   return detect(file);
+}
+
+/**
+ * Whether a file has no bytes. Rejects when it cannot be read. It asks for the
+ * first bytes alone: `arrayBuffer` would load all of a file that has grown since
+ * it was chosen.
+ */
+async function isEmpty(file: File): Promise<boolean> {
+  const reader = file.stream().getReader();
+  const { done } = await reader.read();
+  await reader.cancel();
+  return done;
 }
 
 /** Lets the browser handle clicks and draw. Unlike a timer, it is not slowed down in a background tab. */
