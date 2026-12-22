@@ -11,6 +11,15 @@ export class MetadataPayloads {
   /** XMP packets. */
   readonly xmp: Uint8Array[] = [];
 
+  /** The Extended XMP the first packet names, joined, with its GUID. Only JPEG has one. */
+  extendedXmp: { readonly guid: string; readonly packet: Uint8Array } | null = null;
+
+  /** TIFF blocks holding EXIF. */
+  readonly exif: Uint8Array[] = [];
+
+  /** IPTC IIM blocks. */
+  readonly iptc: Uint8Array[] = [];
+
   #length = 0;
   #count = 0;
 
