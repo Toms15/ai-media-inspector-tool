@@ -20,6 +20,9 @@ export class MetadataPayloads {
   /** IPTC IIM blocks. */
   readonly iptc: Uint8Array[] = [];
 
+  /** The texts of PNG `Software` chunks. */
+  readonly pngSoftware: Uint8Array[] = [];
+
   #length = 0;
   #count = 0;
 

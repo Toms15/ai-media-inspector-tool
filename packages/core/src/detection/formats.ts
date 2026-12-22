@@ -3,6 +3,7 @@ import { latin1Bytes, startsWith } from './bytes.ts';
 import { ftypLength, isAvifOrHeif, readIsobmff } from './isobmff.ts';
 import { readJpeg } from './jpeg.ts';
 import type { MetadataPayloads } from './payloads.ts';
+import { PNG_SIGNATURE, readPng } from './png.ts';
 import { readWebp } from './webp.ts';
 
 /**
@@ -27,6 +28,7 @@ const WEBP_FORM = latin1Bytes('WEBP');
 /** The formats the detector reads. Any other one is `unsupported`. */
 const FORMATS: readonly ImageFormat[] = [
   { matches: (head) => startsWith(head, JPEG_SIGNATURE), read: readJpeg },
+  { matches: (head) => startsWith(head, PNG_SIGNATURE), read: readPng },
   {
     matches: (head) => startsWith(head, RIFF_SIGNATURE) && startsWith(head.subarray(8), WEBP_FORM),
     read: readWebp,
