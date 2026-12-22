@@ -33,6 +33,7 @@ A good test checks behaviour from the outside and survives a rewrite of the insi
 
 - `packages/core` uses web-standard APIs only and no image-metadata or C2PA library (ADR 0001). Its `tsconfig.json` enforces the first part: don't widen its `lib` or `types`, and don't work around it with a `/// <reference>`, an ambient declaration or a cast of `globalThis`.
 - The core makes no network request, prints nothing and holds no user-facing text.
+- `packages/report` holds the counts and texts the command and the page share, under the same `tsconfig.json` limits as the core.
 - File access and the terminal belong to `packages/cli`, the DOM to `packages/web`. No UI framework.
 - Code that ships never imports from `vendor/`: the submodule is for tests only. Its code is GPL, its corpus is MIT, and nothing from it is part of what we publish (ADR 0002).
 
