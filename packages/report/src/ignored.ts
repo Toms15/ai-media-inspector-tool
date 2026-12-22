@@ -23,5 +23,6 @@ export function isIgnored(fileName: string, reading: Reading): boolean {
 }
 
 function extensionOf(fileName: string): string {
-  return fileName.slice(fileName.lastIndexOf('.') + 1).toLowerCase();
+  const dot = fileName.lastIndexOf('.');
+  return dot === -1 ? '' : fileName.slice(dot + 1).toLowerCase();
 }

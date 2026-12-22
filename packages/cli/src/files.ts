@@ -1,5 +1,5 @@
 import type { Dirent } from 'node:fs';
-import { readdir, realpath, stat } from 'node:fs/promises';
+import { lstat, readdir, realpath, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 /** A path a person named on the command line. */
@@ -72,8 +72,12 @@ async function* walk(
     if (entry.name.startsWith('.')) continue;
     const path = join(folder, entry.name);
     const real = join(realFolder, entry.name);
-    if (entry.isDirectory()) yield* walk(path, real, visited, signal);
-    else if (entry.isFile() && isFirstVisit(real, visited)) yield { path, kind: 'file' };
+    if (!entry.isDirectory() && !entry.isFile()) continue;
+    // The list can be minutes old in a big folder: the entry may have become a
+    // symlink since. One that is gone goes on, to be reported as unreadable.
+    const current = await lstat(path).catch(() => entry);
+    if (current.isDirectory()) yield* walk(path, real, visited, signal);
+    else if (current.isFile() && isFirstVisit(real, visited)) yield { path, kind: 'file' };
   }
 }
 

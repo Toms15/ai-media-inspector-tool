@@ -19,8 +19,10 @@ const EXIT = {
 /** A second Ctrl-C sooner than this, in milliseconds, is taken for the first one. */
 const REPEATED_SIGNAL = 1000;
 
-// The system's locale: LC_ALL, LC_MESSAGES or LANG where they are set.
-const texts = TEXTS[languageOf(Intl.DateTimeFormat().resolvedOptions().locale)];
+// An empty variable counts as unset, by POSIX. Intl stops at the first one that exists.
+const { LC_ALL, LC_MESSAGES, LANG } = process.env;
+const locale = LC_ALL || LC_MESSAGES || LANG || Intl.DateTimeFormat().resolvedOptions().locale;
+const texts = TEXTS[languageOf(locale)];
 
 /** Runs the command and gives its exit code. */
 async function main(args: string[]): Promise<number> {

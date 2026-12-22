@@ -12,6 +12,8 @@ export interface Texts {
   readonly partialRead: (reason: string) => string;
   readonly imagesByStatus: string;
   readonly total: string;
+  /** Said when the total is 0. It must hold for a partial Report and beside unreadable folders too. */
+  readonly noImages: string;
   readonly number: (value: number) => string;
   readonly noMarkerWarning: string;
   readonly partialReport: string;
@@ -55,6 +57,7 @@ const en: Texts = {
   partialRead: (reason) => `Partial read: ${reason}`,
   imagesByStatus: 'Images by status',
   total: 'Total',
+  noImages: 'No images were found in what was read.',
   number: (value) => value.toLocaleString('en'),
   noMarkerWarning: '“No marker found” never means the image is not AI.',
   partialReport: 'Partial report: the scan was interrupted, and what it had not reached yet is not counted.',
@@ -92,6 +95,7 @@ const it: Texts = {
   partialRead: (reason) => `Lettura parziale: ${reason}`,
   imagesByStatus: 'Immagini per stato',
   total: 'Totale',
+  noImages: 'Nessuna immagine trovata in ciò che è stato letto.',
   number: (value) => value.toLocaleString('it'),
   noMarkerWarning: '“Nessun marcatore trovato” non significa mai che l’immagine non sia IA.',
   partialReport: 'Report parziale: la scansione è stata interrotta e ciò che non aveva ancora raggiunto non è contato.',
@@ -108,9 +112,9 @@ const it: Texts = {
 
 export const TEXTS: Readonly<Record<Language, Texts>> = { en, it };
 
-/** The language for a BCP 47 locale, such as `it-CH`: English unless it is Italian. */
+/** The language for a locale, such as `it-CH` or `it_IT.UTF-8`: English unless it is Italian. */
 export function languageOf(locale: string): Language {
-  return locale.toLowerCase().split('-')[0] === 'it' ? 'it' : 'en';
+  return locale.toLowerCase().split(/[-_.@]/)[0] === 'it' ? 'it' : 'en';
 }
 
 /** Why a file could not be read, or not in full; null when it was. */

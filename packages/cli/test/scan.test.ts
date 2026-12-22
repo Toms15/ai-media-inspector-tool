@@ -40,13 +40,34 @@ interface Run {
   readonly stderr: string;
 }
 
-function aimi(cwd: string, args: string[], { locale = 'en_US.UTF-8', nodeArgs = [] as string[] } = {}): Promise<Run> {
+function aimi(
+  cwd: string,
+  args: string[],
+  { locale = { LC_ALL: 'en_US.UTF-8' } as Record<string, string>, atFirstLine = '' } = {},
+): Promise<Run> {
   return new Promise((resolve) => {
-    const options = { cwd, env: { ...process.env, LC_ALL: locale } };
+    const options = { cwd, env: { ...process.env, ...locale } };
+    const nodeArgs = atFirstLine === '' ? [] : ['--import', runAtFirstLine(atFirstLine)];
     const child = execFile(process.execPath, [...nodeArgs, cli, ...args], options, (_error, stdout, stderr) =>
       resolve({ code: child.exitCode, stdout, stderr }),
     );
   });
+}
+
+/**
+ * A module that runs `code` inside the command the moment it prints its first
+ * line. From the test, the same act could come after the Scan has ended.
+ */
+function runAtFirstLine(code: string): string {
+  return `data:text/javascript,${encodeURIComponent(`
+    import fs from 'node:fs';
+    const write = process.stdout.write;
+    process.stdout.write = function (...args) {
+      process.stdout.write = write;
+      ${code}
+      return write.apply(this, args);
+    };
+  `)}`;
 }
 
 test.concurrent('scans a folder and its subfolders, and --all lists every image', async () => {
@@ -62,6 +83,7 @@ test.concurrent('scans a folder and its subfolders, and --all lists every image'
     // Not images: ignored.
     'photos/empty.txt': new Uint8Array(),
     'photos/notes.txt': GIF,
+    'photos/ico': GIF,
     // Hidden, or outside the folder: skipped.
     'photos/.hidden.jpg': GENERATED,
     'photos/.hidden/a.jpg': GENERATED,
@@ -105,7 +127,10 @@ Rules version: 1.1
 test.concurrent('lists only the images that need a look, in Italian on an Italian system', async () => {
   const folder = await folderWith({ 'a.jpg': EDITED, 'b.jpg': NO_MARKER, 'c.gif': GIF, 'd.jpg': DAMAGED });
 
-  expect(await aimi(folder, ['scan', '.'], { locale: 'it_IT.UTF-8' })).toEqual({
+  expect(await aimi(folder, ['scan', '.'], {
+    // Empty variables count as unset.
+    locale: { LC_ALL: '', LC_MESSAGES: '', LANG: 'it_IT.UTF-8' },
+  })).toEqual({
     code: 1,
     stderr: '',
     stdout: `\
@@ -134,6 +159,36 @@ test.concurrent('exits 0 when no image needs a look', async () => {
   expect(await aimi(folder, ['scan', '.'])).toMatchObject({ code: 0, stdout: expect.stringMatching(/Total +2\n/) });
 });
 
+test.concurrent('says so when there is no image, and exits 0', async () => {
+  const folder = await folderWith({ 'notes.txt': GIF });
+
+  const { code, stdout } = await aimi(folder, ['scan', 'notes.txt']);
+
+  expect(code).toBe(0);
+  expect(stdout).toMatch(/Total +0\n\nNo images were found in what was read\.\n/);
+});
+
+test.concurrent('what becomes a symlink during the Scan is not followed', async () => {
+  const folder = await folderWith({
+    'photos/a.jpg': GENERATED,
+    'photos/b.jpg': NO_MARKER,
+    'photos/c/a.jpg': NO_MARKER,
+    'outside/a.jpg': GENERATED,
+  });
+
+  const { stdout } = await aimi(folder, ['scan', 'photos'], {
+    atFirstLine: `
+      fs.rmSync('photos/b.jpg');
+      fs.symlinkSync('../outside/a.jpg', 'photos/b.jpg');
+      fs.rmSync('photos/c', { recursive: true });
+      fs.symlinkSync('../outside', 'photos/c');
+    `,
+  });
+
+  expect(stdout).toMatch(/^Generated with AI   photos\/a\.jpg\n\n/);
+  expect(stdout).toMatch(/Total +1\n/);
+});
+
 test.concurrent('a path named directly is read even when hidden or a symlink, and only once', async () => {
   const folder = await folderWith({ 'photos/a.jpg': GENERATED, 'photos/.hidden.jpg': GENERATED });
   await symlink('photos/a.jpg', join(folder, 'link.jpg'));
@@ -150,7 +205,7 @@ test.concurrent('a usage error exits 2 before anything is read', async () => {
 
   const [missing, pipe, option, noPath] = await Promise.all([
     aimi(folder, ['scan', 'a.jpg', 'missing\u001b[2J.jpg']),
-    aimi(folder, ['scan', '/dev/null'], { locale: 'it_IT.UTF-8' }),
+    aimi(folder, ['scan', '/dev/null'], { locale: { LC_ALL: 'it_IT.UTF-8' } }),
     aimi(folder, ['scan', '--al\u001bl', 'a.jpg']),
     aimi(folder, ['scan']),
   ]);
@@ -188,6 +243,7 @@ test.skipIf(process.getuid?.() === 0).concurrent('what cannot be read is reporte
     expect(subfolder.code).toBe(1);
     expect(subfolder.stdout).toContain('Folder not read     folder/locked\n');
     expect(subfolder.stdout).toContain('Folders that could not be read, whose images are not counted: 1\n');
+    expect(subfolder.stdout).toContain('No images were found in what was read.\n');
   } finally {
     await chmod(join(folder, 'folder/locked'), 0o700);
   }
@@ -196,18 +252,8 @@ test.skipIf(process.getuid?.() === 0).concurrent('what cannot be read is reporte
 test.concurrent('Ctrl-C ends with the partial Report', async () => {
   const names = Array.from({ length: 50 }, (_, index) => `${index + 10}.jpg`);
   const folder = await folderWith(Object.fromEntries(names.map((name) => [name, GENERATED])));
-  // The command gets a real SIGINT the moment it prints its first line. Sent
-  // from here, it could arrive after the last file.
-  const pressCtrlC = `data:text/javascript,${encodeURIComponent(`
-    const write = process.stdout.write;
-    process.stdout.write = function (...args) {
-      process.stdout.write = write;
-      process.kill(process.pid, 'SIGINT');
-      return write.apply(this, args);
-    };
-  `)}`;
 
-  const { code, stdout } = await aimi(folder, ['scan', '.'], { nodeArgs: ['--import', pressCtrlC] });
+  const { code, stdout } = await aimi(folder, ['scan', '.'], { atFirstLine: "process.kill(process.pid, 'SIGINT');" });
 
   expect(code).toBe(130);
   expect(stdout).toContain(
