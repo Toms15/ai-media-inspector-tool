@@ -1,4 +1,5 @@
 import { trimAscii } from '../domain/text.ts';
+import { parseStrictJson, strictUtf8 } from './strict-json.ts';
 
 /*
  * Tells generation parameters from ordinary text by their shape (plugin ADR
@@ -92,40 +93,13 @@ function asciiView(bytes: Uint8Array): string {
   return new TextDecoder('latin1').decode(bytes);
 }
 
-/**
- * The JSON object a text holds, or null. As strict as the plugin's parser,
- * which also refuses text that is not UTF-8 and an escaped surrogate with no
- * pair.
- */
+/** The JSON object a text holds, or null. */
 function parseObject(bytes: Uint8Array): object | null {
   try {
-    const text = trimAscii(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes));
-    if (!text.startsWith('{') || isNestedTooDeep(text) || hasLoneSurrogate(text)) return null;
-    return JSON.parse(text) as object; // It starts with a brace.
+    const text = trimAscii(strictUtf8(bytes));
+    return text.startsWith('{') ? (parseStrictJson(text, MAX_JSON_NESTING) as object) : null;
   } catch {
     // The error is dropped, since its message can quote the text.
     return null;
   }
-}
-
-/** Checked before parsing, so that the depth a file asks for never reaches the parser's stack. */
-function isNestedTooDeep(json: string): boolean {
-  let depth = 0;
-  let inString = false;
-  for (let index = 0; index < json.length; index++) {
-    const character = json[index];
-    if (character === '"') inString = !inString;
-    else if (inString) index += character === '\\' ? 1 : 0;
-    else if (character === '{' || character === '[') depth++;
-    else if (character === '}' || character === ']') depth--;
-    if (depth > MAX_JSON_NESTING) return true;
-  }
-  return false;
-}
-
-/** Whether a `\u` escape is half of a surrogate pair. Every escape is matched, so that `\\ud800` is not taken for one. */
-function hasLoneSurrogate(json: string): boolean {
-  const escapes = /\\(?:u[dD][89abAB][\da-fA-F]{2}\\u[dD][c-fC-F][\da-fA-F]{2}|(u[dD][89a-fA-F])|[^])/g;
-  for (const [, half] of json.matchAll(escapes)) if (half !== undefined) return true;
-  return false;
 }

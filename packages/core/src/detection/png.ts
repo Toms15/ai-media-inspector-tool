@@ -3,6 +3,7 @@ import { CheckedBytes, latin1Bytes } from './bytes.ts';
 import { Damage } from './damage.ts';
 import { isNovelAiSettings, isParametersHead, isParametersKeyword, MAX_FIELD_LENGTH } from './generation-parameters.ts';
 import { inflate } from './inflate.ts';
+import { MAX_STORE_LENGTH } from './jumbf.ts';
 import type { MetadataPayloads } from './payloads.ts';
 import { MAX_XMP_LENGTH } from './xmp.ts';
 
@@ -73,6 +74,10 @@ export async function readPng(file: BoundedReader, payloads: MetadataPayloads): 
     if (type === 'eXIf') {
       const block = await readChecked(file, { type, start, length }, MAX_EXIF_LENGTH);
       if (block) payloads.exif.push(payloads.admit(block));
+    } else if (type === 'caBX') {
+      payloads.hasC2pa = true;
+      const store = await readChecked(file, { type, start, length }, MAX_STORE_LENGTH);
+      if (store) payloads.c2pa.push(payloads.admit(store));
     } else if (isTextChunk(type)) {
       await readText(file, { type, start, length }, payloads);
     }

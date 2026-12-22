@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { deriveVerdict, detect, type DetectionResult } from '@ai-media-inspector/core';
+import { applySignatureOutcome, deriveVerdict, detect, type DetectionResult, type SignatureOutcome } from '@ai-media-inspector/core';
 import { PENDING } from './pending.ts';
 
 /*
@@ -23,15 +23,16 @@ interface CorpusCase {
   readonly description: string;
   readonly image: URL;
   readonly expected: Expected;
+  /** What a Signature verifier would have said, for the cases that assume it. */
+  readonly assume?: SignatureOutcome;
 }
 
 const cases: CorpusCase[] = readdirSync(corpus, { recursive: true, encoding: 'utf8' })
   .filter((path) => path.endsWith('.json'))
   .map((path) => {
     const json = new URL(path, corpus);
-    // `assume` is an input: what a Signature verifier would have said.
-    const { file, description, assume: _assume, ...expected } = JSON.parse(readFileSync(json, 'utf8'));
-    return { name: path.replace(/\.json$/, ''), description, image: new URL(file, json), expected };
+    const { file, description, assume, ...expected } = JSON.parse(readFileSync(json, 'utf8'));
+    return { name: path.replace(/\.json$/, ''), description, image: new URL(file, json), expected, assume };
   });
 
 /** The result with its lists sorted: their order is not part of the rules. */
@@ -50,8 +51,9 @@ function sortKey(item: unknown): string {
   return JSON.stringify(typeof item === 'object' && item !== null ? Object.entries(item).toSorted() : item);
 }
 
-test.each(cases.map((item) => [item.name, item] as const))('%s', async (name, { description, image, expected }) => {
-  const { error_reason, detector_version, rules_version, ...actual } = await detect(readFileSync(image));
+test.each(cases.map((item) => [item.name, item] as const))('%s', async (name, { description, image, expected, assume }) => {
+  const read = await detect(readFileSync(image));
+  const { error_reason, detector_version, rules_version, ...actual } = assume ? applySignatureOutcome(read, assume) : read;
 
   expect(rules_version).toBe(rulesVersion);
   expect(detector_version).toMatch(/^\d+\.\d+\.\d+/);
