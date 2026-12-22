@@ -11,6 +11,7 @@ const corpus = new URL('../../../vendor/ai-media-inspector/tests/corpus/', impor
 
 const GENERATED = 'jpeg/xmp-generated.jpg';
 const EDITED = 'jpeg/xmp-edited.jpg';
+const REVIEW = 'jpeg/iptc-ai-system.jpg';
 const NO_MARKER = 'jpeg/no-metadata.jpg';
 const DAMAGED = 'jpeg/xmp-external-entity.jpg';
 const GIF = 'other/gif.gif';
@@ -125,7 +126,13 @@ Rules version: 1.1
 });
 
 test.concurrent('lists only the images that need a look, in Italian on an Italian system', async () => {
-  const folder = await folderWith({ 'a.jpg': EDITED, 'b.jpg': NO_MARKER, 'c.gif': GIF, 'd.jpg': DAMAGED });
+  const folder = await folderWith({
+    'a.jpg': EDITED,
+    'b.jpg': NO_MARKER,
+    'c.gif': GIF,
+    'd.jpg': DAMAGED,
+    'e.jpg': REVIEW,
+  });
 
   expect(await aimi(folder, ['scan', '.'], {
     // Empty variables count as unset.
@@ -137,20 +144,23 @@ test.concurrent('lists only the images that need a look, in Italian on an Italia
 Modificata con IA         a.jpg
 Errore di analisi         d.jpg
                           I metadati XMP sono danneggiati.
+Da verificare             e.jpg
 
 Immagini per stato
   Generata con IA           0
   Modificata con IA         1
-  Da verificare             0
+  Da verificare             1
   Nessun marcatore trovato  1
   Formato non supportato    1
   Errore di analisi         1
-  Totale                    4
+  Totale                    5
 
 “Nessun marcatore trovato” non significa mai che l’immagine non sia IA.
 Versione delle regole: 1.1
 `,
   });
+  // On its own, since the others above also give 1.
+  expect(await aimi(folder, ['scan', 'e.jpg'])).toMatchObject({ code: 1 });
 });
 
 test.concurrent('exits 0 when no image needs a look', async () => {
