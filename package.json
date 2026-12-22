@@ -1,0 +1,29 @@
+{
+  "name": "ai-media-inspector-monorepo",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/core",
+    "packages/cli",
+    "packages/web"
+  ],
+  "engines": {
+    "node": ">=24.15.0"
+  },
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "check": "run-p --continue-on-error --print-label typecheck test",
+    "test": "vitest run",
+    "typecheck": "tsc -b packages/core packages/core/test packages/cli packages/web"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "npm-run-all2": "^9.1.0",
+    "tsdown": "^0.23.11",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

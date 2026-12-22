@@ -1,0 +1,3 @@
+[submodule "vendor/ai-media-inspector"]
+	path = vendor/ai-media-inspector
+	url = https://github.com/Toms15/ai-media-inspector.git

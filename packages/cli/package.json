@@ -1,0 +1,28 @@
+{
+  "name": "ai-media-inspector",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Finds the AI-generation markers that image files declare in their metadata.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Toms15/ai-media-inspector-tool.git",
+    "directory": "packages/cli"
+  },
+  "type": "module",
+  "bin": {
+    "aimi": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsdown"
+  },
+  "devDependencies": {
+    "@ai-media-inspector/core": "0.0.0"
+  }
+}
