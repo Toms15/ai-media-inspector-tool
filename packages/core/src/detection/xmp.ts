@@ -2,8 +2,8 @@ import { SaxesParser, type SaxesTagNS } from 'saxes';
 import { cutUtf8, trimAscii } from '../domain/text.ts';
 import { Damage } from './damage.ts';
 
-/** Largest XMP packet parsed, in bytes. */
-const MAX_XMP_LENGTH = 4 * 1024 * 1024;
+/** Largest XMP packet parsed, in bytes, Extended XMP included. */
+export const MAX_XMP_LENGTH = 4 * 1024 * 1024;
 
 /**
  * Most elements open at once: the limit of libxml, which the plugin's detector
@@ -28,24 +28,45 @@ const LOCAL_NAME_START =
 
 const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
 
-/** The XMP values the detector uses: raw, untrusted text. */
+/** The XMP values the detector uses: raw, untrusted text, except the AI fields. */
 export interface XmpFacts {
   readonly digitalSourceTypes: string[];
   readonly software: string[];
   readonly createDates: string[];
+  /** The GUID of the Extended XMP that goes with the packet. */
+  readonly extendedGuids: string[];
+  /** Candidates for a Remote manifest reference, in document order. */
+  readonly provenance: string[];
+  /** Names of the IPTC AI fields that are filled in, each once. */
+  readonly iptcAiFields: string[];
 }
 
+interface Property {
+  readonly key: keyof XmpFacts;
+  /** What is kept in place of the text, for a property whose text must not be. */
+  readonly label?: string;
+}
+
+const IPTC_EXTENSION = 'http://iptc.org/std/Iptc4xmpExt/2008-02-29/';
+const XMP = 'http://ns.adobe.com/xap/1.0/';
+
 /** The properties read, as "namespace URI local name". */
-const PROPERTIES: ReadonlyMap<string, keyof XmpFacts> = new Map([
-  ['http://iptc.org/std/Iptc4xmpExt/2008-02-29/ DigitalSourceType', 'digitalSourceTypes'],
-  ['http://ns.adobe.com/xap/1.0/ CreatorTool', 'software'],
-  ['http://ns.adobe.com/tiff/1.0/ Software', 'software'],
-  ['http://ns.adobe.com/xap/1.0/ CreateDate', 'createDates'],
+const PROPERTIES: ReadonlyMap<string, Property> = new Map<string, Property>([
+  [`${IPTC_EXTENSION} DigitalSourceType`, { key: 'digitalSourceTypes' }],
+  [`${XMP} CreatorTool`, { key: 'software' }],
+  ['http://ns.adobe.com/tiff/1.0/ Software', { key: 'software' }],
+  [`${XMP} CreateDate`, { key: 'createDates' }],
+  ['http://ns.adobe.com/xmp/note/ HasExtendedXMP', { key: 'extendedGuids' }],
+  ['http://purl.org/dc/terms/ provenance', { key: 'provenance' }],
+  // The IPTC 2025.1 AI fields: one holds the prompt, another a person's name.
+  ...['AISystemUsed', 'AIPromptInformation', 'AISystemVersionUsed', 'AIPromptWriterName'].map(
+    (label): [string, Property] => [`${IPTC_EXTENSION} ${label}`, { key: 'iptcAiFields', label }],
+  ),
 ]);
 
 /** The property element being read. */
 interface OpenProperty {
-  readonly name: keyof XmpFacts;
+  readonly property: Property;
   readonly depth: number;
   /** Its own text, which counts only when it has no items. */
   text: string;
@@ -69,10 +90,17 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
   const xml = decode(packet);
   if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Damage('damaged_xmp');
 
-  const facts: XmpFacts = { digitalSourceTypes: [], software: [], createDates: [] };
+  const facts: XmpFacts = {
+    digitalSourceTypes: [],
+    software: [],
+    createDates: [],
+    extendedGuids: [],
+    provenance: [],
+    iptcAiFields: [],
+  };
   const parser = new SaxesParser({ xmlns: true, position: false });
   let depth = 0;
-  let property: OpenProperty | null = null;
+  let open: OpenProperty | null = null;
 
   parser.on('error', () => {
     throw new Damage('damaged_xmp');
@@ -88,30 +116,31 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
     const attributes = Object.values(tag.attributes);
     if (![tag, ...attributes].every(({ local }) => LOCAL_NAME_START.test(local))) throw new Damage('damaged_xmp');
 
-    if (property) {
+    if (open) {
       if (tag.uri === RDF && tag.local === 'li') {
-        if (property.item !== null) keep(facts, property.name, property.item);
-        property.item = '';
+        if (open.item !== null) keep(facts, open.property, open.item);
+        open.item = '';
       }
       return;
     }
 
     for (const { uri, local, value } of attributes) {
-      const name = PROPERTIES.get(`${uri} ${local}`);
-      if (name) keep(facts, name, value);
+      const property = PROPERTIES.get(`${uri} ${local}`);
+      if (property) keep(facts, property, value);
     }
 
-    const name = PROPERTIES.get(`${tag.uri} ${tag.local}`);
-    if (!name) return;
+    const property = PROPERTIES.get(`${tag.uri} ${tag.local}`);
+    if (!property) return;
     const resource = rdfResource(tag);
-    if (resource === null) property = { name, depth, text: '', item: null };
-    else keep(facts, name, resource);
+    if (resource === null) open = { property, depth, text: '', item: null };
+    else keep(facts, property, resource);
   });
 
-  const addText = (text: string): void => {
-    if (!property) return;
-    if (property.item === null) property.text = append(property.text, text);
-    else property.item = append(property.item, text);
+  const addText = (written: string): void => {
+    if (!open) return;
+    const text = open.property.label === undefined ? written : filledIn(written.slice(0, MAX_VALUE_LENGTH));
+    if (open.item === null) open.text = append(open.text, text);
+    else open.item = append(open.item, text);
   };
   parser.on('text', (text) => {
     // White space alone between two nodes is layout, as for the plugin's parser.
@@ -120,9 +149,9 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
   parser.on('cdata', addText);
 
   parser.on('closetag', () => {
-    if (property?.depth === depth) {
-      keep(facts, property.name, property.item ?? property.text);
-      property = null;
+    if (open?.depth === depth) {
+      keep(facts, open.property, open.item ?? open.text);
+      open = null;
     }
     depth--;
   });
@@ -158,8 +187,18 @@ function append(text: string, more: string): string {
   return text.length < MAX_VALUE_LENGTH ? text + more : text;
 }
 
-/** Keeps a value that is not blank, trimmed and cut. */
-function keep(facts: XmpFacts, name: keyof XmpFacts, raw: string): void {
+/** Stands for a text that must not be kept: a mark when it is not blank. */
+function filledIn(text: string): string {
+  return trimAscii(text) === '' ? '' : '+';
+}
+
+/** Keeps a value that is not blank, trimmed and cut, or the property's label in its place, once. */
+function keep(facts: XmpFacts, { key, label }: Property, raw: string): void {
+  const values = facts[key];
+  if (label !== undefined) {
+    if (filledIn(raw) !== '' && !values.includes(label)) values.push(label);
+    return;
+  }
   const value = trimAscii(cutUtf8(raw, MAX_VALUE_LENGTH));
-  if (value !== '' && facts[name].length < MAX_VALUES) facts[name].push(value);
+  if (value !== '' && values.length < MAX_VALUES) values.push(value);
 }

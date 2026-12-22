@@ -27,3 +27,32 @@ export function cutUtf8(text: string, maxBytes: number): string {
   }
   return text.slice(0, end);
 }
+
+/** The text of UTF-8 bytes, with a `?` for each byte that is not part of a valid character, as in the plugin. */
+export function decodeUtf8(bytes: Uint8Array): string {
+  const valid = bytes.slice();
+  for (let index = 0; index < valid.length; ) {
+    const length = characterLength(bytes, index);
+    if (length === 0) valid[index] = 0x3f;
+    index += length || 1;
+  }
+  return new TextDecoder('utf-8', { ignoreBOM: true }).decode(valid);
+}
+
+/** The length of the UTF-8 character at `index` (RFC 3629), or 0 when none is there. */
+function characterLength(bytes: Uint8Array, index: number): number {
+  const [first = 0, second = 0, third = 0, fourth = 0] = bytes.subarray(index, index + 4);
+  const continues = (byte: number): boolean => byte >= 0x80 && byte <= 0xbf;
+
+  if (first < 0x80) return 1;
+  if (first >= 0xc2 && first <= 0xdf) return continues(second) ? 2 : 0;
+  if (first >= 0xe0 && first <= 0xef) {
+    const isInRange = second >= (first === 0xe0 ? 0xa0 : 0x80) && second <= (first === 0xed ? 0x9f : 0xbf);
+    return isInRange && continues(third) ? 3 : 0;
+  }
+  if (first >= 0xf0 && first <= 0xf4) {
+    const isInRange = second >= (first === 0xf0 ? 0x90 : 0x80) && second <= (first === 0xf4 ? 0x8f : 0xbf);
+    return isInRange && continues(third) && continues(fourth) ? 4 : 0;
+  }
+  return 0;
+}
