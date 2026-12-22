@@ -36,6 +36,8 @@ test.each([
   ['CDATA', packet('', `<ext:DigitalSourceType><![CDATA[${GENERATED}]]></ext:DigitalSourceType>`)],
   ['rdf:resource', packet('', `<ext:DigitalSourceType rdf:resource="${GENERATED}"/>`)],
   ['an array', packet('', `<ext:DigitalSourceType><rdf:Bag><rdf:li>${GENERATED}</rdf:li></rdf:Bag></ext:DigitalSourceType>`)],
+  ['a packet after a byte order mark', utf8(`\ufeff${generatedPacket}`)],
+  ['a packet with names outside ASCII', utf8(packet(`ext:DigitalSourceType="${GENERATED}" ext:\u00e9t\u00e9=""`, '<ext:\u540d/>'))],
   ['another prefix', generatedPacket.replaceAll('ext:', 'other:').replace('xmlns:ext', 'xmlns:other')],
 ])('a Digital Source Type is read from %s', async (_form, xml) => {
   expect(await detect(jpegWithXmp(xml))).toMatchObject({
@@ -55,6 +57,9 @@ test.each([
   ['declares entities', `<!DOCTYPE x [<!ENTITY a "aaaa"><!ENTITY b "&a;&a;">]>${generatedPacket}`],
   ['uses an undeclared entity', packet(`ext:DigitalSourceType="${GENERATED}"`, '&a;')],
   ['uses an undeclared prefix', packet(`ext:DigitalSourceType="${GENERATED}" no:x=""`)],
+  ['starts with two byte order marks', utf8(`\ufeff\ufeff${generatedPacket}`)],
+  ['has an element whose local name starts with a digit', packet(`ext:DigitalSourceType="${GENERATED}"`, '<ext:1a/>')],
+  ['has an attribute whose local name starts with a digit', packet(`ext:DigitalSourceType="${GENERATED}" ext:1a="v"`)],
   ['is cut', generatedPacket.slice(0, -1)],
   ['is empty', ''],
   ['is not UTF-8', packet(`ext:DigitalSourceType="${GENERATED}"`, '\xff')],

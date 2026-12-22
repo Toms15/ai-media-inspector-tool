@@ -18,6 +18,14 @@ const MAX_VALUES = 32;
 /** Longest value kept, in UTF-8 bytes. */
 const MAX_VALUE_LENGTH = 4096;
 
+/**
+ * How the part of a name after its prefix must start: NameStartChar of XML 1.0
+ * (fifth edition, production 4) without the colon, as Namespaces in XML asks.
+ * The parser checks every other character of a name, but not this one.
+ */
+const LOCAL_NAME_START =
+  /^[A-Z_a-z\u{C0}-\u{D6}\u{D8}-\u{F6}\u{F8}-\u{2FF}\u{370}-\u{37D}\u{37F}-\u{1FFF}\u{200C}\u{200D}\u{2070}-\u{218F}\u{2C00}-\u{2FEF}\u{3001}-\u{D7FF}\u{F900}-\u{FDCF}\u{FDF0}-\u{FFFD}\u{10000}-\u{EFFFF}]/u;
+
 const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
 
 /** The XMP values the detector uses: raw, untrusted text. */
@@ -77,6 +85,9 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
     depth++;
     if (depth > MAX_DEPTH || (parser.xmlDecl.version ?? '1.0') !== '1.0') throw new Damage('damaged_xmp');
 
+    const attributes = Object.values(tag.attributes);
+    if (![tag, ...attributes].every(({ local }) => LOCAL_NAME_START.test(local))) throw new Damage('damaged_xmp');
+
     if (property) {
       if (tag.uri === RDF && tag.local === 'li') {
         if (property.item !== null) keep(facts, property.name, property.item);
@@ -85,7 +96,7 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
       return;
     }
 
-    for (const { uri, local, value } of Object.values(tag.attributes)) {
+    for (const { uri, local, value } of attributes) {
       const name = PROPERTIES.get(`${uri} ${local}`);
       if (name) keep(facts, name, value);
     }
@@ -124,7 +135,8 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
 function decode(packet: Uint8Array): string {
   let text: string;
   try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(packet);
+    // The parser drops one byte order mark. Dropping one here too would let a second one through.
+    text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(packet);
   } catch {
     throw new Damage('damaged_xmp');
   }
