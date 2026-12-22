@@ -290,6 +290,15 @@ test('Extended XMP that no packet names is ignored, even a false one', async () 
   expect(await detect(file(SOI, xmpSegment(camera), chunk, SCAN))).toMatchObject({ status: 'no_marker', error: null });
 });
 
+test('Extended XMP counts once when a second packet does not name it', async () => {
+  const { status, signals } = await detect(
+    file(SOI, xmpSegment(naming), xmpSegment(camera), extendedSegment(generatedPacket, size, 0), SCAN),
+  );
+
+  expect(status).toBe('generated');
+  expect(signals.filter(({ value }) => value === GENERATED)).toHaveLength(1);
+});
+
 test.each([
   ['an attribute', packet('ext:AIPromptInformation="SECRET"'), 'review', ['AIPromptInformation']],
   ['CDATA', packet('', '<ext:AISystemUsed><![CDATA[SECRET]]></ext:AISystemUsed>'), 'review', ['AISystemUsed']],
