@@ -16,7 +16,7 @@
     "build": "npm run build --workspaces --if-present",
     "check": "run-p --continue-on-error --print-label typecheck test",
     "test": "vitest run",
-    "typecheck": "tsc -b packages/core packages/core/test packages/cli packages/web"
+    "typecheck": "tsc -b packages/core packages/core/test packages/cli packages/cli/test packages/web"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
