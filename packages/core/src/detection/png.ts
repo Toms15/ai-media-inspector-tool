@@ -116,7 +116,8 @@ export async function readPng(file: BoundedReader, payloads: MetadataPayloads): 
   if (walk.isStoreRefused) payloads.c2pa.length = 0;
 
   const { blocks, damage } = findProfileBlocks(walk.iptcProfiles);
-  payloads.iptc.push(...blocks);
+  // One by one: small resources can hold more blocks than a call takes arguments.
+  for (const block of blocks) payloads.iptc.push(block);
   walk.damage ??= damage;
   if (walk.damage) throw walk.damage;
 }

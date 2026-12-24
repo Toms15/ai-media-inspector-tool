@@ -344,3 +344,10 @@ test('of an iptc raw profile without image resources, the IIM block is read', as
   expect(await detect(png(rawProfile('iptc', 9, program)))).toMatchObject({ tool: 'GIMP', error: null });
   expect(await detect(png(withBadCrc(rawProfile('iptc', 9, 'zz'))))).toMatchObject({ tool: null, error: null });
 });
+
+test('hundreds of thousands of empty image resources in raw profiles are no failure of the detector', async () => {
+  const resources = Buffer.alloc(12 * 4000, latin1('8BIM\x04\x04\0\0\0\0\0\0'));
+  const profile = rawProfile('8bim', resources.length, resources.toString('hex'));
+
+  expect((await detect(png(...Array.from({ length: 64 }, () => profile), generatedXmp))).status).toBe('generated');
+});
