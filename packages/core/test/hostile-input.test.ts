@@ -327,8 +327,8 @@ test.each([
 const dataset = (number: number, value: string, size = value.length): string =>
   `\x1c\x02${String.fromCharCode(number)}${integer(size, 2)}${value}`;
 
-const imageResource = (id: number, data: string): string =>
-  `8BIM${integer(id, 2)}\x03abc${integer(data.length, 4)}${data}${data.length % 2 ? '\0' : ''}`;
+const imageResource = (id: number, data: string, signature = '8BIM'): string =>
+  `${signature}${integer(id, 2)}\x03abc${integer(data.length, 4)}${data}${data.length % 2 ? '\0' : ''}`;
 
 const photoshopSegment = (part: string): string => segment(0xed, `Photoshop 3.0\0${part}`);
 
@@ -385,6 +385,23 @@ test('one more image resource than the cap is damage, false or not, and fewer th
 
   expect(await withResources(most, '8BIM\x03\xed\0\0\0\0\0')).toMatchObject({ status: 'no_marker', tool: 'Capture One' });
   expect(await withResources(most, '8BIM\x03\xed\0\0\xff\xff\xff\xff')).toMatchObject({ error_reason: 'over_limit', tool: null });
+});
+
+// The corpus case with these signatures also needs the known generators.
+test('image resources are walked under five signatures, and IPTC is read from an 8BIM one only', async () => {
+  const others = ['PHUT', 'DCSR', 'AgHg', 'MeSa'].map((name) => imageResource(0x0404, dataset(65, 'GIMP'), name));
+
+  expect(await withResources(...others, imageResource(0x0404, PROGRAM))).toMatchObject({ tool: 'Capture One', error: null });
+});
+
+test.each([
+  ['11 bytes', 'x'.repeat(11), false],
+  ['12 zero bytes', '\0'.repeat(12), false],
+  ['12 bytes, the last one not zero', `${'\0'.repeat(11)}x`, true],
+])('after the image resources, %s that are not one more', async (_length, tail, isDamage) => {
+  expect(await withResources(imageResource(0x0404, PROGRAM), tail)).toMatchObject(
+    isDamage ? { error_reason: 'damaged_iptc', tool: null } : { tool: 'Capture One', error: null },
+  );
 });
 
 const GUID = '0123456789ABCDEF0123456789ABCDEF';

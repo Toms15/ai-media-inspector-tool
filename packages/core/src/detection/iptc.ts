@@ -1,5 +1,5 @@
 import { decodeUtf8, trimAscii } from '../domain/text.ts';
-import { CheckedBytes, latin1Bytes, startsWith } from './bytes.ts';
+import { CheckedBytes, latin1Text } from './bytes.ts';
 import { Damage } from './damage.ts';
 
 /** Most image resources walked in one file, whatever they hold. */
@@ -8,9 +8,13 @@ const MAX_RESOURCES = 4096;
 /** Most datasets read in one file, whatever blocks they are in. */
 const MAX_DATASETS = 4096;
 
-const RESOURCE_SIGNATURE = latin1Bytes('8BIM');
+/** The signature of the resources that can hold IPTC. */
+const IPTC_SIGNATURE = '8BIM';
 
-/** The image resource that holds IPTC IIM. */
+/** Every signature a resource is walked under (plugin ADR 0008). */
+const RESOURCE_SIGNATURES: readonly string[] = [IPTC_SIGNATURE, 'PHUT', 'DCSR', 'AgHg', 'MeSa'];
+
+/** The ID of the image resource that holds IPTC IIM, under IPTC_SIGNATURE only. */
 const IPTC_RESOURCE = 0x0404;
 
 const DATASET_MARKER = 0x1c;
@@ -43,8 +47,9 @@ class RecordCount {
 
 /**
  * The IIM blocks in Photoshop image resources. A false length spoils them all,
- * and so does one more resource than MAX_RESOURCES: `counted` holds those met
- * so far in the file (plugin ADR 0008).
+ * and so do 12 or more bytes left that are neither a resource nor all zero, and
+ * one more resource than MAX_RESOURCES: `counted` holds those met so far in the
+ * file (plugin ADR 0008).
  */
 export function findIimBlocks(resources: Uint8Array, counted = new RecordCount(MAX_RESOURCES)): Uint8Array[] {
   const bytes = new CheckedBytes(resources, 'damaged_iptc');
@@ -52,7 +57,11 @@ export function findIimBlocks(resources: Uint8Array, counted = new RecordCount(M
   let offset = 0;
 
   while (offset + 12 <= bytes.length) {
-    if (!startsWith(bytes.slice(offset, 4), RESOURCE_SIGNATURE)) break;
+    const signature = bytes.text(offset, 4);
+    if (!RESOURCE_SIGNATURES.includes(signature)) {
+      if (isAllZero(resources.subarray(offset))) break;
+      throw new Damage('damaged_iptc');
+    }
     counted.admit();
 
     const id = bytes.u16(offset + 4);
@@ -60,7 +69,7 @@ export function findIimBlocks(resources: Uint8Array, counted = new RecordCount(M
     const sizeOffset = offset + 6 + nameLength + (nameLength % 2);
     const size = bytes.u32(sizeOffset);
     const data = bytes.slice(sizeOffset + 4, size);
-    if (id === IPTC_RESOURCE) blocks.push(data);
+    if (signature === IPTC_SIGNATURE && id === IPTC_RESOURCE) blocks.push(data);
 
     offset = sizeOffset + 4 + size + (size % 2);
   }
@@ -69,8 +78,8 @@ export function findIimBlocks(resources: Uint8Array, counted = new RecordCount(M
 
 /**
  * The IIM blocks in the IPTC profiles ImageMagick keeps in PNG text: image
- * resources, or else one IIM block alone. A false length in the resources
- * spoils only its own profile, and the first one is given back as the damage;
+ * resources, or else one IIM block alone. Damage in the resources spoils
+ * only its own profile, and the first one is given back as the damage;
  * past MAX_RESOURCES, counted over all of them, no block is kept.
  */
 export function findProfileBlocks(profiles: readonly Uint8Array[]): { blocks: Uint8Array[]; damage: Damage | null } {
@@ -79,7 +88,7 @@ export function findProfileBlocks(profiles: readonly Uint8Array[]): { blocks: Ui
   let damage: Damage | null = null;
 
   for (const profile of profiles) {
-    if (!startsWith(profile, RESOURCE_SIGNATURE)) {
+    if (!RESOURCE_SIGNATURES.includes(latin1Text(profile.subarray(0, 4)))) {
       blocks.push(profile);
       continue;
     }
@@ -142,4 +151,9 @@ function readPrograms(iim: Uint8Array, datasets: RecordCount): string[] {
 /** Whether an error spoils only the block or profile it was met in: a cap passed spoils the whole container. */
 function isPartDamage(error: unknown): error is Damage {
   return error instanceof Damage && error.reason !== 'over_limit';
+}
+
+/** Whether there are only zero bytes, or none: padding. */
+function isAllZero(bytes: Uint8Array): boolean {
+  return bytes.every((byte) => byte === 0);
 }

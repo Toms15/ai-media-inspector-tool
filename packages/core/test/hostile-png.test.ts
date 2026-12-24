@@ -386,3 +386,12 @@ test('image resources are counted over all the raw profiles, damaged ones includ
   expect(await detect(png(falseAfter(4094), program))).toMatchObject({ error_reason: 'damaged_iptc', tool: 'GIMP' });
   expect(await detect(png(block, falseAfter(4095), program))).toMatchObject({ error_reason: 'over_limit', tool: null });
 });
+
+test.each(['PHUT', 'DCSR', 'AgHg', 'MeSa'])('an iptc raw profile that starts with a resource signed %s is read as image resources', async (signature) => {
+  const resources = `${signature}\x03\xed\0\0\0\0\0\x008BIM\x04\x04\0\0\0\0\0\x09\x1c\x02\x41\0\x04GIMP\0`;
+
+  expect(await detect(png(rawProfile('iptc', resources.length, latin1(resources).toString('hex'))))).toMatchObject({
+    tool: 'GIMP',
+    error: null,
+  });
+});
