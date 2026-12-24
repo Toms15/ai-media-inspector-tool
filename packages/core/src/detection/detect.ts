@@ -61,7 +61,7 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
     const findings: Findings = { signals: [], software: [], dates: [], iptcAiFields: new Set(), provenance: [] };
 
     // Each payload is parsed on its own, so that a damaged one spoils only itself.
-    const parse = <Facts>(parser: (payload: Uint8Array) => Facts, payload: Uint8Array): Facts | null => {
+    const parse = <Payload, Facts>(parser: (payload: Payload) => Facts, payload: Payload): Facts | null => {
       try {
         return parser(payload);
       } catch (error) {
@@ -106,10 +106,10 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
       }
     }
 
-    for (const block of payloads.iptc) {
-      const programs = parse(parseIim, block)?.programs ?? [];
-      for (const value of programs) findings.software.push({ value, container: 'iptc' });
-    }
+    // All the blocks at once: what is counted in them is counted over the whole file.
+    const iptc = parse(parseIim, payloads.iptc);
+    for (const value of iptc?.programs ?? []) findings.software.push({ value, container: 'iptc' });
+    damage ??= iptc?.damage?.reason ?? null;
 
     for (const text of payloads.pngSoftware) {
       findings.software.push({ value: trimAscii(decodeUtf8(text)), container: 'png_text' });

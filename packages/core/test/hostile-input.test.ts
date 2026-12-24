@@ -353,6 +353,32 @@ test('an IPTC dataset with a false size is damage, and an extended one ends the 
   expect(await detect(jpeg(dataset(120, 'large', 0x8004)))).toMatchObject({ status: 'no_marker', tool: 'Capture One' });
 });
 
+/** The result of a JPEG with these image resources. */
+const withResources = (...resources: string[]) => detect(file(SOI, photoshopSegment(resources.join('')), SCAN));
+
+/** The result of a JPEG with these IIM blocks, each in an image resource. */
+const withBlocks = (...blocks: string[]) => withResources(...blocks.map((block) => imageResource(0x0404, block)));
+
+const PROGRAM = dataset(65, 'Capture One');
+const EMPTY = dataset(5, '');
+const EXTENDED = dataset(120, 'large', 0x8004);
+
+// The corpus case at the cap also needs the known generators, so it cannot tell yet that the blocks are read.
+test('IPTC datasets are counted over all the blocks of a file, extended ones left out', async () => {
+  const most = [PROGRAM + EMPTY.repeat(2047) + EXTENDED, EMPTY.repeat(2048) + EXTENDED];
+
+  expect(await withBlocks(...most)).toMatchObject({ status: 'no_marker', tool: 'Capture One', error: null });
+  expect(await withBlocks(...most, EMPTY)).toMatchObject({ status: 'error', error_reason: 'over_limit', tool: null });
+});
+
+test('a damaged IIM block spoils only itself, but its datasets count, and the cap is reported before it', async () => {
+  const damaged = (sound: number): string => PROGRAM + EMPTY.repeat(sound - 1) + dataset(5, 'cut', 100);
+  const next = dataset(65, 'GIMP');
+
+  expect(await withBlocks(damaged(4094), next)).toMatchObject({ error_reason: 'damaged_iptc', tool: 'GIMP' });
+  expect(await withBlocks(damaged(4095), next)).toMatchObject({ error_reason: 'over_limit', tool: null });
+});
+
 const GUID = '0123456789ABCDEF0123456789ABCDEF';
 
 const extendedSegment = (part: string, fullLength: number, offset: number, guid = GUID): string =>

@@ -33,7 +33,6 @@ export const PENDING: readonly string[] = [
   'jpeg/iptc-ai-system-tool',
   'jpeg/iptc-cut-before-scan',
   'jpeg/iptc-datasets-at-cap',
-  'jpeg/iptc-datasets-over-cap',
   'jpeg/iptc-iim-extended',
   'jpeg/iptc-iim-junk',
   'jpeg/iptc-iim-short-tail',
