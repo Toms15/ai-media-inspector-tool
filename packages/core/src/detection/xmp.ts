@@ -1,6 +1,9 @@
 import { SaxesParser } from 'saxes';
 import { cutUtf8, trimAscii } from '../domain/text.ts';
+import type { AigcLabel } from '../domain/vocabulary.ts';
+import { MAX_LABELS, readXmpLabel } from './aigc-label.ts';
 import { Damage } from './damage.ts';
+import { MAX_FIELD_LENGTH } from './generation-parameters.ts';
 import { checkNameLength, XmlNamespaces, type Element, type ExpandedName } from './xml-namespaces.ts';
 import { checkMarkup } from './xmp-markup.ts';
 
@@ -21,7 +24,7 @@ const MAX_VALUE_LENGTH = 4096;
 
 const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
 
-/** The XMP values the detector uses: raw, untrusted text, except the AI fields. */
+/** The XMP values the detector uses: raw, untrusted text, except the AI fields and labels. */
 export interface XmpFacts {
   readonly digitalSourceTypes: string[];
   readonly software: string[];
@@ -32,12 +35,16 @@ export interface XmpFacts {
   readonly provenance: string[];
   /** Names of the IPTC AI fields that are filled in, each once. */
   readonly iptcAiFields: string[];
+  /** What the AIGC labels say, whose text is not kept. */
+  readonly aigcLabels: AigcLabel[];
 }
 
 interface Property {
   readonly key: keyof XmpFacts;
   /** What is kept in place of the text, for a property whose text must not be. */
   readonly label?: string;
+  /** Most characters of its element text collected, when they are not MAX_VALUE_LENGTH. */
+  readonly maxText?: number;
 }
 
 const IPTC_EXTENSION = 'http://iptc.org/std/Iptc4xmpExt/2008-02-29/';
@@ -51,6 +58,8 @@ const PROPERTIES: ReadonlyMap<string, Property> = new Map<string, Property>([
   [`${XMP} CreateDate`, { key: 'createDates' }],
   ['http://ns.adobe.com/xmp/note/ HasExtendedXMP', { key: 'extendedGuids' }],
   ['http://purl.org/dc/terms/ provenance', { key: 'provenance' }],
+  // The AIGC label. One character over its cap tells a cut text from a whole one.
+  ['http://www.tc260.org.cn/ns/AIGC/1.0/ AIGC', { key: 'aigcLabels', maxText: MAX_FIELD_LENGTH + 1 }],
   // The IPTC 2025.1 AI fields: one holds the prompt, another a person's name.
   ...['AISystemUsed', 'AIPromptInformation', 'AISystemVersionUsed', 'AIPromptWriterName'].map(
     (label): [string, Property] => [`${IPTC_EXTENSION} ${label}`, { key: 'iptcAiFields', label }],
@@ -97,6 +106,7 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
     extendedGuids: [],
     provenance: [],
     iptcAiFields: [],
+    aigcLabels: [],
   };
   const parser = new SaxesParser({ xmlns: false, position: false });
   const namespaces = new XmlNamespaces();
@@ -145,8 +155,9 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
   const addText = (written: string): void => {
     if (!open) return;
     const text = open.property.label === undefined ? written : filledIn(written.slice(0, MAX_VALUE_LENGTH));
-    if (open.item === null) open.text = append(open.text, text);
-    else open.item = append(open.item, text);
+    const { maxText = MAX_VALUE_LENGTH } = open.property;
+    if (open.item === null) open.text = append(open.text, text, maxText);
+    else open.item = append(open.item, text, maxText);
   };
   parser.on('text', (text) => {
     // White space alone between two nodes is layout, as for the plugin's parser.
@@ -194,9 +205,9 @@ function rdfResource(tag: Element): string | null {
   return attribute?.value ?? null;
 }
 
-/** Adds text until there is enough of it to fill a value. */
-function append(text: string, more: string): string {
-  return text.length < MAX_VALUE_LENGTH ? text + more : text;
+/** Adds text until there are `max` characters of it, enough to fill a value. */
+function append(text: string, more: string, max: number): string {
+  return text.length < max ? text + more : text;
 }
 
 /** Stands for a text that must not be kept: a mark when it is not blank. */
@@ -204,8 +215,16 @@ function filledIn(text: string): string {
   return trimAscii(text) === '' ? '' : '+';
 }
 
-/** Keeps a value that is not blank, trimmed and cut, or the property's label in its place, once. */
+/**
+ * Keeps a value that is not blank, trimmed and cut, or what stands in its place:
+ * the property's label, once, or what an AIGC label says.
+ */
 function keep(facts: XmpFacts, { key, label }: Property, raw: string): void {
+  if (key === 'aigcLabels') {
+    const says = facts.aigcLabels.length < MAX_LABELS ? readXmpLabel(raw) : null;
+    if (says) facts.aigcLabels.push(says);
+    return;
+  }
   const values = facts[key];
   if (label !== undefined) {
     if (filledIn(raw) !== '' && !values.includes(label)) values.push(label);

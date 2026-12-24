@@ -1,3 +1,4 @@
+import { readPngLabel } from './aigc-label.ts';
 import { type BoundedReader, MAX_READ_LENGTH } from './bounded-reader.ts';
 import { CheckedBytes, latin1Bytes } from './bytes.ts';
 import { Damage, FirstDamage } from './damage.ts';
@@ -35,6 +36,8 @@ const XMP_KEYWORD = 'XML:com.adobe.xmp';
 const SOFTWARE_KEYWORD = 'Software';
 /** A general keyword, which NovelAI writes its settings under. */
 const COMMENT_KEYWORD = 'Comment';
+/** The AIGC label's own keyword. */
+const AIGC_KEYWORD = 'AIGC';
 
 /** Keywords of free text, in lower case: tools write them in any. */
 const FREE_TEXT_KEYWORDS: readonly string[] = ['title', 'description', 'comment'];
@@ -51,7 +54,7 @@ const PARAMETERS_PROBE = 1024;
  */
 const MAX_COMPRESSED_PARAMETERS = 32;
 
-/** Most bytes read of a general text chunk: enough to inflate the cap from data that barely compresses. */
+/** Most bytes read of a general text chunk or an AIGC label: enough to inflate the cap from data that barely compresses. */
 const FIELD_PROBE = 2 * MAX_FIELD_LENGTH + KEYWORD_PROBE;
 
 /**
@@ -197,6 +200,14 @@ async function readText(
     if (length === chunk.length && !cut && !ended) throw new Damage('damaged_structure');
     return;
   }
+  if (keyword === AIGC_KEYWORD) {
+    if (!payloads.admitAigcLabel()) return;
+    const text = await readFieldText(file, chunk);
+    // The keyword is the label's own, so a damaged chunk is an unreadable label, and no damage to the file.
+    const label = text && !text.isTruncated ? readPngLabel(text.bytes, text.cut) : 'uncertain';
+    if (label) payloads.aigcLabels.push(label);
+    return;
+  }
   if (FREE_TEXT_KEYWORDS.includes(keyword.toLowerCase())) {
     // Every free text counts against the cap, but no rule reads the other ones yet.
     if (!payloads.admitFreeText() || keyword !== COMMENT_KEYWORD) return;
@@ -268,13 +279,14 @@ async function keepWholeText(
 
 /**
  * The text of a general chunk up to MAX_FIELD_LENGTH, and whether it is only
- * the start, because of the cap or of compressed data that stops early. Null
- * when it is damaged, which in such a chunk is no damage to the file.
+ * the start, because of the cap or of compressed data that stops early;
+ * `isTruncated` tells the second from the first. Null when it is damaged, which
+ * in such a chunk is no damage to the file.
  */
 async function readFieldText(
   file: BoundedReader,
   chunk: Chunk<TextChunkType>,
-): Promise<{ bytes: Uint8Array; cut: boolean } | null> {
+): Promise<{ bytes: Uint8Array; cut: boolean; isTruncated: boolean } | null> {
   const isWhole = chunk.length <= FIELD_PROBE;
   const data = isWhole ? await readChecked(file, chunk, FIELD_PROBE) : await file.read(chunk.start, FIELD_PROBE);
   if (!data) return null;
@@ -282,10 +294,11 @@ async function readFieldText(
   try {
     const { body, isCompressed } = textBody(chunk.type, data);
     if (!isCompressed) {
-      return { bytes: body.subarray(0, MAX_FIELD_LENGTH), cut: !isWhole || body.length > MAX_FIELD_LENGTH };
+      const cut = !isWhole || body.length > MAX_FIELD_LENGTH;
+      return { bytes: body.subarray(0, MAX_FIELD_LENGTH), cut, isTruncated: false };
     }
-    const { bytes, ended } = inflate(body, MAX_FIELD_LENGTH);
-    return { bytes, cut: !ended };
+    const { bytes, cut, ended } = inflate(body, MAX_FIELD_LENGTH);
+    return { bytes, cut: !ended, isTruncated: isWhole && !cut && !ended };
   } catch (error) {
     if (error instanceof Damage) return null;
     throw error;

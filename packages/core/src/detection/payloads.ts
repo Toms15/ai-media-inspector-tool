@@ -1,3 +1,5 @@
+import type { AigcLabel } from '../domain/vocabulary.ts';
+import { MAX_LABELS } from './aigc-label.ts';
 import type { BoundedReader } from './bounded-reader.ts';
 import { Damage } from './damage.ts';
 
@@ -39,9 +41,13 @@ export class MetadataPayloads {
   /** Whether a PNG `Comment` holds NovelAI's settings. They count only beside its `Software`. */
   hasNovelAiComment = false;
 
+  /** What the AIGC labels in PNG text say. Their text is not kept. */
+  readonly aigcLabels: AigcLabel[] = [];
+
   #length = 0;
   #count = 0;
   #freeTexts = 0;
+  #aigcLabels = 0;
 
   /**
    * Counts a payload about to be kept against the caps, and gives it back. A
@@ -68,5 +74,10 @@ export class MetadataPayloads {
   /** Whether one more free text may be read. They have a cap of their own, and more of them are no damage. */
   admitFreeText(): boolean {
     return ++this.#freeTexts <= MAX_FREE_TEXTS;
+  }
+
+  /** Whether one more AIGC label may be read from PNG text. Blank and damaged ones count, and more of them are no damage. */
+  admitAigcLabel(): boolean {
+    return ++this.#aigcLabels <= MAX_LABELS;
   }
 }
