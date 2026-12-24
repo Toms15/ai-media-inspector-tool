@@ -361,7 +361,7 @@ const withBlocks = (...blocks: string[]) => withResources(...blocks.map((block) 
 
 const PROGRAM = dataset(65, 'Capture One');
 const EMPTY = dataset(5, '');
-const EXTENDED = dataset(120, 'large', 0x8004);
+const EXTENDED = dataset(120, 'large', 0x8000);
 
 // The corpus case at the cap also needs the known generators, so it cannot tell yet that the blocks are read.
 test('IPTC datasets are counted over all the blocks of a file, extended ones left out', async () => {
@@ -454,6 +454,10 @@ test('of several damages in a JPEG, the first one met is reported: the walk, the
   expect(await reasonOf(falseResource, cutStore, SCAN)).toBe('damaged_c2pa');
   expect(await reasonOf(falseResource, SCAN)).toBe('damaged_iptc');
   expect(await reasonOf(SCAN)).toBe('damaged_xmp');
+
+  // Payloads are parsed after the walk, the XMP ones before the IPTC ones.
+  const junkInBlock = photoshopSegment(imageResource(0x0404, 'junk!'));
+  expect((await detect(file(SOI, junkInBlock, xmpSegment('<a>'), SCAN))).error_reason).toBe('damaged_xmp');
 });
 
 test('Extended XMP that no packet names is ignored, even a false one', async () => {

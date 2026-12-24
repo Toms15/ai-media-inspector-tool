@@ -159,6 +159,8 @@ test('of several damaged chunks, the first one is reported', async () => {
   expect(await reason(corrupt, overCap, falseResource)).toBe('damaged_structure');
   expect(await reason(falseResource, overCap, corrupt)).toBe('over_limit');
   expect(await reason(falseResource, compressedXmp(deflateSync('<a>')))).toBe('damaged_iptc');
+  expect(await reason(falseResource, rawProfile('iptc', 1, '78'))).toBe('damaged_iptc');
+  expect(await reason(rawProfile('iptc', 1, '78'), falseResource)).toBe('damaged_structure');
   expect(await reason(overCap, join(uint32(100), 'IDAT'))).toBe('over_limit');
 });
 
