@@ -388,3 +388,22 @@ test('a signature outcome leaves a file without an embedded store, and an error,
   expect(applySignatureOutcome(remote, outcome)).toEqual(remote);
   expect(applySignatureOutcome(damaged, outcome)).toEqual({ ...damaged, signature_state: 'invalid' });
 });
+
+test('a payload refused for the 8 MiB of one file does not count toward them', async () => {
+  const guid = '0123456789ABCDEF0123456789ABCDEF';
+  const xmp = (attribute: string): string => XMP.replace(/ext:DigitalSourceType="[^"]*"/, attribute);
+  const naming = xmp(`xmlns:note="http://ns.adobe.com/xmp/note/" note:HasExtendedXMP="${guid}"`);
+  const extended = segment(0xe1, `http://ns.adobe.com/xmp/extension/\0${guid}${integer(XMP.length, 4)}${integer(0, 4)}${XMP}`);
+  // An empty TIFF, padded: 129 of them leave less than 4 KB.
+  const exif = segment(0xe1, `Exif\0\0${'MM\0\x2a\0\0\0\x08'.padEnd(65_000, '\0')}`);
+  const store = superbox('c2pa', 'c2pa', box('free', ' '.repeat(4000)));
+
+  // The store and the Extended XMP are joined, in this order, once the walk ends.
+  const image = jpeg(segment(0xe1, `http://ns.adobe.com/xap/1.0/\0${naming}`), extended, exif.repeat(129), ...app11(store, { size: 4000 }));
+  expect(await detect(image)).toMatchObject({
+    status: 'edited',
+    error: 'partial_read',
+    error_reason: 'over_limit',
+    c2pa: UNREADABLE,
+  });
+});

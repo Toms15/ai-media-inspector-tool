@@ -1,10 +1,13 @@
-import type { BoundedReader } from './bounded-reader.ts';
+import { type BoundedReader, MAX_READ_LENGTH } from './bounded-reader.ts';
 import { CheckedBytes, latin1Bytes } from './bytes.ts';
 import { Damage } from './damage.ts';
 import { isNovelAiSettings, isParametersHead, isParametersKeyword, MAX_FIELD_LENGTH } from './generation-parameters.ts';
+import { InflateBudget } from './inflate-budget.ts';
 import { inflate } from './inflate.ts';
+import { findProfileBlocks } from './iptc.ts';
 import { MAX_STORE_LENGTH } from './jumbf.ts';
-import type { MetadataPayloads } from './payloads.ts';
+import { MAX_TOTAL_LENGTH, type MetadataPayloads } from './payloads.ts';
+import { decodeRawProfile, MAX_HEADER_LENGTH, maxRawProfileText, readRawProfileHeader } from './raw-profile.ts';
 import { MAX_XMP_LENGTH } from './xmp.ts';
 
 export const PNG_SIGNATURE = latin1Bytes('\x89PNG\r\n\x1a\n');
@@ -42,8 +45,25 @@ const PARAMETERS_HEAD = 64;
 /** Bytes read after the keyword of generation parameters, enough to inflate their head. */
 const PARAMETERS_PROBE = 1024;
 
+/**
+ * Most compressed chunks of generation parameters inflated in one file. A few
+ * hundred bytes inflate to about 260 KB before their head can be checked.
+ */
+const MAX_COMPRESSED_PARAMETERS = 32;
+
 /** Most bytes read of a general text chunk: enough to inflate the cap from data that barely compresses. */
 const FIELD_PROBE = 2 * MAX_FIELD_LENGTH + KEYWORD_PROBE;
+
+/**
+ * Keywords of the ImageMagick raw profiles read, and the most bytes each may
+ * hold once decoded. Only the file's total bounds an IPTC one.
+ */
+const RAW_PROFILES: ReadonlyMap<string, { readonly kind: 'xmp' | 'exif' | 'iptc'; readonly max: number }> = new Map([
+  ['Raw profile type xmp', { kind: 'xmp', max: MAX_XMP_LENGTH }],
+  ['Raw profile type exif', { kind: 'exif', max: MAX_EXIF_LENGTH }],
+  ['Raw profile type iptc', { kind: 'iptc', max: MAX_TOTAL_LENGTH }],
+  ['Raw profile type 8bim', { kind: 'iptc', max: MAX_TOTAL_LENGTH }],
+]);
 
 const TEXT_CHUNKS = ['tEXt', 'zTXt', 'iTXt'] as const;
 type TextChunkType = (typeof TEXT_CHUNKS)[number];
@@ -56,11 +76,63 @@ interface Chunk<Type extends string = string> {
   readonly length: number;
 }
 
+/** What is counted and kept over the walk of one file. */
+interface Walk {
+  /** Compressed chunks of generation parameters met so far. */
+  compressedParameters: number;
+  /** What the compressed raw profiles may inflate to. */
+  readonly profileBudget: InflateBudget;
+  /** What the compressed XMP and `Software` may inflate to: apart, so that neither uses up the other's. */
+  readonly textBudget: InflateBudget;
+  /** IPTC raw profiles, decoded. */
+  readonly iptcProfiles: Uint8Array[];
+  /** Whether a C2PA store was refused: any other is then not the only one. */
+  isStoreRefused: boolean;
+  /** The first damage met, whether or not it stopped the walk. */
+  damage: Damage | null;
+}
+
+/**
+ * Lifts the metadata out of a PNG. Damage inside a chunk spoils only what it
+ * holds, and only a damaged chunk structure stops the walk; the first damage
+ * met is thrown once everything else has been read (plugin ADR 0008).
+ */
+export async function readPng(file: BoundedReader, payloads: MetadataPayloads): Promise<void> {
+  const walk: Walk = {
+    compressedParameters: 0,
+    profileBudget: new InflateBudget(),
+    textBudget: new InflateBudget(),
+    iptcProfiles: [],
+    isStoreRefused: false,
+    damage: null,
+  };
+  try {
+    await walkChunks(file, payloads, walk);
+  } catch (error) {
+    noteDamage(walk, error);
+  }
+
+  // The file has several stores, so none counts, even if only one could be kept (plugin ADR 0009).
+  if (walk.isStoreRefused) payloads.c2pa.length = 0;
+
+  const { blocks, damage } = findProfileBlocks(walk.iptcProfiles);
+  // One by one: small resources can hold more blocks than a call takes arguments.
+  for (const block of blocks) payloads.iptc.push(block);
+  walk.damage ??= damage;
+  if (walk.damage) throw walk.damage;
+}
+
+/** Keeps the first damage met. Any other error is a defect of ours, and is thrown again. */
+function noteDamage(walk: Walk, error: unknown): void {
+  if (!(error instanceof Damage)) throw error;
+  walk.damage ??= error;
+}
+
 /**
  * Walks the chunks up to IEND. A chunk's data is read only when it is used:
  * all the others, image data included, are skipped by their length.
  */
-export async function readPng(file: BoundedReader, payloads: MetadataPayloads): Promise<void> {
+async function walkChunks(file: BoundedReader, payloads: MetadataPayloads, walk: Walk): Promise<void> {
   let offset = PNG_SIGNATURE.length;
 
   for (let chunks = 0; chunks < MAX_CHUNKS; chunks++) {
@@ -71,15 +143,10 @@ export async function readPng(file: BoundedReader, payloads: MetadataPayloads): 
     if (length > MAX_CHUNK_LENGTH || length > file.size - start - CRC_LENGTH) throw new Damage('damaged_structure');
 
     if (type === 'IEND') return;
-    if (type === 'eXIf') {
-      const block = await readChecked(file, { type, start, length }, MAX_EXIF_LENGTH);
-      if (block) payloads.exif.push(payloads.admit(block));
-    } else if (type === 'caBX') {
-      payloads.hasC2pa = true;
-      const store = await readChecked(file, { type, start, length }, MAX_STORE_LENGTH);
-      if (store) payloads.c2pa.push(payloads.admit(store));
-    } else if (isTextChunk(type)) {
-      await readText(file, { type, start, length }, payloads);
+    try {
+      await readChunk(file, { type, start, length }, payloads, walk);
+    } catch (error) {
+      noteDamage(walk, error);
     }
 
     offset = start + length + CRC_LENGTH;
@@ -88,8 +155,33 @@ export async function readPng(file: BoundedReader, payloads: MetadataPayloads): 
   throw new Damage('over_limit');
 }
 
+/** Keeps what one chunk holds, if its type is one that holds metadata. */
+async function readChunk(file: BoundedReader, chunk: Chunk, payloads: MetadataPayloads, walk: Walk): Promise<void> {
+  const { type, start, length } = chunk;
+  if (type === 'eXIf') {
+    const block = await readChecked(file, chunk, MAX_EXIF_LENGTH);
+    if (block) payloads.exif.push(payloads.admit(block));
+  } else if (type === 'caBX') {
+    payloads.hasC2pa = true;
+    try {
+      const store = await readChecked(file, chunk, MAX_STORE_LENGTH);
+      if (store) payloads.c2pa.push(payloads.admit(store));
+    } catch (error) {
+      walk.isStoreRefused = true;
+      throw error;
+    }
+  } else if (isTextChunk(type)) {
+    await readText(file, { type, start, length }, payloads, walk);
+  }
+}
+
 /** Reads a text chunk's keyword, and its text only when the keyword is one the detector uses. */
-async function readText(file: BoundedReader, chunk: Chunk<TextChunkType>, payloads: MetadataPayloads): Promise<void> {
+async function readText(
+  file: BoundedReader,
+  chunk: Chunk<TextChunkType>,
+  payloads: MetadataPayloads,
+  walk: Walk,
+): Promise<void> {
   const probe = await file.read(chunk.start, Math.min(KEYWORD_PROBE, chunk.length));
   const end = probe.indexOf(0);
   if (end === -1) return; // Not a valid text chunk: skipped, as decoders do.
@@ -97,12 +189,16 @@ async function readText(file: BoundedReader, chunk: Chunk<TextChunkType>, payloa
   const keyword = new CheckedBytes(probe, 'damaged_structure').text(0, end);
   if (isParametersKeyword(keyword)) {
     // Only the start is read, so its CRC cannot be checked.
-    const { body, isCompressed } = textBody(
-      chunk.type,
-      await file.read(chunk.start, Math.min(end + PARAMETERS_PROBE, chunk.length)),
-    );
-    const head = isCompressed ? inflate(body, PARAMETERS_HEAD).bytes : body.subarray(0, PARAMETERS_HEAD);
-    if (isParametersHead(keyword, head)) payloads.parametersKeywords.push(keyword);
+    const length = Math.min(end + PARAMETERS_PROBE, chunk.length);
+    const { body, isCompressed } = textBody(chunk.type, await file.read(chunk.start, length));
+    if (isCompressed && ++walk.compressedParameters > MAX_COMPRESSED_PARAMETERS) throw new Damage('over_limit');
+
+    const { bytes, cut, ended } = isCompressed
+      ? inflate(body, PARAMETERS_HEAD)
+      : { bytes: body.subarray(0, PARAMETERS_HEAD), cut: false, ended: true };
+    if (isParametersHead(keyword, bytes)) payloads.parametersKeywords.push(keyword);
+    // What was read of a stream that stops within the head still counts.
+    if (length === chunk.length && !cut && !ended) throw new Damage('damaged_structure');
     return;
   }
   if (FREE_TEXT_KEYWORDS.includes(keyword.toLowerCase())) {
@@ -113,14 +209,46 @@ async function readText(file: BoundedReader, chunk: Chunk<TextChunkType>, payloa
     return;
   }
 
+  const profile = RAW_PROFILES.get(keyword);
+  if (profile) {
+    const data = await readRawProfile(file, chunk, profile.max, payloads, walk);
+    if (data) (profile.kind === 'iptc' ? walk.iptcProfiles : payloads[profile.kind]).push(data);
+    return;
+  }
+
   switch (keyword) {
     case XMP_KEYWORD:
-      await keepWholeText(file, chunk, MAX_XMP_LENGTH, payloads, payloads.xmp);
+      await keepWholeText(file, chunk, MAX_XMP_LENGTH, payloads, walk, payloads.xmp);
       break;
     case SOFTWARE_KEYWORD:
-      await keepWholeText(file, chunk, MAX_SOFTWARE_LENGTH, payloads, payloads.pngSoftware);
+      await keepWholeText(file, chunk, MAX_SOFTWARE_LENGTH, payloads, walk, payloads.pngSoftware);
       break;
   }
+}
+
+/**
+ * The data of an ImageMagick raw profile, or null when the chunk's CRC is
+ * wrong. Only a sound one counts toward the caps on payloads, so that a damaged
+ * one never takes the place of other metadata.
+ */
+async function readRawProfile(
+  file: BoundedReader,
+  chunk: Chunk<TextChunkType>,
+  max: number,
+  payloads: MetadataPayloads,
+  { profileBudget }: Walk,
+): Promise<Uint8Array | null> {
+  const data = await readChecked(file, chunk, maxRawProfileText(max) + KEYWORD_PROBE);
+  if (!data) return null;
+
+  const { body, isCompressed } = textBody(chunk.type, data);
+  if (isCompressed) profileBudget.admit();
+  const header = readRawProfileHeader(isCompressed ? inflate(body, MAX_HEADER_LENGTH).bytes : body);
+  if (header.length > max) throw new Damage('over_limit');
+
+  // One byte over is enough for the text to be refused.
+  const text = isCompressed ? profileBudget.inflate(body, header.maxTextLength + 1).bytes : body;
+  return payloads.admit(decodeRawProfile(text, header));
 }
 
 /** Puts a chunk's text into `kept`. Text over `max`, or whose compressed data is corrupt or cut, is Damage. */
@@ -129,15 +257,16 @@ async function keepWholeText(
   chunk: Chunk<TextChunkType>,
   max: number,
   payloads: MetadataPayloads,
+  { textBudget }: Walk,
   kept: Uint8Array[],
 ): Promise<void> {
   const data = await readChecked(file, chunk, max + KEYWORD_PROBE);
   if (!data) return;
 
   const { body, isCompressed } = textBody(chunk.type, data);
-  const { bytes, cut, ended } = isCompressed ? inflate(body, max) : { bytes: body, cut: body.length > max, ended: true };
+  if (isCompressed) textBudget.admit();
+  const { bytes, cut } = isCompressed ? textBudget.inflate(body, max) : { bytes: body, cut: body.length > max };
   if (cut) throw new Damage('over_limit');
-  if (!ended) throw new Damage('damaged_structure');
   kept.push(payloads.admit(bytes));
 }
 
@@ -183,13 +312,29 @@ function textBody(type: TextChunkType, data: Uint8Array): { body: Uint8Array; is
   return { body: fields.slice(position, data.length - position), isCompressed };
 }
 
-/** A chunk's data, or null when its CRC is wrong: a damaged ancillary chunk is skipped, as decoders do. */
+/**
+ * A chunk's data, or null when its CRC is wrong: a damaged ancillary chunk is
+ * skipped, as decoders do. One that cannot be read whole, CRC included, is
+ * refused before any of it is read, so that it does not use up what may still
+ * be read from the file.
+ */
 async function readChecked(file: BoundedReader, { type, start, length }: Chunk, max: number): Promise<Uint8Array | null> {
-  if (length > max) throw new Damage('over_limit');
+  if (length > max || length + CRC_LENGTH > file.remaining) throw new Damage('over_limit');
 
-  const data = await file.read(start, length);
+  const data = await readLong(file, start, length);
   const crc = new CheckedBytes(await file.read(start + length, CRC_LENGTH), 'damaged_structure').u32(0);
   return crc32(latin1Bytes(type), data) === crc ? data : null;
+}
+
+/** Reads in pieces what may be over the longest single read: the hex of a raw profile takes twice its data. */
+async function readLong(file: BoundedReader, start: number, length: number): Promise<Uint8Array> {
+  if (length <= MAX_READ_LENGTH) return file.read(start, length);
+
+  const data = new Uint8Array(length);
+  for (let done = 0; done < length; done += MAX_READ_LENGTH) {
+    data.set(await file.read(start + done, Math.min(MAX_READ_LENGTH, length - done)), done);
+  }
+  return data;
 }
 
 function isTextChunk(type: string): type is TextChunkType {

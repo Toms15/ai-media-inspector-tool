@@ -1,7 +1,7 @@
 import { Damage } from './damage.ts';
 
 /** Most bytes of metadata kept from one file. */
-const MAX_TOTAL_LENGTH = 8 * 1024 * 1024;
+export const MAX_TOTAL_LENGTH = 8 * 1024 * 1024;
 
 /** Most payloads kept from one file. */
 const MAX_PAYLOADS = 256;
@@ -42,11 +42,14 @@ export class MetadataPayloads {
   #count = 0;
   #freeTexts = 0;
 
-  /** Counts a payload about to be kept against the caps, and gives it back. */
+  /**
+   * Counts a payload about to be kept against the caps, and gives it back. A
+   * refused one is not counted, so later ones that fit are still kept.
+   */
   admit(payload: Uint8Array): Uint8Array {
+    if (payload.length > MAX_TOTAL_LENGTH - this.#length || this.#count >= MAX_PAYLOADS) throw new Damage('over_limit');
     this.#length += payload.length;
     this.#count++;
-    if (this.#length > MAX_TOTAL_LENGTH || this.#count > MAX_PAYLOADS) throw new Damage('over_limit');
     return payload;
   }
 
