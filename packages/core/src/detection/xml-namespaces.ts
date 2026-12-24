@@ -1,7 +1,14 @@
+import { isOverUtf8 } from '../domain/text.ts';
 import { Damage } from './damage.ts';
 
 /** Longest namespace URI accepted, in UTF-8 bytes once references are resolved. */
 const MAX_URI_LENGTH = 1024;
+
+/**
+ * Longest name accepted, in UTF-8 bytes, a prefix and its local name each
+ * counted on its own: the limit of libxml, which the plugin's detector uses.
+ */
+const MAX_NAME_LENGTH = 50_000;
 
 const XML = 'http://www.w3.org/XML/1998/namespace';
 const XMLNS = 'http://www.w3.org/2000/xmlns/';
@@ -91,10 +98,7 @@ export class XmlNamespaces {
   }
 
   #declare(prefix: string, uri: string): string {
-    // A UTF-16 unit takes at least one byte, so a very long URI is not encoded.
-    if (uri.length > MAX_URI_LENGTH || new TextEncoder().encode(uri).length > MAX_URI_LENGTH) {
-      throw new Damage('over_limit');
-    }
+    if (isOverUtf8(uri, MAX_URI_LENGTH)) throw new Damage('over_limit');
 
     const isAllowed =
       prefix === 'xml' ? uri === XML : prefix !== 'xmlns' && uri !== XML && uri !== XMLNS && (uri !== '' || prefix === '');
@@ -128,5 +132,13 @@ function split(name: string): { prefix: string; local: string } {
   const colon = name.indexOf(':');
   const local = name.slice(colon + 1);
   if (colon === 0 || local.includes(':') || !LOCAL_NAME_START.test(local)) throw new Damage('damaged_xmp');
-  return { prefix: name.slice(0, Math.max(colon, 0)), local };
+  const prefix = name.slice(0, Math.max(colon, 0));
+  checkNameLength(prefix);
+  checkNameLength(local);
+  return { prefix, local };
+}
+
+/** Refuses a prefix, a local name or the name of a processing instruction that is over the cap. */
+export function checkNameLength(name: string): void {
+  if (isOverUtf8(name, MAX_NAME_LENGTH)) throw new Damage('over_limit');
 }

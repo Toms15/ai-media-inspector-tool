@@ -1,3 +1,4 @@
+import { isOverUtf8 } from '../domain/text.ts';
 import { Damage } from './damage.ts';
 
 /** Most attributes on one element, namespace declarations included. */
@@ -62,10 +63,7 @@ function checkInstructionName(xml: string, from: number): void {
 function skipTo(close: string, xml: string, from: number): number {
   const end = xml.indexOf(close, from);
   if (end === -1) throw new Damage('damaged_xmp');
-  // A UTF-16 unit takes at most 3 bytes, so short content needs no count.
-  if ((end - from) * 3 > MAX_MARKUP_LENGTH && new TextEncoder().encode(xml.slice(from, end)).length > MAX_MARKUP_LENGTH) {
-    throw new Damage('over_limit');
-  }
+  if (isOverUtf8(xml.slice(from, end), MAX_MARKUP_LENGTH)) throw new Damage('over_limit');
   return end + close.length;
 }
 

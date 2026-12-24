@@ -1,7 +1,7 @@
 import { SaxesParser } from 'saxes';
 import { cutUtf8, trimAscii } from '../domain/text.ts';
 import { Damage } from './damage.ts';
-import { XmlNamespaces, type Element, type ExpandedName } from './xml-namespaces.ts';
+import { checkNameLength, XmlNamespaces, type Element, type ExpandedName } from './xml-namespaces.ts';
 import { checkMarkup } from './xmp-markup.ts';
 
 /** Largest XMP packet parsed, in bytes, Extended XMP included. */
@@ -79,9 +79,9 @@ interface OpenProperty {
  * an array.
  *
  * A packet that is not UTF-8, declares a DTD, is not well-formed, or is over a
- * cap on its size or markup is Damage, and gives no value at all. The parser
- * knows only XML's five own entities and character references; any other
- * entity is an error.
+ * cap on its size, markup or names is Damage, and gives no value at all. The
+ * parser knows only XML's five own entities and character references; any
+ * other entity is an error.
  */
 export function parseXmp(packet: Uint8Array): XmpFacts {
   if (packet.length > MAX_XMP_LENGTH) throw new Damage('over_limit');
@@ -113,6 +113,7 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
   parser.on('processinginstruction', ({ target }) => {
     // Namespaces in XML allows no colon in this name.
     if (target.includes(':')) throw new Damage('damaged_xmp');
+    checkNameLength(target);
   });
 
   parser.on('opentag', ({ name, attributes: written }) => {
