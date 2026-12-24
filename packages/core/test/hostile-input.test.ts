@@ -16,7 +16,7 @@ const segment = (type: number, body: string): string =>
 const xmpSegment = (xml: string): string => segment(0xe1, `http://ns.adobe.com/xap/1.0/\0${xml}`);
 
 const file = (...parts: string[]): Uint8Array<ArrayBuffer> =>
-  Uint8Array.from(parts.join(''), (character) => character.charCodeAt(0));
+  Uint8Array.from(Buffer.from(parts.join(''), 'latin1'));
 
 const jpegWithXmp = (xml: string): Uint8Array<ArrayBuffer> => file(SOI, xmpSegment(xml), SCAN);
 
