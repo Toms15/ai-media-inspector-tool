@@ -5,12 +5,8 @@
 export const PENDING: readonly string[] = [
   'heic/aigc-xmp-and-usercomment',
   'heic/children-at-cap',
-  'heic/children-over-cap',
-  'heic/damage-children-then-later-meta',
   'heic/damage-item-extents-then-cap',
-  'heic/damage-items-then-later-meta',
   'heic/exif-item-generator',
-  'heic/iinf-items-over-cap',
   'heic/iloc-extents-at-cap',
   'heic/items-at-cap',
   'jpeg/aigc-beside-digital-source',

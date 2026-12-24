@@ -81,6 +81,8 @@ const largeBox = (type: string, body: string, length: number | bigint = 16 + bod
   `${integer(1, 4)}${type}${integer(length, 8)}${body}`;
 
 const VERSION_0 = '\0\0\0\0';
+const c2paBox = (content: string): string =>
+  box('uuid', `\xd8\xfe\xc3\xd6\x1b\x0e\x48\x3c\x92\x97\x58\x28\x87\x7e\xc4\x81${VERSION_0}${content}`);
 const FTYP = box('ftyp', `heic${VERSION_0}mif1`);
 const RDF = 'application/rdf+xml';
 
@@ -334,16 +336,57 @@ test('16384 extents are walked in a file, and past them later meta boxes with ex
   expect(await detect(file(`${most}${located(extentsOf(1))}${ONE_MORE}`))).toMatchObject({ status: 'error', signals: [], error_reason: 'over_limit' });
 });
 
-test('past the cap on extents, the walk goes on: earlier items stand, and a later C2PA box is found', async () => {
-  const over = located(extentsOf(16385));
-  const store = box('uuid', `\xd8\xfe\xc3\xd6\x1b\x0e\x48\x3c\x92\x97\x58\x28\x87\x7e\xc4\x81${VERSION_0}merkle\0`);
+/** `meta` boxes with `count` empty child boxes in all. */
+const childrenOf = (count: number): string =>
+  Array.from({ length: Math.ceil(count / 1024) }, (_, index) =>
+    box('meta', VERSION_0 + box('free', '').repeat(Math.min(1024, count - index * 1024))),
+  ).join('');
 
-  expect(await detect(file(`${FIRST}${over}${store}`))).toMatchObject({
-    status: 'generated',
-    error: 'partial_read',
-    error_reason: 'over_limit',
-    c2pa: { presence: 'embedded' },
-  });
+/** `meta` boxes with `count` item entries in all, half in `iinf` and half in `iloc`, and nothing to read. */
+const entriesOf = (count: number): string =>
+  Array.from({ length: Math.ceil(count / 8192) }, (_, index) => {
+    const half = Math.min(8192, count - index * 8192) / 2;
+    // One item has too many extents: it is skipped, but it counts.
+    const items = Array.from({ length: half }, (_item, id) => ({ id: id + 3, extents: Array(id ? 0 : 65).fill([0, 0]) }));
+    return box('meta', VERSION_0 + iinf(infe(), ...Array(half - 1).fill(box('free', '\0'))) + iloc(items, { sizes: [0, 0, 0, 0] }));
+  }).join('');
+
+// Each corpus case at a cap also needs the known generators, so it cannot tell yet that nothing is damage.
+test('4096 child boxes of meta are walked in a file, and past them later meta boxes are damage', async () => {
+  // The last `meta` box has 2 child boxes.
+  expect(await detect(file(FTYP + box('mdat', XMP) + childrenOf(4094) + ONE_MORE))).toMatchObject(CLEAN);
+  // Of a box with too many, the one past its own cap is not counted.
+  const tooMany = box('meta', VERSION_0 + box('free', '').repeat(1025));
+  expect(await detect(file(FTYP + box('mdat', XMP) + tooMany + childrenOf(3070) + ONE_MORE))).toMatchObject({ status: 'generated' });
+  for (const count of [4095, 4097]) {
+    expect(await detect(file(FTYP + box('mdat', XMP) + childrenOf(count) + ONE_MORE + ONE_MORE))).toMatchObject({
+      status: 'error',
+      signals: [],
+      error_reason: 'over_limit',
+    });
+  }
+});
+
+test('16384 item entries are walked in a file, those of iinf and of iloc in one count', async () => {
+  // The last `meta` box has 2 entries.
+  const most = FTYP + box('mdat', XMP) + entriesOf(16382);
+  const unlocated = box('meta', VERSION_0 + iinf(box('free', '\0')));
+
+  expect(await detect(file(most + ONE_MORE))).toMatchObject({ status: 'generated', error: 'partial_read' });
+  // Without an `iloc` beside it an `iinf` is not walked.
+  expect(await detect(file(most + unlocated + ONE_MORE))).toMatchObject({ status: 'generated', error: 'partial_read' });
+  expect(await detect(file(most + located(iloc([])) + ONE_MORE))).toMatchObject({ status: 'error', signals: [] });
+});
+
+test('past the caps of a file, the walk goes on: earlier items stand, and a later C2PA box is found', async () => {
+  for (const over of [childrenOf(4095), entriesOf(16384), located(extentsOf(16385))]) {
+    expect(await detect(file(`${FIRST}${over}${c2paBox('merkle\0')}`))).toMatchObject({
+      status: 'generated',
+      error: 'partial_read',
+      error_reason: 'over_limit',
+      c2pa: { presence: 'embedded' },
+    });
+  }
 });
 
 // The corpus compares only the error kind, not which damage is reported.
@@ -352,7 +395,7 @@ test('of several damages in a WebP or a HEIC, the first one met is reported', as
   const tooMany = chunk('EXIF', TIFF).repeat(257);
   expect(await reasonOf(webp(tooMany + chunk('JUNK', '', 9)))).toBe('over_limit');
 
-  const cutStore = box('uuid', '\xd8\xfe\xc3\xd6\x1b\x0e\x48\x3c\x92\x97\x58\x28\x87\x7e\xc4\x81\0\0\0\0manifest\0');
+  const cutStore = c2paBox('manifest\0');
   const listed = iinf(infe(), infe({ id: 2 }));
   const falseItem = { extents: [[0xffffffff, 1]] } as const;
   const splitItem = { id: 2, extents: Array.from({ length: 65 }, () => [DATA, 1] as const) };

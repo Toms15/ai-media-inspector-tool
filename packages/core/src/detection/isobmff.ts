@@ -9,11 +9,17 @@ import { MAX_XMP_LENGTH } from './xmp.ts';
 /** Most boxes walked at the top of the file, and as many inside `meta`. */
 const MAX_BOXES = 1024;
 
+/** Most child boxes walked in one file, over all its `meta` boxes. */
+const MAX_FILE_CHILDREN = 4096;
+
 /** Largest `meta` box read, header included. */
 const MAX_META_LENGTH = 4 * 1024 * 1024;
 
 /** Most items listed in `iinf` or `iloc`. */
 const MAX_ITEMS = 4096;
+
+/** Most item entries walked in one file: the child boxes of every `iinf` and the items of every `iloc`. */
+const MAX_FILE_ITEMS = 16384;
 
 /** Most extents of one item. */
 const MAX_EXTENTS = 64;
@@ -85,6 +91,8 @@ interface ItemLocation {
 
 /** What is counted and noted over the walk of one file. A count past its cap stays there: later boxes are damage too. */
 interface Walk {
+  children: number;
+  items: number;
   extents: number;
   readonly damage: FirstDamage;
 }
@@ -120,7 +128,7 @@ export function isAvifOrHeif(ftyp: Uint8Array): boolean {
  * read (plugin ADR 0008).
  */
 export async function readIsobmff(file: BoundedReader, payloads: MetadataPayloads): Promise<void> {
-  const walk: Walk = { extents: 0, damage: new FirstDamage() };
+  const walk: Walk = { children: 0, items: 0, extents: 0, damage: new FirstDamage() };
   try {
     const stores = await walkBoxes(file, payloads, walk);
     // Not after a walk that stopped: an `update` box may lie past that point.
@@ -233,19 +241,29 @@ function readBoxHeader(bytes: CheckedBytes, offset: number, available: number): 
   return { type, length, headerLength };
 }
 
-/** The boxes from `offset` to the end of a parent already in memory, each with its content. */
+/** The boxes from `offset` to the end of a parent already in memory, each with its content. `count` is called before each one is walked. */
 function* childBoxes(
   parent: CheckedBytes,
   offset: number,
   maxBoxes: number,
+  count: () => void,
 ): Generator<{ readonly type: string; readonly content: Uint8Array }> {
   for (let boxes = 0; offset + BOX_HEADER_LENGTH <= parent.length; boxes++) {
     if (boxes === maxBoxes) throw new Damage('over_limit');
+    count();
 
     const { type, length, headerLength } = readBoxHeader(parent, offset, parent.length - offset);
     yield { type, content: parent.slice(offset + headerLength, length - headerLength) };
     offset += length;
   }
+}
+
+function countChild(walk: Walk): void {
+  if (++walk.children > MAX_FILE_CHILDREN) throw new Damage('over_limit');
+}
+
+function countItem(walk: Walk): void {
+  if (++walk.items > MAX_FILE_ITEMS) throw new Damage('over_limit');
 }
 
 /** Reads the EXIF and XMP items of a `meta` box. A damaged item spoils only itself. */
@@ -257,7 +275,7 @@ async function readItems(
 ): Promise<void> {
   meta.slice(0, VERSION_LENGTH);
   const boxes = new Map<string, Uint8Array>();
-  for (const { type, content } of childBoxes(meta, VERSION_LENGTH, MAX_BOXES)) {
+  for (const { type, content } of childBoxes(meta, VERSION_LENGTH, MAX_BOXES, () => countChild(walk))) {
     if (!boxes.has(type)) boxes.set(type, content);
   }
 
@@ -265,7 +283,7 @@ async function readItems(
   const iloc = boxes.get('iloc');
   if (!iinf || !iloc) return;
 
-  const kinds = findItems(checked(iinf));
+  const kinds = findItems(checked(iinf), walk);
   if (kinds.size === 0) return;
 
   const idat = checked(boxes.get('idat') ?? new Uint8Array());
@@ -333,12 +351,12 @@ async function readRange(
 }
 
 /** The EXIF and XMP items that `iinf` lists, by item ID. */
-function findItems(iinf: CheckedBytes): ReadonlyMap<number, ItemKind> {
+function findItems(iinf: CheckedBytes, walk: Walk): ReadonlyMap<number, ItemKind> {
   // The entries follow their count, which is not needed: they fill the box.
   const start = VERSION_LENGTH + (iinf.u8(0) === 0 ? 2 : 4);
   const kinds = new Map<number, ItemKind>();
 
-  for (const { type: boxType, content } of childBoxes(iinf, start, MAX_ITEMS)) {
+  for (const { type: boxType, content } of childBoxes(iinf, start, MAX_ITEMS, () => countItem(walk))) {
     const infe = checked(content);
     const version = infe.u8(0);
     if (boxType !== 'infe' || version < 2) continue; // Earlier versions have no item type.
@@ -366,8 +384,8 @@ function findItems(iinf: CheckedBytes): ReadonlyMap<number, ItemKind> {
  * Where the items are, from `iloc`, by item ID. Left out are those stored in
  * another file, built from other items (construction method 2), or with an
  * extent of unknown length. An item with too many extents or a false offset is
- * damage of that item only. Past the file's cap on extents, which counts those
- * of every item, wanted or not, no item of this box is located.
+ * damage of that item only. Past the file's cap on items or on extents, which
+ * count every item, wanted or not, no item of this box is located.
  */
 function locateItems(iloc: CheckedBytes, walk: Walk): ReadonlyMap<number, ItemLocation> {
   const version = iloc.u8(0);
@@ -400,6 +418,7 @@ function locateItems(iloc: CheckedBytes, walk: Walk): ReadonlyMap<number, ItemLo
 
   const locations = new Map<number, ItemLocation>();
   for (let index = 0; index < count; index++) {
+    countItem(walk);
     const id = integer(idLength);
     const method = version > 0 ? integer(2) & 0x0f : 0;
     const otherFile = integer(2);
