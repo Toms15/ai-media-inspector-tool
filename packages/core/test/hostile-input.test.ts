@@ -461,11 +461,15 @@ test('of several damages in a JPEG, the first one met is reported: the walk, the
 });
 
 test('payloads refused by the caps are damage, and the walk of a JPEG goes on', async () => {
-  // An empty TIFF, padded: the 130th would take the file past 8 MiB.
+  // An empty TIFF, padded: 129 of them leave less than 4 KB of the 8 MiB. What is refused is not counted, so the XMP fits.
   const exif = segment(0xe1, `Exif\0\0${'MM\0\x2a\0\0\0\x08'.padEnd(65_000, '\0')}`);
+  const program = photoshopSegment(imageResource(0x0404, PROGRAM));
+  const refused = photoshopSegment(imageResource(0x03ed, '\0'.repeat(4000)));
 
-  expect(await detect(file(SOI, exif.repeat(130), xmpSegment(generatedPacket), SCAN))).toMatchObject({
+  // When a segment is refused, no image resources can be joined: neither those before it nor those after it.
+  expect(await detect(file(SOI, program, exif.repeat(129), refused, program, xmpSegment(generatedPacket), SCAN))).toMatchObject({
     status: 'generated',
+    tool: null,
     error: 'partial_read',
     error_reason: 'over_limit',
   });

@@ -220,7 +220,7 @@ test.each([
   ],
   [
     'a sum of base and offset over 63 bits, even in an unused item',
-    LISTED + iloc([{ id: 2, base: 2n ** 63n - 1n, extents: [[1, 1]] }], { sizes: [8, 4, 8, 0] }),
+    LISTED + iloc([{ id: 2, base: 2n ** 63n - 1n, extents: [[1, 1], [0, 1]] }], { sizes: [8, 4, 8, 0] }),
     'damaged_structure',
   ],
   ['an unknown iloc version', LISTED + iloc([{ extents: WHOLE }], { version: 3 }), 'damaged_structure'],
@@ -288,9 +288,22 @@ test('an EXIF item is read when its extents split the length before its TIFF blo
   expect(await detect(file(heic(data, iinf(infe({ type: 'Exif' })), iloc([{ extents }]))))).toMatchObject({ ...NOTHING, tool: 'GIMP' });
 });
 
+test('an EXIF item is read up to its cap, and its TIFF block may start at its end but not past it', async () => {
+  const most = 4 * 1024 * 1024;
+  const read = (data: string) =>
+    detect(Buffer.from(heic(data, iinf(infe({ type: 'Exif' })), iloc([{ extents: [[DATA, data.length]] }])), 'latin1'));
+
+  expect(await read((integer(0, 4) + TIFF).padEnd(most, '\0'))).toMatchObject({ ...NOTHING, tool: 'GIMP' });
+  expect(await read((integer(0, 4) + TIFF).padEnd(most + 1, '\0'))).toMatchObject({ error_reason: 'over_limit', tool: null });
+  // An empty block is damaged EXIF.
+  expect(await read(integer(0, 4))).toMatchObject({ error_reason: 'damaged_exif' });
+  expect(await read(integer(1, 4))).toMatchObject({ error_reason: 'damaged_structure' });
+});
+
 test('a payload over the caps is refused before it is read, and uses up nothing', async () => {
-  // Of these four only the first two fit the 8 MiB kept. Reading them all would pass the 12 MiB read.
-  const lengths = [4, 3.9, 4, 4].map((mib) => Math.floor(mib * 1024 * 1024));
+  // The third does not fit the 8 MiB kept, but the XMP still does. Had it been read, too few of the 12 MiB would be left.
+  const most = 4 * 1024 * 1024;
+  const lengths = [most, most - XMP.length - (XMP.length % 2), most];
   const partial = { status: 'generated', error: 'partial_read', error_reason: 'over_limit' };
 
   const exif = lengths.map((length) => {
@@ -301,13 +314,13 @@ test('a payload over the caps is refused before it is read, and uses up nothing'
   const chunks = Buffer.concat([...exif, Buffer.from(XMP_CHUNK, 'latin1')]);
   expect(await detect(Buffer.concat([file(webp('', 4 + chunks.length)), chunks]))).toMatchObject(partial);
 
-  // Here they all share the same bytes.
-  const items = lengths.map((_, index) => infe({ id: index + 2, type: 'Exif' }));
+  // Here they all share the same bytes. The third is a little shorter, or it would not fit the 12 MiB beside the boxes.
   const start = DATA + XMP.length;
-  const extents = lengths.map((length, index) => ({ id: index + 2, extents: [[start, length]] as const }));
-  const data = XMP + (integer(0, 4) + TIFF).padEnd(4 * 1024 * 1024, '\0');
-  const image = heic(data, iinf(...items, infe()), iloc([...extents, { extents: WHOLE }]));
-  expect(await detect(Buffer.from(image, 'latin1'))).toMatchObject(partial);
+  const boxes = (last: number): string =>
+    iinf(...[2, 3, 4].map((id) => infe({ id, type: 'Exif' })), infe()) +
+    iloc([...[...lengths.slice(0, 2), last].map((length, index) => ({ id: index + 2, extents: [[start, length]] as const })), { extents: WHOLE }]);
+  const data = XMP + (integer(0, 4) + TIFF).padEnd(most, '\0');
+  expect(await detect(Buffer.from(heic(data, boxes(most - boxes(0).length)), 'latin1'))).toMatchObject(partial);
 });
 
 /** The locations of items other than the first two, with `count` extents in all, at most 64 each. They take no bytes. */
