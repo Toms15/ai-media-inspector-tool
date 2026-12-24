@@ -230,7 +230,11 @@ test.each([
   ['a text of a 64-bit length', '\x7b\xff\xff\xff\xff\xff\xff\xff\xff', 'damaged_c2pa'],
   ['a map of 4 billion entries', '\xba\xff\xff\xff\xff', 'damaged_c2pa'],
   ['a reserved length', '\x1c'.padEnd(17, '\0'), 'damaged_c2pa'],
-  ['a text of indefinite length', '\x7f\x61a\xff', 'damaged_c2pa'],
+  ['an integer of indefinite length', '\x1f\0\xff', 'damaged_c2pa'],
+  ['a tag of indefinite length', '\xdf\0\xff', 'damaged_c2pa'],
+  ['a break code in a tag', '\x9f\xc1\xff\xff', 'damaged_c2pa'],
+  ['a chunk of a reserved length', '\x7f\x7c\xff', 'damaged_c2pa'],
+  ['too many chunks', `\x7f${'\x60'.repeat(65_536)}\xff`, 'over_limit'],
   ['nothing', '', 'damaged_c2pa'],
   ['bytes after the item', '\xa0\0', 'damaged_c2pa'],
   ['nesting past its cap', nested(17, '\x81', '\0'), 'over_limit'],
@@ -247,7 +251,8 @@ test.each([
 
 test('the first of a repeated CBOR key that is text counts, and the last of a JSON one', async () => {
   const name = 'digitalSourceType';
-  const cbor = `\xa3${head(2, name.length)}${name}${text(CAMERA)}${text(name)}${text(GENERATED)}${text(name)}${text(CAMERA)}`;
+  const inChunks = `\x7f${text(name.slice(0, 7))}${text(name.slice(7))}\xff`;
+  const cbor = `\xa4${head(2, name.length)}${name}${text(CAMERA)}${text(name)}${text(GENERATED)}${text(name)}${text(CAMERA)}${inChunks}${text(CAMERA)}`;
   const json = `{"actions":[{"digitalSourceType":"${CAMERA}","digitalSourceType":"${GENERATED}"}]}`;
 
   expect(await detectManifest([cborAssertion('c2pa.actions', map({ actions: list(cbor) }))])).toMatchObject(READ);
@@ -349,6 +354,7 @@ test.each([
   ['a name and a version', map({ claim_generator: text(' '), claim_generator_info: map({ name: text('New'), version: text('2') }) }), 'New 2'],
   ['the first of a list', map({ claim_generator_info: list(map({ name: text('One') }), map({ name: text('Two') })) }), 'One'],
   ['a name that is not UTF-8', map({ claim_generator: text('Caf\xe9') }), 'Caf?'],
+  ['a character split between two chunks', map({ claim_generator: '\x7f\x64Caf\xc3\x61\xa9\xff' }), 'Café'],
   ['a long name', map({ claim_generator: text(utf8(`${'x'.repeat(98)}\u20ac`)) }), 'x'.repeat(98)],
   ['no name', map({ claim_generator_info: map({ version: text('2') }) }), null],
 ])('the tool is the generator of the first claim: %s', async (_form, cbor, tool) => {
