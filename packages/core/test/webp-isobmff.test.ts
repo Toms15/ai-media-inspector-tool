@@ -308,6 +308,44 @@ test('a payload over the caps is refused before it is read, and uses up nothing'
   expect(await detect(Buffer.from(image, 'latin1'))).toMatchObject(partial);
 });
 
+/** The locations of items other than the first two, with `count` extents in all, at most 64 each. They take no bytes. */
+const extentsOf = (count: number, sizes: Iloc['sizes'] = [0, 0, 0, 0]): string =>
+  iloc(
+    Array.from({ length: Math.ceil(count / 64) }, (_, index) => ({
+      id: index + 3,
+      extents: Array.from({ length: Math.min(64, count - index * 64) }, () => [0, 0] as const),
+    })),
+    { sizes },
+  );
+
+/** A `meta` box with an XMP item to find, so that its locations are walked. */
+const located = (locations: string): string => box('meta', VERSION_0 + LISTED + locations);
+const FIRST = heic(XMP, LISTED, iloc([{ extents: WHOLE }]));
+const ONE_MORE = located(iloc([{ extents: WHOLE }]));
+
+// The corpus cases at the caps also need the known generators, so they cannot tell yet that nothing is damage.
+test('16384 extents are walked in a file, and past them later meta boxes with extents are damage', async () => {
+  const most = heic(XMP) + located(extentsOf(16383));
+  // An item with too many extents is skipped, and they are not counted.
+  const skipped = located(iloc([{ id: 3, extents: Array.from({ length: 65 }, () => [0, 0] as const) }], { sizes: [0, 0, 0, 0] }));
+
+  expect(await detect(file(most + ONE_MORE))).toMatchObject(CLEAN);
+  expect(await detect(file(heic(XMP) + skipped + located(extentsOf(16383)) + ONE_MORE))).toMatchObject({ status: 'generated', error: 'partial_read' });
+  expect(await detect(file(`${most}${located(extentsOf(1))}${ONE_MORE}`))).toMatchObject({ status: 'error', signals: [], error_reason: 'over_limit' });
+});
+
+test('past the cap on extents, the walk goes on: earlier items stand, and a later C2PA box is found', async () => {
+  const over = located(extentsOf(16385));
+  const store = box('uuid', `\xd8\xfe\xc3\xd6\x1b\x0e\x48\x3c\x92\x97\x58\x28\x87\x7e\xc4\x81${VERSION_0}merkle\0`);
+
+  expect(await detect(file(`${FIRST}${over}${store}`))).toMatchObject({
+    status: 'generated',
+    error: 'partial_read',
+    error_reason: 'over_limit',
+    c2pa: { presence: 'embedded' },
+  });
+});
+
 // The corpus compares only the error kind, not which damage is reported.
 test('of several damages in a WebP or a HEIC, the first one met is reported', async () => {
   const reasonOf = async (bytes: string) => (await detect(file(bytes))).error_reason;

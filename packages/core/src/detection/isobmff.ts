@@ -18,6 +18,9 @@ const MAX_ITEMS = 4096;
 /** Most extents of one item. */
 const MAX_EXTENTS = 64;
 
+/** Most extents walked in one file. With fields of size 0 an extent takes no bytes, so the bytes read do not bound them. */
+const MAX_FILE_EXTENTS = 16384;
+
 /** Longest item read, whether EXIF or XMP. */
 const MAX_ITEM_LENGTH = MAX_XMP_LENGTH;
 
@@ -80,6 +83,12 @@ interface ItemLocation {
   readonly extents: readonly Extent[];
 }
 
+/** What is counted and noted over the walk of one file. A count past its cap stays there: later boxes are damage too. */
+interface Walk {
+  extents: number;
+  readonly damage: FirstDamage;
+}
+
 /**
  * The length of the `ftyp` box a file starts with, from the file's first 12
  * bytes; null when there is none, or none worth reading.
@@ -111,23 +120,19 @@ export function isAvifOrHeif(ftyp: Uint8Array): boolean {
  * read (plugin ADR 0008).
  */
 export async function readIsobmff(file: BoundedReader, payloads: MetadataPayloads): Promise<void> {
-  const damage = new FirstDamage();
+  const walk: Walk = { extents: 0, damage: new FirstDamage() };
   try {
-    const stores = await walkBoxes(file, payloads, damage);
+    const stores = await walkBoxes(file, payloads, walk);
     // Not after a walk that stopped: an `update` box may lie past that point.
     await readStores(file, stores, payloads);
   } catch (error) {
-    damage.note(error);
+    walk.damage.note(error);
   }
-  damage.throwIfAny();
+  walk.damage.throwIfAny();
 }
 
 /** Walks the boxes at the top of the file, reads its `meta` boxes and gives back where its C2PA manifest stores are. */
-async function walkBoxes(
-  file: BoundedReader,
-  payloads: MetadataPayloads,
-  damage: FirstDamage,
-): Promise<ManifestStore[]> {
+async function walkBoxes(file: BoundedReader, payloads: MetadataPayloads, walk: Walk): Promise<ManifestStore[]> {
   let offset = 0;
   const stores: ManifestStore[] = [];
 
@@ -143,14 +148,14 @@ async function walkBoxes(
       if (box.type === 'meta') {
         if (box.length > MAX_META_LENGTH) throw new Damage('over_limit');
         const content = await file.read(offset + box.headerLength, box.length - box.headerLength);
-        await readItems(file, checked(content), payloads, damage);
+        await readItems(file, checked(content), payloads, walk);
       } else if (box.type === 'uuid') {
         const store = await locateStore(file, offset + box.headerLength, box.length - box.headerLength, payloads);
         if (store) stores.push(store);
         if (store?.length === null) throw new Damage('damaged_c2pa');
       }
     } catch (error) {
-      damage.note(error);
+      walk.damage.note(error);
     }
 
     offset += box.length;
@@ -248,7 +253,7 @@ async function readItems(
   file: BoundedReader,
   meta: CheckedBytes,
   payloads: MetadataPayloads,
-  damage: FirstDamage,
+  walk: Walk,
 ): Promise<void> {
   meta.slice(0, VERSION_LENGTH);
   const boxes = new Map<string, Uint8Array>();
@@ -264,13 +269,13 @@ async function readItems(
   if (kinds.size === 0) return;
 
   const idat = checked(boxes.get('idat') ?? new Uint8Array());
-  for (const [id, location] of locateItems(checked(iloc), damage)) {
+  for (const [id, location] of locateItems(checked(iloc), walk)) {
     const kind = kinds.get(id);
     if (!kind) continue;
     try {
       payloads[kind].push(await readItem(file, idat, location, kind, payloads));
     } catch (error) {
-      damage.note(error);
+      walk.damage.note(error);
     }
   }
 }
@@ -361,9 +366,10 @@ function findItems(iinf: CheckedBytes): ReadonlyMap<number, ItemKind> {
  * Where the items are, from `iloc`, by item ID. Left out are those stored in
  * another file, built from other items (construction method 2), or with an
  * extent of unknown length. An item with too many extents or a false offset is
- * damage of that item only.
+ * damage of that item only. Past the file's cap on extents, which counts those
+ * of every item, wanted or not, no item of this box is located.
  */
-function locateItems(iloc: CheckedBytes, damage: FirstDamage): ReadonlyMap<number, ItemLocation> {
+function locateItems(iloc: CheckedBytes, walk: Walk): ReadonlyMap<number, ItemLocation> {
   const version = iloc.u8(0);
   if (version > 2) throw new Damage('damaged_structure');
 
@@ -400,16 +406,13 @@ function locateItems(iloc: CheckedBytes, damage: FirstDamage): ReadonlyMap<numbe
     const base = sized(baseLength);
     const extentCount = integer(2);
     if (extentCount > MAX_EXTENTS) {
-      damage.note(new Damage('over_limit'));
+      walk.damage.note(new Damage('over_limit'));
       position += extentCount * (indexLength + offsetLength + lengthLength);
       continue;
     }
 
-    if (offsetLength + lengthLength === 0) {
-      // Extents of unknown length. They may take no bytes, so nothing but the caps would bound walking them.
-      position += extentCount * indexLength;
-      continue;
-    }
+    walk.extents += extentCount;
+    if (walk.extents > MAX_FILE_EXTENTS) throw new Damage('over_limit');
 
     const extents: Extent[] = [];
     let isFalse = false;
@@ -422,7 +425,7 @@ function locateItems(iloc: CheckedBytes, damage: FirstDamage): ReadonlyMap<numbe
     }
 
     if (isFalse) {
-      damage.note(new Damage('damaged_structure'));
+      walk.damage.note(new Damage('damaged_structure'));
       continue;
     }
     const isKnown = extents.length > 0 && extents.every(({ length }) => length > 0);
