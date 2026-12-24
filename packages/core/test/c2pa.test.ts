@@ -277,7 +277,9 @@ test.each([
   ['is not UTF-8', '{"a":"\xff"}'],
   ['has half a character, though the key is repeated', '{"a":"\\ud83d","a":1}'],
   ['starts with a byte order mark', utf8('\ufeff{}')],
-  ['nests without end', '['.repeat(200_000), 'over_limit'],
+  ['nests without end', '['.repeat(50_000), 'over_limit'],
+  // The items are counted first: the box is over the cap before it is cut.
+  ['holds too many items, and is cut', `[${'0,'.repeat(65_536)}`, 'over_limit'],
 ])('JSON that %s is damage', async (_problem, json, reason = 'damaged_c2pa') => {
   expect(await detectManifest([jsonAssertion('c2pa.actions', json)])).toMatchObject(damagedBy(reason));
 });

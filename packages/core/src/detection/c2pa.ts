@@ -2,10 +2,10 @@ import { createSignal, type Signal } from '../domain/signal.ts';
 import { cutUtf8, decodeUtf8, trimAscii } from '../domain/text.ts';
 import type { Scope } from '../domain/vocabulary.ts';
 import { latin1Bytes, latin1Text } from './bytes.ts';
-import { decodeCbor, type Decoded, type DecodedMap } from './cbor.ts';
+import { decodeCbor, type Decoded, type DecodedMap, MAX_ITEMS } from './cbor.ts';
 import { Damage } from './damage.ts';
 import { type Content, type Manifest, splitStore } from './jumbf.ts';
-import { parseStrictJson, strictUtf8 } from './strict-json.ts';
+import { hasMoreItems, parseStrictJson, strictUtf8 } from './strict-json.ts';
 
 /** Longest chain of ingredients followed from the active manifest. */
 const MAX_CHAIN = 8;
@@ -192,8 +192,14 @@ function decode({ type, bytes }: Content): Decoded {
   return type === 'cbor' ? decodeCbor(bytes) : decodeJson(bytes);
 }
 
-/** Decodes a JSON assertion into the same values as CBOR. */
+/**
+ * Decodes the JSON of a claim or an assertion into the same values as CBOR.
+ * Its items are counted first, as in the plugin, so that a box over the cap
+ * costs no more than the scan, whatever else is wrong with it.
+ */
 function decodeJson(bytes: Uint8Array): Decoded {
+  if (hasMoreItems(bytes, MAX_ITEMS)) throw new Damage('over_limit');
+
   let json: unknown;
   try {
     json = parseStrictJson(strictUtf8(bytes), MAX_JSON_NESTING);
