@@ -165,6 +165,7 @@ test.each([
 
 test.each([
   ['two manifest stores', heic(storeBox('manifest', STORE), storeBox('original', STORE)), 'several_c2pa_stores'],
+  ['an empty store beside a sound one', heic(uuidBox(`manifest\0${integer(0, 8)}`), storeBox('manifest', STORE)), 'several_c2pa_stores'],
   ['two update stores', heic(storeBox('update', STORE), storeBox('manifest', STORE), storeBox('update', STORE)), 'several_c2pa_stores'],
   ['a box cut before its store', heic(uuidBox('manifest\0\0\0\0')), 'damaged_c2pa'],
   ['a purpose with no end', heic(uuidBox('manifest')), 'damaged_c2pa'],
