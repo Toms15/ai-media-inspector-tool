@@ -116,8 +116,6 @@ export const PENDING: readonly string[] = [
   'png/mention-unreadable-text',
   'png/novelai',
   'png/novelai-comment-past-cap',
-  'png/parameters-compressed-33',
-  'png/parameters-compressed-33-partial',
   'png/property-count-cap',
   'png/property-damaged',
   'png/property-fields',

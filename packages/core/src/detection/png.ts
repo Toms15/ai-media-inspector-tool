@@ -42,6 +42,12 @@ const PARAMETERS_HEAD = 64;
 /** Bytes read after the keyword of generation parameters, enough to inflate their head. */
 const PARAMETERS_PROBE = 1024;
 
+/**
+ * Most compressed chunks of generation parameters inflated in one file. A few
+ * hundred bytes inflate to about 260 KB before their head can be checked.
+ */
+const MAX_COMPRESSED_PARAMETERS = 32;
+
 /** Most bytes read of a general text chunk: enough to inflate the cap from data that barely compresses. */
 const FIELD_PROBE = 2 * MAX_FIELD_LENGTH + KEYWORD_PROBE;
 
@@ -56,11 +62,30 @@ interface Chunk<Type extends string = string> {
   readonly length: number;
 }
 
+/** What is counted and kept over the walk of one file. */
+interface Walk {
+  /** Compressed chunks of generation parameters met so far. */
+  compressedParameters: number;
+  /** The first damage met that did not stop the walk. */
+  damage: Damage | null;
+}
+
 /**
  * Walks the chunks up to IEND. A chunk's data is read only when it is used:
  * all the others, image data included, are skipped by their length.
  */
 export async function readPng(file: BoundedReader, payloads: MetadataPayloads): Promise<void> {
+  const walk: Walk = { compressedParameters: 0, damage: null };
+  try {
+    await walkChunks(file, payloads, walk);
+  } catch (error) {
+    // Damage met before the one that stopped the walk is the one reported.
+    throw error instanceof Damage ? (walk.damage ?? error) : error;
+  }
+  if (walk.damage) throw walk.damage;
+}
+
+async function walkChunks(file: BoundedReader, payloads: MetadataPayloads, walk: Walk): Promise<void> {
   let offset = PNG_SIGNATURE.length;
 
   for (let chunks = 0; chunks < MAX_CHUNKS; chunks++) {
@@ -79,7 +104,7 @@ export async function readPng(file: BoundedReader, payloads: MetadataPayloads): 
       const store = await readChecked(file, { type, start, length }, MAX_STORE_LENGTH);
       if (store) payloads.c2pa.push(payloads.admit(store));
     } else if (isTextChunk(type)) {
-      await readText(file, { type, start, length }, payloads);
+      await readText(file, { type, start, length }, payloads, walk);
     }
 
     offset = start + length + CRC_LENGTH;
@@ -89,7 +114,12 @@ export async function readPng(file: BoundedReader, payloads: MetadataPayloads): 
 }
 
 /** Reads a text chunk's keyword, and its text only when the keyword is one the detector uses. */
-async function readText(file: BoundedReader, chunk: Chunk<TextChunkType>, payloads: MetadataPayloads): Promise<void> {
+async function readText(
+  file: BoundedReader,
+  chunk: Chunk<TextChunkType>,
+  payloads: MetadataPayloads,
+  walk: Walk,
+): Promise<void> {
   const probe = await file.read(chunk.start, Math.min(KEYWORD_PROBE, chunk.length));
   const end = probe.indexOf(0);
   if (end === -1) return; // Not a valid text chunk: skipped, as decoders do.
@@ -101,6 +131,10 @@ async function readText(file: BoundedReader, chunk: Chunk<TextChunkType>, payloa
       chunk.type,
       await file.read(chunk.start, Math.min(end + PARAMETERS_PROBE, chunk.length)),
     );
+    if (isCompressed && ++walk.compressedParameters > MAX_COMPRESSED_PARAMETERS) {
+      walk.damage ??= new Damage('over_limit');
+      return;
+    }
     const head = isCompressed ? inflate(body, PARAMETERS_HEAD).bytes : body.subarray(0, PARAMETERS_HEAD);
     if (isParametersHead(keyword, head)) payloads.parametersKeywords.push(keyword);
     return;
