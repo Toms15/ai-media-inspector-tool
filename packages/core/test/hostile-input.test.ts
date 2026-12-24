@@ -100,6 +100,8 @@ test.each([
   ['1025 raw > in the values of one element', `<x:a b="${'>'.repeat(1025)}"/>`, 'over_limit'],
   ['1025 namespace declarations', '<x:a xmlns:p="u:p"/>'.repeat(1025), 'over_limit'],
   ['1025 instructions whose name starts with xml', '<?xmlq?>'.repeat(1025), 'over_limit'],
+  ['an element name of 50,001 bytes', `<${'a'.repeat(50001)}/>`, 'over_limit'],
+  ['an instruction name of 50,001 bytes', `<?${'a'.repeat(50001)}?>`, 'over_limit'],
   ['an instruction whose name is not closed', '<?x?y?>', 'damaged_xmp'],
 ])('an XMP packet with %s says why it is damage', async (_problem, content, reason) => {
   const xml = packet(`ext:DigitalSourceType="${GENERATED}"`, content);

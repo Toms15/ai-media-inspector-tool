@@ -15,6 +15,13 @@ export function trimAscii(text: string): string {
   return text.slice(start, end);
 }
 
+/** Whether `text` takes more than `maxBytes` in UTF-8. */
+export function isOverUtf8(text: string, maxBytes: number): boolean {
+  // A UTF-16 unit takes 1 to 3 bytes, so most texts need no encoding.
+  if (text.length > maxBytes) return true;
+  return text.length * 3 > maxBytes && new TextEncoder().encode(text).length > maxBytes;
+}
+
 /** The start of `text`, at most `maxBytes` long in UTF-8 and never cut inside a character. */
 export function cutUtf8(text: string, maxBytes: number): string {
   let bytes = 0;
