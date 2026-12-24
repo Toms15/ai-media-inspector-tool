@@ -346,6 +346,36 @@ test('of an iptc raw profile without image resources, the IIM block is read', as
   expect(await detect(png(withBadCrc(rawProfile('iptc', 9, 'zz'))))).toMatchObject({ tool: null, error: null });
 });
 
+test('a false image resource in one raw profile leaves the IPTC of the next one', async () => {
+  const falseResource = rawProfile('8bim', 12, latin1('8BIM\x04\x04\0\0\0\0\0\x01').toString('hex'));
+  const program = rawProfile('iptc', 9, join('\x1c\x02\x41\0\x04', 'GIMP').toString('hex'));
+
+  expect(await detect(png(falseResource, program))).toMatchObject({ tool: 'GIMP', error_reason: 'damaged_iptc' });
+});
+
+const compressedProfile = (name: string, data: Data): Buffer<ArrayBuffer> => chunk('zTXt', `Raw profile type ${name}\0\0`, data);
+
+const xmpProfile = (spaces: number): Buffer<ArrayBuffer> => {
+  const { length } = generatedPacket;
+  return compressedProfile('xmp', deflateSync(`\nxmp\n${length}\n${latin1(generatedPacket).toString('hex')}${' '.repeat(spaces)}`));
+};
+
+test('white space at the end of a compressed raw profile is accepted up to its cap', async () => {
+  const most = Math.floor(generatedPacket.length / 16) + 64;
+
+  expect(await detect(png(xmpProfile(most)))).toMatchObject({ status: 'generated', error: null });
+  expect(await detect(png(xmpProfile(most + 1)))).toMatchObject({ status: 'error', error_reason: 'damaged_structure' });
+});
+
+test('a corrupt raw profile counts as the most its bytes could have inflated to', async () => {
+  // It inflates to 16 of the 32 MiB before the corrupt block.
+  const digits = join('\niptc\n8388608\n', Buffer.alloc(16 * KIB * KIB, '0'));
+  const corrupt = compressedProfile('iptc', join(deflateSync(digits, { finishFlush: constants.Z_SYNC_FLUSH }), '\x07'));
+
+  expect(await detect(png(corrupt, xmpProfile(0)))).toMatchObject({ status: 'generated', error: 'partial_read' });
+  expect(await detect(png(corrupt, corrupt, xmpProfile(0)))).toMatchObject({ status: 'error', signals: [] });
+});
+
 test('hundreds of thousands of empty image resources in raw profiles are no failure of the detector', async () => {
   const resources = Buffer.alloc(12 * 4000, latin1('8BIM\x04\x04\0\0\0\0\0\0'));
   const profile = rawProfile('8bim', resources.length, resources.toString('hex'));
