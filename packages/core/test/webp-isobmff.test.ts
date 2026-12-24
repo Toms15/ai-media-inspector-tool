@@ -81,6 +81,8 @@ const largeBox = (type: string, body: string, length: number | bigint = 16 + bod
   `${integer(1, 4)}${type}${integer(length, 8)}${body}`;
 
 const VERSION_0 = '\0\0\0\0';
+const c2paBox = (content: string): string =>
+  box('uuid', `\xd8\xfe\xc3\xd6\x1b\x0e\x48\x3c\x92\x97\x58\x28\x87\x7e\xc4\x81${VERSION_0}${content}`);
 const FTYP = box('ftyp', `heic${VERSION_0}mif1`);
 const RDF = 'application/rdf+xml';
 
@@ -177,6 +179,10 @@ test.each([
     'an unused item with an offset above 2^53',
     LISTED + iloc([{ id: 2, extents: [[2n ** 62n, 2n ** 62n]] }, { extents: WHOLE }], { sizes: [8, 8, 0, 0] }),
   ],
+  [
+    'an unused item at the largest offset there can be',
+    LISTED + iloc([{ id: 2, base: 2n ** 63n - 1n, extents: [[0, 1]] }, { extents: WHOLE }], { sizes: [8, 8, 8, 0] }),
+  ],
 ])('an XMP item is read with %s', async (_form, metaBoxes) => {
   const result = await detect(file(heic(XMP, metaBoxes)));
 
@@ -218,7 +224,7 @@ test.each([
   ],
   [
     'a sum of base and offset over 63 bits, even in an unused item',
-    LISTED + iloc([{ id: 2, base: 2n ** 63n - 1n, extents: [[1, 1]] }], { sizes: [8, 4, 8, 0] }),
+    LISTED + iloc([{ id: 2, base: 2n ** 63n - 1n, extents: [[1, 1], [0, 1]] }], { sizes: [8, 4, 8, 0] }),
     'damaged_structure',
   ],
   ['an unknown iloc version', LISTED + iloc([{ extents: WHOLE }], { version: 3 }), 'damaged_structure'],
@@ -244,6 +250,200 @@ test.each([
   expect(damaged).toMatchObject({ status: 'generated', error: 'partial_read', error_reason: reason });
   expect(JSON.stringify(damaged)).not.toContain('SECRET');
   expect(await detect(file(heic(XMP, metaBoxes)))).toMatchObject({ status: 'error', signals: [], error_reason: reason });
+});
+
+/** A `meta` box with an XMP item in its own `idat`, its content padded to `length` bytes. */
+const metaWithXmp = (length = 0): string => {
+  const boxes = (at: number): string => LISTED + box('idat', XMP) + iloc([{ method: 1, extents: [[at, XMP.length]] }]);
+  const content = VERSION_0 + boxes(0);
+  return box('meta', length > content.length ? content + box('free', '\0'.repeat(length - content.length - 8)) : content);
+};
+
+const META_CAP = 4 * 1024 * 1024;
+
+test('a meta box is read up to its cap, and one over it spoils only itself', async () => {
+  const read = (...boxes: string[]) => detect(Buffer.from(FTYP + boxes.join(''), 'latin1'));
+
+  expect(await read(metaWithXmp(META_CAP - 8))).toMatchObject(CLEAN);
+  expect(await read(metaWithXmp(META_CAP - 7))).toMatchObject({ status: 'error', signals: [], error_reason: 'over_limit' });
+  expect(await read(metaWithXmp(META_CAP - 7), metaWithXmp())).toMatchObject({
+    status: 'generated',
+    error: 'partial_read',
+    error_reason: 'over_limit',
+  });
+});
+
+test.each([
+  ['a false offset', iloc([{ base: 2n ** 63n - 1n, extents: [[1, 1]] }, { id: 2, extents: WHOLE }], { sizes: [8, 4, 8, 0] }), 'damaged_structure'],
+  ['more than an item may hold', iloc([{ extents: [[0, 1], [0, 4 * 1024 * 1024]] }, { id: 2, extents: WHOLE }]), 'over_limit'],
+  ['a TIFF block past its end', iloc([{ extents: [[DATA, 8]] }, { id: 2, extents: WHOLE }]), 'damaged_structure'],
+  ['fewer than 4 bytes', iloc([{ extents: [[DATA, 3]] }, { id: 2, extents: WHOLE }]), 'damaged_structure'],
+])('an EXIF item with %s spoils only itself', async (_problem, locations, reason) => {
+  const boxes = iinf(infe({ type: 'Exif' }), infe({ id: 2 })) + locations;
+
+  expect(await detect(file(heic(XMP, boxes)))).toMatchObject({ status: 'generated', error: 'partial_read', error_reason: reason });
+});
+
+test('an EXIF item is read when its extents split the length before its TIFF block', async () => {
+  const data = `${integer(6, 4)}Exif\0\0${TIFF}`;
+  const ends = [1, 3, 9, 12, data.length];
+  const extents = ends.map((end, index) => [DATA + (ends[index - 1] ?? 0), end - (ends[index - 1] ?? 0)] as const);
+
+  expect(await detect(file(heic(data, iinf(infe({ type: 'Exif' })), iloc([{ extents }]))))).toMatchObject({ ...NOTHING, tool: 'GIMP' });
+});
+
+test('an EXIF item is read up to its cap, and its TIFF block may start at its end but not past it', async () => {
+  const most = 4 * 1024 * 1024;
+  const read = (data: string) =>
+    detect(Buffer.from(heic(data, iinf(infe({ type: 'Exif' })), iloc([{ extents: [[DATA, data.length]] }])), 'latin1'));
+
+  expect(await read((integer(0, 4) + TIFF).padEnd(most, '\0'))).toMatchObject({ ...NOTHING, tool: 'GIMP' });
+  expect(await read((integer(0, 4) + TIFF).padEnd(most + 1, '\0'))).toMatchObject({ error_reason: 'over_limit', tool: null });
+  // An empty block is damaged EXIF.
+  expect(await read(integer(0, 4))).toMatchObject({ error_reason: 'damaged_exif' });
+  expect(await read(integer(1, 4))).toMatchObject({ error_reason: 'damaged_structure' });
+});
+
+/** A WebP with EXIF chunks of these lengths, then an XMP one. */
+const webpWithExif = (lengths: readonly number[]): Buffer => {
+  const exif = lengths.map((length) => {
+    const bytes = Buffer.alloc(8 + length + (length % 2));
+    bytes.write(chunk('EXIF', '', length) + TIFF, 'latin1');
+    return bytes;
+  });
+  const chunks = Buffer.concat([...exif, Buffer.from(XMP_CHUNK, 'latin1')]);
+  return Buffer.concat([file(webp('', 4 + chunks.length)), chunks]);
+};
+
+test('8 MiB of payloads are kept from a file, and one more byte is damage', async () => {
+  const half = 4 * 1024 * 1024;
+
+  expect(await detect(webpWithExif([half, half - XMP.length]))).toMatchObject(CLEAN);
+  expect(await detect(webpWithExif([half, half - XMP.length + 1]))).toMatchObject({
+    status: 'error',
+    signals: [],
+    error_reason: 'over_limit',
+  });
+});
+
+test('a payload over the caps is refused before it is read, and uses up nothing', async () => {
+  // The third does not fit the 8 MiB kept, but the XMP still does. Had it been read, too few of the 12 MiB would be left.
+  const most = 4 * 1024 * 1024;
+  const lengths = [most, most - XMP.length - (XMP.length % 2), most];
+  const partial = { status: 'generated', error: 'partial_read', error_reason: 'over_limit' };
+
+  expect(await detect(webpWithExif(lengths))).toMatchObject(partial);
+
+  // Here they all share the same bytes. The third is a little shorter, or it would not fit the 12 MiB beside the boxes.
+  const start = DATA + XMP.length;
+  const boxes = (last: number): string =>
+    iinf(...[2, 3, 4].map((id) => infe({ id, type: 'Exif' })), infe()) +
+    iloc([...[...lengths.slice(0, 2), last].map((length, index) => ({ id: index + 2, extents: [[start, length]] as const })), { extents: WHOLE }]);
+  const data = XMP + (integer(0, 4) + TIFF).padEnd(most, '\0');
+  expect(await detect(Buffer.from(heic(data, boxes(most - boxes(0).length)), 'latin1'))).toMatchObject(partial);
+});
+
+/** The locations of items other than the first two, with `count` extents in all, at most 64 each. They take no bytes. */
+const extentsOf = (count: number, sizes: Iloc['sizes'] = [0, 0, 0, 0]): string =>
+  iloc(
+    Array.from({ length: Math.ceil(count / 64) }, (_, index) => ({
+      id: index + 3,
+      extents: Array.from({ length: Math.min(64, count - index * 64) }, () => [0, 0] as const),
+    })),
+    { sizes },
+  );
+
+/** A `meta` box with an XMP item to find, so that its locations are walked. */
+const located = (locations: string): string => box('meta', VERSION_0 + LISTED + locations);
+const FIRST = heic(XMP, LISTED, iloc([{ extents: WHOLE }]));
+const ONE_MORE = located(iloc([{ extents: WHOLE }]));
+
+// The corpus cases at the caps of a file also wait for the known generators (#24). Once they pass, what is
+// asserted here and below about exactly as many as a cap allows only repeats them.
+test('16384 extents are walked in a file, and past them later meta boxes with extents are damage', async () => {
+  const most = heic(XMP) + located(extentsOf(16383));
+  // An item with too many extents is skipped, and they are not counted.
+  const skipped = located(iloc([{ id: 3, extents: Array.from({ length: 65 }, () => [0, 0] as const) }], { sizes: [0, 0, 0, 0] }));
+
+  expect(await detect(file(most + ONE_MORE))).toMatchObject(CLEAN);
+  // Without an EXIF or XMP item to find, the locations are not walked.
+  const unwanted = box('meta', VERSION_0 + iinf(infe({ type: 'hvc1' })) + extentsOf(16384));
+  expect(await detect(file(FTYP + box('mdat', XMP) + unwanted + ONE_MORE))).toMatchObject(CLEAN);
+  expect(await detect(file(heic(XMP) + skipped + located(extentsOf(16383)) + ONE_MORE))).toMatchObject({ status: 'generated', error: 'partial_read' });
+  expect(await detect(file(`${most}${located(extentsOf(1))}${ONE_MORE}`))).toMatchObject({ status: 'error', signals: [], error_reason: 'over_limit' });
+});
+
+/** `meta` boxes with `count` empty child boxes in all. */
+const childrenOf = (count: number): string =>
+  Array.from({ length: Math.ceil(count / 1024) }, (_, index) =>
+    box('meta', VERSION_0 + box('free', '').repeat(Math.min(1024, count - index * 1024))),
+  ).join('');
+
+/** `meta` boxes with `count` item entries in all, half in `iinf` and half in `iloc`, and nothing to read. */
+const entriesOf = (count: number): string =>
+  Array.from({ length: Math.ceil(count / 8192) }, (_, index) => {
+    const half = Math.min(8192, count - index * 8192) / 2;
+    // One item has too many extents: it is skipped, but it counts.
+    const items = Array.from({ length: half }, (_item, id) => ({ id: id + 3, extents: Array(id ? 0 : 65).fill([0, 0]) }));
+    return box('meta', VERSION_0 + iinf(infe(), ...Array(half - 1).fill(box('free', '\0'))) + iloc(items, { sizes: [0, 0, 0, 0] }));
+  }).join('');
+
+test('4096 child boxes of meta are walked in a file, and past them later meta boxes are damage', async () => {
+  // The last `meta` box has 2 child boxes.
+  expect(await detect(file(FTYP + box('mdat', XMP) + childrenOf(4094) + ONE_MORE))).toMatchObject(CLEAN);
+  // Of a box with too many, the one past its own cap is not counted.
+  const tooMany = box('meta', VERSION_0 + box('free', '').repeat(1025));
+  expect(await detect(file(FTYP + box('mdat', XMP) + tooMany + childrenOf(3070) + ONE_MORE))).toMatchObject({ status: 'generated' });
+  for (const count of [4095, 4097]) {
+    expect(await detect(file(FTYP + box('mdat', XMP) + childrenOf(count) + ONE_MORE + ONE_MORE))).toMatchObject({
+      status: 'error',
+      signals: [],
+      error_reason: 'over_limit',
+    });
+  }
+});
+
+test('16384 item entries are walked in a file, those of iinf and of iloc in one count', async () => {
+  // The last `meta` box has 2 entries.
+  const most = FTYP + box('mdat', XMP) + entriesOf(16382);
+  const unlocated = box('meta', VERSION_0 + iinf(box('free', '\0')));
+
+  expect(await detect(file(most + ONE_MORE))).toMatchObject({ status: 'generated', error: 'partial_read' });
+  // Without an `iloc` beside it an `iinf` is not walked.
+  expect(await detect(file(most + unlocated + ONE_MORE))).toMatchObject({ status: 'generated', error: 'partial_read' });
+  expect(await detect(file(most + located(iloc([])) + ONE_MORE))).toMatchObject({ status: 'error', signals: [] });
+});
+
+test('past the caps of a file, the walk goes on: earlier items stand, and a later C2PA box is found', async () => {
+  for (const over of [childrenOf(4095), entriesOf(16384), located(extentsOf(16385))]) {
+    expect(await detect(file(`${FIRST}${over}${c2paBox('merkle\0')}`))).toMatchObject({
+      status: 'generated',
+      error: 'partial_read',
+      error_reason: 'over_limit',
+      c2pa: { presence: 'embedded' },
+    });
+  }
+});
+
+// The corpus compares only the error kind, not which damage is reported.
+test('of several damages in a WebP or a HEIC, the first one met is reported', async () => {
+  const reasonOf = async (bytes: string) => (await detect(file(bytes))).error_reason;
+  const tooMany = chunk('EXIF', TIFF).repeat(257);
+  expect(await reasonOf(webp(tooMany + chunk('JUNK', '', 9)))).toBe('over_limit');
+
+  const cutStore = c2paBox('manifest\0');
+  const listed = iinf(infe(), infe({ id: 2 }));
+  const falseItem = { extents: [[0xffffffff, 1]] } as const;
+  const splitItem = { id: 2, extents: Array.from({ length: 65 }, () => [DATA, 1] as const) };
+  const falseBox = box('free', '', 7);
+
+  expect(await reasonOf(heic('', listed, iloc([falseItem])) + cutStore + falseBox)).toBe('damaged_structure');
+  expect(await reasonOf(heic('') + cutStore + falseBox)).toBe('damaged_c2pa');
+  expect(await reasonOf(heic('', listed, iloc([splitItem])) + cutStore)).toBe('over_limit');
+  // A child box is counted before its length is checked.
+  expect(await reasonOf(FTYP + childrenOf(4096) + box('meta', VERSION_0 + falseBox))).toBe('over_limit');
+  // The whole `iloc` is walked before any item is read.
+  expect(await reasonOf(heic('', listed, iloc([falseItem, splitItem])))).toBe('over_limit');
 });
 
 test.each([

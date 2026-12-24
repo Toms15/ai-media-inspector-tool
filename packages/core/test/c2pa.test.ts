@@ -165,12 +165,37 @@ test.each([
 
 test.each([
   ['two manifest stores', heic(storeBox('manifest', STORE), storeBox('original', STORE)), 'several_c2pa_stores'],
+  ['an empty store beside a sound one', heic(uuidBox(`manifest\0${integer(0, 8)}`), storeBox('manifest', STORE)), 'several_c2pa_stores'],
   ['two update stores', heic(storeBox('update', STORE), storeBox('manifest', STORE), storeBox('update', STORE)), 'several_c2pa_stores'],
   ['a box cut before its store', heic(uuidBox('manifest\0\0\0\0')), 'damaged_c2pa'],
   ['a purpose with no end', heic(uuidBox('manifest')), 'damaged_c2pa'],
   ['a false box length after the store', heic(storeBox('manifest', STORE), box('free', '', 9)), 'damaged_structure'],
 ])('with %s, a HEIC has a store that cannot be read', async (_problem, bytes, reason) => {
   expect(await detect(bytes)).toMatchObject(damagedBy(reason));
+});
+
+test('a store refused beside a sound one is still one of several, so none counts', async () => {
+  const none = { status: 'error', signals: [], c2pa: UNREADABLE };
+  const cap = 4 * 1024 * 1024;
+  const overCap = STORE.padEnd(cap + 1, '\0');
+  const cut = (purpose: string): string => uuidBox(`${purpose}\0`.padEnd(purpose.length + 5, '\0'));
+
+  expect(await detect(image(STORE.padEnd(cap, '\0')))).toMatchObject(READ);
+  for (const bytes of [
+    webp(riffChunk('C2PA', overCap), riffChunk('C2PA', STORE)),
+    webp(riffChunk('C2PA', STORE), riffChunk('C2PA', overCap)),
+    heic(storeBox('manifest', STORE), storeBox('original', overCap)),
+  ]) {
+    expect(await detect(bytes)).toMatchObject({ ...none, error_reason: 'over_limit' });
+  }
+  expect(await detect(heic(cut('manifest'), storeBox('manifest', STORE)))).toMatchObject({ ...none, error_reason: 'damaged_c2pa' });
+});
+
+test.each([
+  ['a cut manifest box beside an update one', heic(uuidBox('manifest\0\0\0\0'), storeBox('update', STORE))],
+  ['a box whose purpose has no end', heic(uuidBox('manifest'), storeBox('manifest', STORE))],
+])('%s is damage, but hides no store', async (_box, bytes) => {
+  expect(await detect(bytes)).toMatchObject({ ...READ, error: 'partial_read', error_reason: 'damaged_c2pa' });
 });
 
 test('a file with only a Merkle box has C2PA that cannot be read, and is no error', async () => {

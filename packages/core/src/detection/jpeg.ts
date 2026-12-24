@@ -1,6 +1,6 @@
 import type { BoundedReader } from './bounded-reader.ts';
 import { CheckedBytes, concatBytes, latin1Bytes, startsWith } from './bytes.ts';
-import { Damage } from './damage.ts';
+import { Damage, FirstDamage } from './damage.ts';
 import { findIimBlocks } from './iptc.ts';
 import { MAX_STORE_LENGTH, STORE_UUID } from './jumbf.ts';
 import type { MetadataPayloads } from './payloads.ts';
@@ -71,8 +71,11 @@ interface Chunk {
 
 /** What spans several segments, and can be joined only once they have all been seen. */
 interface SplitMetadata {
-  /** Photoshop image resources, which a large file splits at any byte. */
-  readonly resources: Uint8Array[];
+  /**
+   * Photoshop image resources, which a large file splits at any byte. Null once
+   * a segment of them was refused: the others cannot be joined without it.
+   */
+  resources: Uint8Array[] | null;
   /** Extended XMP by GUID. Its chunks may come in any order, even before the packet that names them. */
   readonly chunks: Map<string, Chunk[]>;
   /** JUMBF boxes by their number. */
@@ -82,29 +85,35 @@ interface SplitMetadata {
 /**
  * Lifts the metadata out of a JPEG, in steps that each spoil only themselves:
  * what was located before damage stopped the walk is still joined, and one
- * damaged join does not stop the others. The first damage met is thrown once
- * they have all run (plugin ADR 0008).
+ * damaged join does not stop the others. In the walk, damage inside a segment
+ * spoils only its container. The first damage met is thrown once every step
+ * has run (plugin ADR 0008).
  */
 export async function readJpeg(file: BoundedReader, payloads: MetadataPayloads): Promise<void> {
   const split: SplitMetadata = { resources: [], chunks: new Map(), boxes: new Map() };
-  let damage: Damage | null = null;
+  const damage = new FirstDamage();
 
   for (const step of [walkSegments, joinStore, joinIptc, joinExtendedXmp]) {
     try {
-      await step(file, payloads, split);
+      await step(file, payloads, split, damage);
     } catch (error) {
-      if (!(error instanceof Damage)) throw error;
-      damage ??= error;
+      damage.note(error);
     }
   }
-  if (damage) throw damage;
+  damage.throwIfAny();
 }
 
 /**
  * Walks the marker segments up to the first scan. A segment is identified by
- * its header, and its body is read only when it is used.
+ * its header, and its body is read only when it is used. Only a damaged
+ * segment structure stops the walk.
  */
-async function walkSegments(file: BoundedReader, payloads: MetadataPayloads, split: SplitMetadata): Promise<void> {
+async function walkSegments(
+  file: BoundedReader,
+  payloads: MetadataPayloads,
+  split: SplitMetadata,
+  damage: FirstDamage,
+): Promise<void> {
   let offset = 2;
 
   for (let segments = 0; segments < MAX_SEGMENTS; segments++) {
@@ -126,7 +135,11 @@ async function walkSegments(file: BoundedReader, payloads: MetadataPayloads, spl
       throw new Damage('damaged_structure');
     }
 
-    await readSegment(file, marker.type, offset + 2, length - 2, payloads, split);
+    try {
+      await readSegment(file, marker.type, offset + 2, length - 2, payloads, split);
+    } catch (error) {
+      damage.note(error);
+    }
     offset += length;
   }
 
@@ -157,13 +170,19 @@ async function readSegment(
   if (type !== APP1 && type !== APP11 && type !== APP13) return;
 
   const probe = await file.read(start, Math.min(HEADER_PROBE, length));
-  const readBody = async (header: Uint8Array): Promise<Uint8Array> =>
-    payloads.admit(await file.read(start + header.length, length - header.length));
+  const readBody = (header: Uint8Array): Promise<Uint8Array> =>
+    payloads.readFrom(file, start + header.length, length - header.length);
 
   if (type === APP11) {
     locateJumbf(probe, start, length, split.boxes);
   } else if (type === APP13) {
-    if (startsWith(probe, PHOTOSHOP_HEADER)) split.resources.push(await readBody(PHOTOSHOP_HEADER));
+    if (!split.resources || !startsWith(probe, PHOTOSHOP_HEADER)) return;
+    try {
+      split.resources.push(await readBody(PHOTOSHOP_HEADER));
+    } catch (error) {
+      split.resources = null;
+      throw error;
+    }
   } else if (startsWith(probe, EXIF_HEADER)) {
     payloads.exif.push(await readBody(EXIF_HEADER));
   } else if (startsWith(probe, XMP_HEADER)) {
@@ -233,9 +252,9 @@ async function joinStore(file: BoundedReader, payloads: MetadataPayloads, { boxe
   payloads.c2pa.push(payloads.admit(concatBytes(joined)));
 }
 
-/** Joins the image resources before they are split into IIM blocks. */
+/** Joins the image resources before they are split into IIM blocks. When a segment of them was refused there are none. */
 function joinIptc(_file: BoundedReader, payloads: MetadataPayloads, { resources }: SplitMetadata): void {
-  payloads.iptc.push(...findIimBlocks(concatBytes(resources)));
+  if (resources) payloads.iptc.push(...findIimBlocks(concatBytes(resources)));
 }
 
 /** A GUID's bytes as text, one character per byte. */

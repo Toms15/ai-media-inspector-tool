@@ -3,22 +3,11 @@
  * one of them passes, so that it is taken off, and when any other case fails.
  */
 export const PENDING: readonly string[] = [
-  'avif/damage-meta-then-c2pa',
   'heic/aigc-xmp-and-usercomment',
   'heic/children-at-cap',
-  'heic/children-over-cap',
-  'heic/damage-c2pa-truncated-then-xmp',
-  'heic/damage-children-then-later-meta',
-  'heic/damage-extents-then-xmp',
-  'heic/damage-false-extent-after-sound-ones',
-  'heic/damage-iloc-extents-then-later-meta',
   'heic/damage-item-extents-then-cap',
-  'heic/damage-item-then-xmp',
-  'heic/damage-meta-children-then-xmp',
   'heic/exif-item-generator',
-  'heic/iinf-items-over-cap',
   'heic/iloc-extents-at-cap',
-  'heic/iloc-extents-over-cap',
   'heic/items-at-cap',
   'jpeg/aigc-beside-digital-source',
   'jpeg/aigc-usercomment',
@@ -26,7 +15,6 @@ export const PENDING: readonly string[] = [
   'jpeg/aigc-xmp-generated',
   'jpeg/aigc-xmp-other-value',
   'jpeg/aigc-xmp-unreadable',
-  'jpeg/damage-app13-refused',
   'jpeg/damage-payload-count-then-comment',
   'jpeg/exif-software-generator',
   'jpeg/exif-software-generator-cut',
@@ -116,7 +104,6 @@ export const PENDING: readonly string[] = [
   'png/software-ztxt-latin1',
   'webp/aigc-usercomment-utf16',
   'webp/aigc-xmp',
-  'webp/damage-payload-count-then-c2pa',
   'webp/exif-generator',
   'webp/mention-unreadable-exif',
 ];

@@ -1,6 +1,6 @@
 import { type BoundedReader, MAX_READ_LENGTH } from './bounded-reader.ts';
 import { CheckedBytes, latin1Bytes } from './bytes.ts';
-import { Damage } from './damage.ts';
+import { Damage, FirstDamage } from './damage.ts';
 import { isNovelAiSettings, isParametersHead, isParametersKeyword, MAX_FIELD_LENGTH } from './generation-parameters.ts';
 import { InflateBudget } from './inflate-budget.ts';
 import { inflate } from './inflate.ts';
@@ -88,8 +88,7 @@ interface Walk {
   readonly iptcProfiles: Uint8Array[];
   /** Whether a C2PA store was refused: any other is then not the only one. */
   isStoreRefused: boolean;
-  /** The first damage met, whether or not it stopped the walk. */
-  damage: Damage | null;
+  readonly damage: FirstDamage;
 }
 
 /**
@@ -104,12 +103,12 @@ export async function readPng(file: BoundedReader, payloads: MetadataPayloads): 
     textBudget: new InflateBudget(),
     iptcProfiles: [],
     isStoreRefused: false,
-    damage: null,
+    damage: new FirstDamage(),
   };
   try {
     await walkChunks(file, payloads, walk);
   } catch (error) {
-    noteDamage(walk, error);
+    walk.damage.note(error);
   }
 
   // The file has several stores, so none counts, even if only one could be kept (plugin ADR 0009).
@@ -118,17 +117,11 @@ export async function readPng(file: BoundedReader, payloads: MetadataPayloads): 
   try {
     const { blocks, damage } = findProfileBlocks(walk.iptcProfiles);
     payloads.iptc.push(...blocks);
-    walk.damage ??= damage;
+    if (damage) walk.damage.note(damage);
   } catch (error) {
-    noteDamage(walk, error);
+    walk.damage.note(error);
   }
-  if (walk.damage) throw walk.damage;
-}
-
-/** Keeps the first damage met. Any other error is a defect of ours, and is thrown again. */
-function noteDamage(walk: Walk, error: unknown): void {
-  if (!(error instanceof Damage)) throw error;
-  walk.damage ??= error;
+  walk.damage.throwIfAny();
 }
 
 /**
@@ -149,7 +142,7 @@ async function walkChunks(file: BoundedReader, payloads: MetadataPayloads, walk:
     try {
       await readChunk(file, { type, start, length }, payloads, walk);
     } catch (error) {
-      noteDamage(walk, error);
+      walk.damage.note(error);
     }
 
     offset = start + length + CRC_LENGTH;
