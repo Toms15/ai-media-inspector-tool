@@ -329,7 +329,8 @@ test('an uncompressed raw profile is read up to its cap on the decoded bytes', a
 
 test('a raw profile longer than what may be read is refused by its length, and uses up nothing', async () => {
   const profile = rawProfile('iptc', 1, Buffer.alloc(12 * KIB * KIB, '0'));
-  const xmp = chunk('iTXt', XMP_KEYWORD, '\0\0\0\0', padded(generatedPacket, 1.5 * KIB * KIB));
+  // As long as XMP may be: it no longer fits once any piece of the profile has been read.
+  const xmp = chunk('iTXt', XMP_KEYWORD, '\0\0\0\0', padded(generatedPacket, 4 * KIB * KIB));
 
   expect(await detect(png(profile, xmp))).toMatchObject({
     status: 'generated',
