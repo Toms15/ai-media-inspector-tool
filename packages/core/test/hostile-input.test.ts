@@ -369,6 +369,7 @@ test.each([
   ['chunks that disagree on the length', extendedSegment(first, size, 0) + extendedSegment(second, size + 1, 100), 'damaged_xmp'],
   ['a missing end', extendedSegment(first, size, 0), 'damaged_xmp'],
   ['a length over the cap', extendedSegment(first, 0xffffffff, 0), 'over_limit'],
+  ['a length over the cap, then another one', extendedSegment(first, 0xffffffff, 0) + extendedSegment(second, size, 100), 'over_limit'],
   ['only chunks of another GUID', extendedSegment(generatedPacket, size, 0, GUID.toLowerCase()), 'damaged_xmp'],
   ['XML that is not well-formed', extendedSegment(first, first.length, 0), 'damaged_xmp'],
 ])('Extended XMP with %s is damage, and gives no Signal', async (_problem, chunks, reason) => {
@@ -459,5 +460,21 @@ test('a Remote manifest reference of 255 bytes is kept whole, also from Extended
     status: 'no_marker',
     c2pa: { presence: 'remote_reference', readable: true, remote_manifest_uri: uri },
     signature_state: 'not_verified',
+  });
+});
+
+// A store counts once its label is there, 46 bytes into the segment.
+test.each([
+  [10, 'remote_reference'],
+  [45, 'remote_reference'],
+  [46, 'embedded'],
+])('a C2PA store cut %i bytes into its first segment gives %s', async (kept, presence) => {
+  const remote = xmpSegment(provenance('https://example.com/a.c2pa'));
+  const store = `JP\0\x01${integer(1, 4)}${integer(990, 4)}jumb${integer(30, 4)}jumdc2pa\0\x11\0\x10\x80\0\0\xaa\0\x38\x9b\x71\x03c2pa\0`;
+
+  expect(await detect(file(SOI, remote, `\xff\xeb${integer(1000, 2)}`, store.slice(0, kept)))).toMatchObject({
+    status: 'error',
+    c2pa: { presence },
+    error_reason: 'damaged_structure',
   });
 });
