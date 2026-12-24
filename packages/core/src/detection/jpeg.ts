@@ -80,32 +80,51 @@ interface SplitMetadata {
 }
 
 /**
- * Walks the marker segments up to the first scan. A segment is identified by
- * its header, and its body is read only when it is used.
+ * Lifts the metadata out of a JPEG, in steps that each spoil only themselves:
+ * what was located before damage stopped the walk is still joined, and one
+ * damaged join does not stop the others. The first damage met is thrown once
+ * they have all run (plugin ADR 0008).
  */
 export async function readJpeg(file: BoundedReader, payloads: MetadataPayloads): Promise<void> {
   const split: SplitMetadata = { resources: [], chunks: new Map(), boxes: new Map() };
+  let damage: Damage | null = null;
+
+  for (const step of [walkSegments, joinStore, joinIptc, joinExtendedXmp]) {
+    try {
+      await step(file, payloads, split);
+    } catch (error) {
+      if (!(error instanceof Damage)) throw error;
+      damage ??= error;
+    }
+  }
+  if (damage) throw damage;
+}
+
+/**
+ * Walks the marker segments up to the first scan. A segment is identified by
+ * its header, and its body is read only when it is used.
+ */
+async function walkSegments(file: BoundedReader, payloads: MetadataPayloads, split: SplitMetadata): Promise<void> {
   let offset = 2;
 
   for (let segments = 0; segments < MAX_SEGMENTS; segments++) {
     const marker = await nextMarker(file, offset);
     offset = marker.end;
 
-    if (marker.type === SOS || marker.type === EOI) {
-      try {
-        await joinStore(file, split.boxes, payloads);
-      } finally {
-        // Also after a damaged store, which spoils only itself.
-        if (split.resources.length > 0) payloads.iptc.push(...findIimBlocks(concatBytes(split.resources)));
-        await joinExtendedXmp(file, split.chunks, payloads);
-      }
-      return;
-    }
+    if (marker.type === SOS || marker.type === EOI) return;
     if (marker.type === TEM || (marker.type >= RST0 && marker.type <= RST7)) continue; // These carry no length.
 
     const [high = 0, low = 0] = await file.read(offset, 2);
     const length = high * 256 + low; // Counts its own two bytes.
-    if (length < 2 || length > file.size - offset) throw new Damage('damaged_structure');
+    const available = file.size - offset;
+    if (length < 2 || length > available) {
+      if (marker.type === APP11 && length > 2) {
+        // A store cut inside this segment is still an embedded one (plugin ADR 0010).
+        const probe = await file.read(offset + 2, Math.min(HEADER_PROBE, available - 2));
+        locateJumbf(probe, offset + 2, length - 2, split.boxes);
+      }
+      throw new Damage('damaged_structure');
+    }
 
     await readSegment(file, marker.type, offset + 2, length - 2, payloads, split);
     offset += length;
@@ -161,12 +180,13 @@ async function readSegment(
 
 /**
  * Notes where a JUMBF segment's part of its box is. The box header is repeated
- * in every segment, and belongs to the box only in the first one.
+ * in every segment, and belongs to the box only in the first one. `length` is
+ * the one the segment gives, which can go past the end of the file.
  */
 function locateJumbf(probe: Uint8Array, start: number, length: number, boxes: SplitMetadata['boxes']): void {
   const bytes = new CheckedBytes(probe, 'damaged_c2pa');
   const headers = JUMBF_FIELDS_LENGTH + BOX_HEADER_LENGTH;
-  if (length < headers || bytes.text(0, 2) !== 'JP' || bytes.text(12, 4) !== 'jumb') return;
+  if (probe.length < headers || bytes.text(0, 2) !== 'JP' || bytes.text(12, 4) !== 'jumb') return;
 
   const number = bytes.u16(2);
   const sequence = bytes.u32(4);
@@ -193,7 +213,7 @@ function startsStore(content: Uint8Array): boolean {
  * Joins the segments of the C2PA manifest store. They must be numbered from 1
  * without gap or repeat, agree on the length of the box, and add up to it.
  */
-async function joinStore(file: BoundedReader, boxes: SplitMetadata['boxes'], payloads: MetadataPayloads): Promise<void> {
+async function joinStore(file: BoundedReader, payloads: MetadataPayloads, { boxes }: SplitMetadata): Promise<void> {
   const [store, ...others] = [...boxes.values()].filter(({ isStore }) => isStore);
   if (!store) return;
   payloads.hasC2pa = true;
@@ -213,6 +233,11 @@ async function joinStore(file: BoundedReader, boxes: SplitMetadata['boxes'], pay
   payloads.c2pa.push(payloads.admit(concatBytes(joined)));
 }
 
+/** Joins the image resources before they are split into IIM blocks. */
+function joinIptc(_file: BoundedReader, payloads: MetadataPayloads, { resources }: SplitMetadata): void {
+  payloads.iptc.push(...findIimBlocks(concatBytes(resources)));
+}
+
 /** A GUID's bytes as text, one character per byte. */
 function guidKey(bytes: Uint8Array): string {
   return String.fromCharCode(...bytes);
@@ -223,24 +248,20 @@ function guidKey(bytes: Uint8Array): string {
  * the full length and cover it without gap or overlap; nothing is allocated
  * before they do. Any other Extended XMP is ignored.
  */
-async function joinExtendedXmp(
-  file: BoundedReader,
-  chunksByGuid: SplitMetadata['chunks'],
-  payloads: MetadataPayloads,
-): Promise<void> {
+async function joinExtendedXmp(file: BoundedReader, payloads: MetadataPayloads, split: SplitMetadata): Promise<void> {
   const guid = namedGuid(payloads.xmp[0]);
   if (guid === null) return;
 
   const parts: (Chunk & { readonly offset: number })[] = [];
   let fullLength = 0;
-  for (const chunk of chunksByGuid.get(guidKey(new TextEncoder().encode(guid))) ?? []) {
+  for (const chunk of split.chunks.get(guidKey(new TextEncoder().encode(guid))) ?? []) {
     const fields = new CheckedBytes(await file.read(chunk.start, CHUNK_FIELDS_LENGTH), 'damaged_xmp');
     if (parts.length === 0) fullLength = fields.u32(0);
+    if (fullLength > MAX_XMP_LENGTH) throw new Damage('over_limit');
     if (fields.u32(0) !== fullLength) throw new Damage('damaged_xmp');
     parts.push({ start: chunk.start + CHUNK_FIELDS_LENGTH, length: chunk.length, offset: fields.u32(4) });
   }
   if (parts.length === 0) throw new Damage('damaged_xmp');
-  if (fullLength > MAX_XMP_LENGTH) throw new Damage('over_limit');
 
   parts.sort((a, b) => a.offset - b.offset);
   let end = 0;

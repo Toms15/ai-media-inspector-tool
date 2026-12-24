@@ -379,6 +379,20 @@ test.each([
   });
 });
 
+// The corpus compares only the error kind, not which damage is reported.
+test('of several damages in a JPEG, the first one met is reported: the walk, then C2PA, IPTC and Extended XMP', async () => {
+  const description = `jumdc2pa\0\x11\0\x10\x80\0\0\xaa\0\x38\x9b\x71\x03c2pa\0`;
+  const cutStore = segment(0xeb, `JP\0\x01${integer(1, 4)}${integer(999, 4)}jumb${integer(30, 4)}${description}`);
+  const falseResource = photoshopSegment(`8BIM\x04\x04\0\0${integer(PAST_THE_END, 4)}`);
+  const missingExtension = xmpSegment(naming);
+  const reasonOf = async (...parts: string[]) => (await detect(file(SOI, missingExtension, ...parts))).error_reason;
+
+  expect(await reasonOf(falseResource, cutStore, '\xff\xe0\xff\xff')).toBe('damaged_structure');
+  expect(await reasonOf(falseResource, cutStore, SCAN)).toBe('damaged_c2pa');
+  expect(await reasonOf(falseResource, SCAN)).toBe('damaged_iptc');
+  expect(await reasonOf(SCAN)).toBe('damaged_xmp');
+});
+
 test('Extended XMP that no packet names is ignored, even a false one', async () => {
   const chunk = extendedSegment(first, 0xffffffff, 7);
 
