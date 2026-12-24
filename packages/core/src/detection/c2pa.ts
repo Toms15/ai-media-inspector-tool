@@ -83,13 +83,9 @@ export function parseC2pa(store: Uint8Array): C2paFacts {
     for (const { label, content } of manifest.assertions) {
       if (!INGREDIENTS.includes(baseLabel(label))) continue;
 
-      const ingredient = decode(content);
-      const ingredientScope = combineScopes(scope, field(ingredient, 'relationship'));
-      const sourceType = field(ingredient, 'digitalSourceType');
-      if (typeof sourceType === 'string') addSourceType(sourceType, ingredientScope);
+      const { ingredientScope, sourceType, targetLabel } = readIngredient(content, scope);
+      if (sourceType !== null) addSourceType(sourceType, ingredientScope);
 
-      const reference = field(ingredient, 'activeManifest') ?? field(ingredient, 'c2pa_manifest');
-      const targetLabel = referencedLabel(reference);
       const target = targetLabel === null ? null : byLabel.get(targetLabel);
       if (target && !target.isCompressed && !visited.has(target) && depth < MAX_CHAIN) {
         readManifest(target, ingredientScope, depth + 1);
@@ -108,6 +104,29 @@ export function parseC2pa(store: Uint8Array): C2paFacts {
 /** An assertion label without its instance number, as in `c2pa.actions__2`. */
 function baseLabel(label: string): string {
   return label.replace(/__[0-9]+$/, '');
+}
+
+/** The parts used of an ingredient assertion. */
+interface Ingredient {
+  readonly ingredientScope: Scope;
+  readonly sourceType: string | null;
+  /** The label of the manifest it points to. */
+  readonly targetLabel: string | null;
+}
+
+/**
+ * Reads an ingredient assertion of a manifest with the Scope `outer`. The rest
+ * of it can take all the memory its caps allow, so it is not held while the
+ * chain is followed.
+ */
+function readIngredient(content: Content, outer: Scope): Ingredient {
+  const ingredient = decode(content);
+  const sourceType = field(ingredient, 'digitalSourceType');
+  return {
+    ingredientScope: combineScopes(outer, field(ingredient, 'relationship')),
+    sourceType: typeof sourceType === 'string' ? sourceType : null,
+    targetLabel: referencedLabel(field(ingredient, 'activeManifest') ?? field(ingredient, 'c2pa_manifest')),
+  };
 }
 
 /**
