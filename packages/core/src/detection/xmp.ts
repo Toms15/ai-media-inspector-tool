@@ -1,6 +1,7 @@
 import { SaxesParser, type SaxesTagNS } from 'saxes';
 import { cutUtf8, trimAscii } from '../domain/text.ts';
 import { Damage } from './damage.ts';
+import { checkMarkup } from './xmp-markup.ts';
 
 /** Largest XMP packet parsed, in bytes, Extended XMP included. */
 export const MAX_XMP_LENGTH = 4 * 1024 * 1024;
@@ -80,15 +81,17 @@ interface OpenProperty {
  * written as an attribute, element text, rdf:resource or the rdf:li items of
  * an array.
  *
- * A packet that is not UTF-8, declares a DTD, or is not well-formed is Damage,
- * and gives no value at all. The parser knows only XML's five own entities and
- * character references; any other entity is an error.
+ * A packet that is not UTF-8, declares a DTD, is not well-formed, or is over a
+ * cap on its size or markup is Damage, and gives no value at all. The parser
+ * knows only XML's five own entities and character references; any other
+ * entity is an error.
  */
 export function parseXmp(packet: Uint8Array): XmpFacts {
   if (packet.length > MAX_XMP_LENGTH) throw new Damage('over_limit');
 
   const xml = decode(packet);
   if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Damage('damaged_xmp');
+  checkMarkup(xml);
 
   const facts: XmpFacts = {
     digitalSourceTypes: [],
