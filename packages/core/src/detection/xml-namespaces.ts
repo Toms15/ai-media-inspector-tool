@@ -70,6 +70,7 @@ export class XmlNamespaces {
     for (const { prefix, local, value } of names) {
       if (prefix === 'xmlns') continue;
       if (prefix === '') {
+        // The parser already refuses the same written name twice.
         attributes.push({ uri: '', local, value });
         continue;
       }
