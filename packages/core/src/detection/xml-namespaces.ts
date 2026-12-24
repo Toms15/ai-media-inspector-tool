@@ -60,7 +60,7 @@ export class XmlNamespaces {
     this.#bindings.set('xml', [this.#namespace(XML)]);
   }
 
-  /** The element of a start tag. Throws Damage when it breaks the rules of namespaces, or a URI is over the cap. */
+  /** The element of a start tag. Throws Damage when it breaks the rules of namespaces, or a name or a URI is over its cap. */
   open(tagName: string, written: Readonly<Record<string, string>>): Element {
     const names = Object.entries(written).map(([name, value]) => ({ ...split(name), value }));
 
