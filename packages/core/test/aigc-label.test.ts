@@ -132,6 +132,7 @@ test('past the cap, there must be one wrapper around the label', async () => {
   // Only a wrapper in the outermost object, and a `Label` inside the wrapper, are those looked for.
   expect(await past('{"r":{"AIGC":1},"AIGC":{"Label":1,"r":')).toEqual(['png_text generated', 'exif generated']);
   expect(await past('{"AIGC":{"Label":1,"r":0},"Label":')).toEqual(['png_text generated', 'exif generated']);
+  expect(await past('{"AIGC":{"Label":1,\\u0022Label\\u0022:')).toEqual(['png_text generated', 'exif generated']);
   expect(await past('{"AIGC":{"Label":1}},')).toEqual(['png_text uncertain', 'exif uncertain']);
   expect(await past('{"AIGC":{"Label":2},"AIGC":{"Label":1,"r":')).toEqual(['png_text uncertain', 'exif uncertain']);
   // In EXIF, a general field, text without the wrapper is no label.
@@ -157,6 +158,8 @@ test('a UserComment holds a label only as an object with the key AIGC, even a da
   expect(await labelsIn(exif(WRAPPED))).toEqual(['exif generated']);
   expect(await labelsIn(exif('{"AIGC":{"Label":1},}'))).toEqual(['exif uncertain']);
   expect(await labelsIn(exif('{"r":{"AIGC":1},}'))).toEqual([]);
+  // Escaped quotes make no key.
+  expect(await labelsIn(exif('{\\u0022AIGC\\u0022:{\\u0022Label\\u0022:1}}'))).toEqual([]);
   expect(await labelsIn(exif('{"AIGC":null}'))).toEqual(['exif uncertain']);
   expect(await labelsIn(exif(`[${WRAPPED}]`))).toEqual([]);
   expect(await labelsIn(exif('ASCII\0\0\0', `AIGC ${WRAPPED}`))).toEqual([]);

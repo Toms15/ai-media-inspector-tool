@@ -118,7 +118,7 @@ function walkMembers(text: string, labelDepth: number): Members {
   let commaDepth = 0;
   let lastLabel = 0;
   let depth = 0;
-  /** A key, if it is a string and a colon follows it. */
+  /** A key, if it is a quoted string and a colon follows it. */
   let previous = '';
 
   TOKEN.lastIndex = 0;
@@ -130,7 +130,7 @@ function walkMembers(text: string, labelDepth: number): Members {
       if (token === ',') {
         lastComma = TOKEN.lastIndex - 1;
         commaDepth = depth;
-      } else if (token === ':') {
+      } else if (token === ':' && previous.startsWith('"')) {
         if (depth === 1 && isKey(previous, WRAPPER)) wrappers++;
         if (depth === labelDepth && isKey(previous, 'Label')) lastLabel = TOKEN.lastIndex;
       }
@@ -140,7 +140,7 @@ function walkMembers(text: string, labelDepth: number): Members {
   return { wrappers, lastComma, commaDepth, lastLabel };
 }
 
-/** Whether a JSON string, as written, is that key. An ASCII letter can also be written as an escape. */
+/** Whether a JSON string, as written with its quotes, is that key. An ASCII letter can also be written as an escape. */
 function isKey(written: string, key: string): boolean {
   const text = written.replace(/\\u00([\da-fA-F]{2})/g, (_, code: string) => String.fromCharCode(parseInt(code, 16)));
   return text === `"${key}"`;
