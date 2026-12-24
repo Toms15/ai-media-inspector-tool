@@ -82,23 +82,38 @@ interface Walk {
   compressedParameters: number;
   /** What the compressed raw profiles may inflate to. */
   readonly profileBudget: InflateBudget;
+  /** What the compressed XMP and `Software` may inflate to: apart, so that neither uses up the other's. */
+  readonly textBudget: InflateBudget;
   /** IPTC raw profiles, decoded. */
   readonly iptcProfiles: Uint8Array[];
-  /** The first damage met that did not stop the walk. */
+  /** Whether a C2PA store was refused: any other is then not the only one. */
+  isStoreRefused: boolean;
+  /** The first damage met, whether or not it stopped the walk. */
   damage: Damage | null;
 }
 
 /**
- * Walks the chunks up to IEND. A chunk's data is read only when it is used:
- * all the others, image data included, are skipped by their length.
+ * Lifts the metadata out of a PNG. Damage inside a chunk spoils only what it
+ * holds, and only a damaged chunk structure stops the walk; the first damage
+ * met is thrown once everything else has been read (plugin ADR 0008).
  */
 export async function readPng(file: BoundedReader, payloads: MetadataPayloads): Promise<void> {
-  const walk: Walk = { compressedParameters: 0, profileBudget: new InflateBudget(), iptcProfiles: [], damage: null };
+  const walk: Walk = {
+    compressedParameters: 0,
+    profileBudget: new InflateBudget(),
+    textBudget: new InflateBudget(),
+    iptcProfiles: [],
+    isStoreRefused: false,
+    damage: null,
+  };
   try {
     await walkChunks(file, payloads, walk);
   } catch (error) {
     noteDamage(walk, error);
   }
+
+  // The file has several stores, so none counts, even if only one could be kept (plugin ADR 0009).
+  if (walk.isStoreRefused) payloads.c2pa.length = 0;
 
   const { blocks, damage } = findProfileBlocks(walk.iptcProfiles);
   payloads.iptc.push(...blocks);
@@ -112,6 +127,10 @@ function noteDamage(walk: Walk, error: unknown): void {
   walk.damage ??= error;
 }
 
+/**
+ * Walks the chunks up to IEND. A chunk's data is read only when it is used:
+ * all the others, image data included, are skipped by their length.
+ */
 async function walkChunks(file: BoundedReader, payloads: MetadataPayloads, walk: Walk): Promise<void> {
   let offset = PNG_SIGNATURE.length;
 
@@ -123,21 +142,36 @@ async function walkChunks(file: BoundedReader, payloads: MetadataPayloads, walk:
     if (length > MAX_CHUNK_LENGTH || length > file.size - start - CRC_LENGTH) throw new Damage('damaged_structure');
 
     if (type === 'IEND') return;
-    if (type === 'eXIf') {
-      const block = await readChecked(file, { type, start, length }, MAX_EXIF_LENGTH);
-      if (block) payloads.exif.push(payloads.admit(block));
-    } else if (type === 'caBX') {
-      payloads.hasC2pa = true;
-      const store = await readChecked(file, { type, start, length }, MAX_STORE_LENGTH);
-      if (store) payloads.c2pa.push(payloads.admit(store));
-    } else if (isTextChunk(type)) {
-      await readText(file, { type, start, length }, payloads, walk);
+    try {
+      await readChunk(file, { type, start, length }, payloads, walk);
+    } catch (error) {
+      noteDamage(walk, error);
     }
 
     offset = start + length + CRC_LENGTH;
   }
 
   throw new Damage('over_limit');
+}
+
+/** Keeps what one chunk holds, if its type is one that holds metadata. */
+async function readChunk(file: BoundedReader, chunk: Chunk, payloads: MetadataPayloads, walk: Walk): Promise<void> {
+  const { type, start, length } = chunk;
+  if (type === 'eXIf') {
+    const block = await readChecked(file, chunk, MAX_EXIF_LENGTH);
+    if (block) payloads.exif.push(payloads.admit(block));
+  } else if (type === 'caBX') {
+    payloads.hasC2pa = true;
+    try {
+      const store = await readChecked(file, chunk, MAX_STORE_LENGTH);
+      if (store) payloads.c2pa.push(payloads.admit(store));
+    } catch (error) {
+      walk.isStoreRefused = true;
+      throw error;
+    }
+  } else if (isTextChunk(type)) {
+    await readText(file, { type, start, length }, payloads, walk);
+  }
 }
 
 /** Reads a text chunk's keyword, and its text only when the keyword is one the detector uses. */
@@ -154,16 +188,16 @@ async function readText(
   const keyword = new CheckedBytes(probe, 'damaged_structure').text(0, end);
   if (isParametersKeyword(keyword)) {
     // Only the start is read, so its CRC cannot be checked.
-    const { body, isCompressed } = textBody(
-      chunk.type,
-      await file.read(chunk.start, Math.min(end + PARAMETERS_PROBE, chunk.length)),
-    );
-    if (isCompressed && ++walk.compressedParameters > MAX_COMPRESSED_PARAMETERS) {
-      walk.damage ??= new Damage('over_limit');
-      return;
-    }
-    const head = isCompressed ? inflate(body, PARAMETERS_HEAD).bytes : body.subarray(0, PARAMETERS_HEAD);
-    if (isParametersHead(keyword, head)) payloads.parametersKeywords.push(keyword);
+    const length = Math.min(end + PARAMETERS_PROBE, chunk.length);
+    const { body, isCompressed } = textBody(chunk.type, await file.read(chunk.start, length));
+    if (isCompressed && ++walk.compressedParameters > MAX_COMPRESSED_PARAMETERS) throw new Damage('over_limit');
+
+    const { bytes, cut, ended } = isCompressed
+      ? inflate(body, PARAMETERS_HEAD)
+      : { bytes: body.subarray(0, PARAMETERS_HEAD), cut: false, ended: true };
+    if (isParametersHead(keyword, bytes)) payloads.parametersKeywords.push(keyword);
+    // What was read of a stream that stops within the head still counts.
+    if (length === chunk.length && !cut && !ended) throw new Damage('damaged_structure');
     return;
   }
   if (FREE_TEXT_KEYWORDS.includes(keyword.toLowerCase())) {
@@ -176,21 +210,17 @@ async function readText(
 
   const profile = RAW_PROFILES.get(keyword);
   if (profile) {
-    try {
-      const data = await readRawProfile(file, chunk, profile.max, payloads, walk);
-      if (data) (profile.kind === 'iptc' ? walk.iptcProfiles : payloads[profile.kind]).push(data);
-    } catch (error) {
-      noteDamage(walk, error);
-    }
+    const data = await readRawProfile(file, chunk, profile.max, payloads, walk);
+    if (data) (profile.kind === 'iptc' ? walk.iptcProfiles : payloads[profile.kind]).push(data);
     return;
   }
 
   switch (keyword) {
     case XMP_KEYWORD:
-      await keepWholeText(file, chunk, MAX_XMP_LENGTH, payloads, payloads.xmp);
+      await keepWholeText(file, chunk, MAX_XMP_LENGTH, payloads, walk, payloads.xmp);
       break;
     case SOFTWARE_KEYWORD:
-      await keepWholeText(file, chunk, MAX_SOFTWARE_LENGTH, payloads, payloads.pngSoftware);
+      await keepWholeText(file, chunk, MAX_SOFTWARE_LENGTH, payloads, walk, payloads.pngSoftware);
       break;
   }
 }
@@ -226,15 +256,16 @@ async function keepWholeText(
   chunk: Chunk<TextChunkType>,
   max: number,
   payloads: MetadataPayloads,
+  { textBudget }: Walk,
   kept: Uint8Array[],
 ): Promise<void> {
   const data = await readChecked(file, chunk, max + KEYWORD_PROBE);
   if (!data) return;
 
   const { body, isCompressed } = textBody(chunk.type, data);
-  const { bytes, cut, ended } = isCompressed ? inflate(body, max) : { bytes: body, cut: body.length > max, ended: true };
+  if (isCompressed) textBudget.admit();
+  const { bytes, cut } = isCompressed ? textBudget.inflate(body, max) : { bytes: body, cut: body.length > max };
   if (cut) throw new Damage('over_limit');
-  if (!ended) throw new Damage('damaged_structure');
   kept.push(payloads.admit(bytes));
 }
 

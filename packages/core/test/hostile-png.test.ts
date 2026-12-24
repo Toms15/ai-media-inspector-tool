@@ -43,6 +43,9 @@ const compressedXmp = (data: Data): Buffer<ArrayBuffer> => chunk('iTXt', XMP_KEY
 const software = (text: Data): Buffer<ArrayBuffer> => chunk('tEXt', 'Software\0', text);
 const compressedSoftware = (data: Data): Buffer<ArrayBuffer> => chunk('zTXt', 'Software\0\0', data);
 
+const rawProfile = (name: string, length: number, ...hex: Data[]): Buffer<ArrayBuffer> =>
+  chunk('tEXt', `Raw profile type ${name}\0\n${name}\n${length}\n`, ...hex);
+
 const packet = (attribute: string): string =>
   '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description ' +
   `xmlns:ext="http://iptc.org/std/Iptc4xmpExt/2008-02-29/" xmlns:xmp="http://ns.adobe.com/xap/1.0/" ${attribute}/></rdf:RDF>`;
@@ -119,14 +122,49 @@ test('decompression stops at its cap, and never reaches damage far past it', asy
 test.each([
   ['a chunk length past the end of the file', join(uint32(100), 'IDAT'), 'damaged_structure'],
   ['a chunk length over the largest allowed', join(uint32(0xffffffff), 'IDAT'), 'damaged_structure'],
+  ['too many chunks', chunk('IDAT').toString('latin1').repeat(100_000), 'over_limit'],
+])('%s stops the walk: only an AI Signal already read stands', async (_problem, rest, reason) => {
+  expect(await detect(png(generatedXmp, rest))).toMatchObject({
+    status: 'generated',
+    error: 'partial_read',
+    error_reason: reason,
+  });
+  expect(await detect(png(rest, generatedXmp))).toMatchObject({ status: 'error', error: 'failed', error_reason: reason });
+});
+
+test.each([
   ['a zTXt chunk that ends at its keyword', chunk('zTXt', 'Software\0'), 'damaged_structure'],
   ['an iTXt chunk that ends at its keyword', chunk('iTXt', XMP_KEYWORD), 'damaged_structure'],
   ['an iTXt chunk with an endless language tag', chunk('iTXt', XMP_KEYWORD, '\0\0en'), 'damaged_structure'],
   ['an eXIf chunk over its cap', chunk('eXIf', Buffer.alloc(KIB * KIB + 1)), 'over_limit'],
+  ['a caBX chunk over its cap', chunk('caBX', Buffer.alloc(4 * KIB * KIB + 1)), 'over_limit'],
   ['an XMP chunk over its cap', chunk('tEXt', XMP_KEYWORD, Buffer.alloc(4 * KIB * KIB + 80)), 'over_limit'],
+])('%s spoils only itself: an AI Signal after it stands', async (problem, damaged, reason) => {
+  expect(await detect(png(damaged, generatedXmp))).toMatchObject({
+    status: 'generated',
+    error: 'partial_read',
+    error_reason: reason,
+    c2pa: problem.includes('caBX') ? { presence: 'embedded', readable: false } : { presence: 'none' },
+  });
+  expect(await detect(png(damaged))).toMatchObject({ status: 'error', error: 'failed', error_reason: reason });
+});
+
+test('of several damaged chunks, the first one is reported', async () => {
+  const corrupt = compressedSoftware('junk');
+  const overCap = chunk('eXIf', Buffer.alloc(KIB * KIB + 1));
+  // A false image resource is found only once the walk ends.
+  const falseResource = rawProfile('8bim', 12, latin1('8BIM\x04\x04\0\0\0\0\0\x01').toString('hex'));
+  const reason = async (...chunks: Data[]) => (await detect(png(...chunks))).error_reason;
+
+  expect(await reason(corrupt, overCap, falseResource)).toBe('damaged_structure');
+  expect(await reason(falseResource, overCap, corrupt)).toBe('over_limit');
+  expect(await reason(falseResource, compressedXmp(deflateSync('<a>')))).toBe('damaged_iptc');
+  expect(await reason(overCap, join(uint32(100), 'IDAT'))).toBe('over_limit');
+});
+
+test.each([
   ['too many texts', join(...Array.from({ length: 257 }, () => software('x'))), 'over_limit'],
   ['too much text', software(noise(64 * KIB)).toString('latin1').repeat(130), 'over_limit'],
-  ['too many chunks', chunk('IDAT').toString('latin1').repeat(100_000), 'over_limit'],
 ])('after %s, only an AI Signal already read stands', async (_problem, rest, reason) => {
   expect(await detect(png(generatedXmp, rest))).toMatchObject({
     status: 'generated',
@@ -203,8 +241,7 @@ const cut = (data: Buffer<ArrayBuffer>): Buffer<ArrayBuffer> => data.subarray(0,
 const NOVELAI = '{"steps":28,"seed":1,"prompt":"SECRET, a cat in the rain"}';
 
 test.each([
-  ['parameters without their checksum', compressed('parameters', deflateSync('Steps: 20').subarray(0, -4)), 'parameters'],
-  ['parameters cut mid-stream', compressed('parameters', cut(deflateSync('SECRET, a cat in the rain'))), 'parameters'],
+  ['parameters cut past their head', compressed('parameters', deflateSync(noise(KIB)).subarray(0, -500)), 'parameters'],
   ['parameters with a bad CRC', withBadCrc(chunk('tEXt', 'parameters\0SECRET')), 'parameters'],
   ['a graph after white space', chunk('iTXt', 'workflow\0\0\0\0\0', ' \n{SECRET'), 'workflow'],
   ['a seed switch at the end of the head', chunk('tEXt', 'dream\0', 'a'.repeat(60), ' -S1'), 'dream'],
@@ -215,7 +252,6 @@ test.each([
 
 test.each([
   ['blank parameters', chunk('tEXt', 'parameters\0 \n\0')],
-  ['no compressed data', compressed('parameters', '')],
   ['a seed switch past the head', chunk('tEXt', 'Dream\0', 'a'.repeat(61), ' -S1')],
   ['a seed switch in the middle of a word', chunk('tEXt', 'Dream\0a cat-S1')],
   ['a keyword in another letter case', chunk('tEXt', 'Parameters\0SECRET')],
@@ -224,6 +260,16 @@ test.each([
 });
 
 test.each([
+  ['without their checksum', deflateSync('Steps: 20').subarray(0, -4)],
+  ['cut mid-stream', cut(deflateSync('SECRET, a cat in the rain'))],
+])('compressed generation parameters %s still count, and are damage', async (_problem, data) => {
+  const image = compressed('parameters', data);
+  expect(await parametersIn(image)).toEqual(['parameters']);
+  expect(await detect(png(image))).toMatchObject({ error: 'partial_read', error_reason: 'damaged_structure' });
+});
+
+test.each([
+  ['no compressed data', compressed('parameters', '')],
   ['corrupt compressed data', compressed('parameters', '\x78\x9c\x07')],
   ['no compression method', chunk('zTXt', 'prompt\0')],
   ['an endless language tag', chunk('iTXt', 'workflow\0\0\0en')],
@@ -273,9 +319,6 @@ test('a Buffer is left as it was, also where its text is not UTF-8', async () =>
   expect(await detect(image)).toEqual(await detect(before.slice()));
   expect(image.equals(before)).toBe(true);
 });
-
-const rawProfile = (name: string, length: number, ...hex: Data[]): Buffer<ArrayBuffer> =>
-  chunk('tEXt', `Raw profile type ${name}\0\n${name}\n${length}\n`, ...hex);
 
 test('an uncompressed raw profile is read up to its cap on the decoded bytes', async () => {
   const profile = (length: number) => rawProfile('xmp', length, padded(generatedPacket, length).toString('hex'));
