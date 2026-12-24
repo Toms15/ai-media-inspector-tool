@@ -48,10 +48,13 @@ export function decodeUtf8(bytes: Uint8Array): string {
 
 /** The length of the UTF-8 character at `index` (RFC 3629), or 0 when none is there. */
 function characterLength(bytes: Uint8Array, index: number): number {
-  const [first = 0, second = 0, third = 0, fourth = 0] = bytes.subarray(index, index + 4);
-  const continues = (byte: number): boolean => byte >= 0x80 && byte <= 0xbf;
-
+  // Run for every byte of a text, so nothing is allocated here.
+  const first = bytes[index] ?? 0;
   if (first < 0x80) return 1;
+
+  const second = bytes[index + 1] ?? 0;
+  const third = bytes[index + 2] ?? 0;
+  const fourth = bytes[index + 3] ?? 0;
   if (first >= 0xc2 && first <= 0xdf) return continues(second) ? 2 : 0;
   if (first >= 0xe0 && first <= 0xef) {
     const isInRange = second >= (first === 0xe0 ? 0xa0 : 0x80) && second <= (first === 0xed ? 0x9f : 0xbf);
@@ -62,4 +65,8 @@ function characterLength(bytes: Uint8Array, index: number): number {
     return isInRange && continues(third) && continues(fourth) ? 4 : 0;
   }
   return 0;
+}
+
+function continues(byte: number): boolean {
+  return byte >= 0x80 && byte <= 0xbf;
 }
