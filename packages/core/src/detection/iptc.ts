@@ -2,7 +2,7 @@ import { decodeUtf8, trimAscii } from '../domain/text.ts';
 import { CheckedBytes, latin1Bytes, startsWith } from './bytes.ts';
 import { Damage } from './damage.ts';
 
-/** Most image resources walked in one block. */
+/** Most image resources walked in one file, whatever they hold. */
 const MAX_RESOURCES = 4096;
 
 /** Most datasets read in one file, whatever blocks they are in. */
@@ -41,14 +41,19 @@ class RecordCount {
   }
 }
 
-/** The IIM blocks in Photoshop image resources. One false length spoils them all. */
-export function findIimBlocks(resources: Uint8Array): Uint8Array[] {
+/**
+ * The IIM blocks in Photoshop image resources. A false length spoils them all,
+ * and so does one more resource than MAX_RESOURCES: `counted` holds those met
+ * so far in the file (plugin ADR 0008).
+ */
+export function findIimBlocks(resources: Uint8Array, counted = new RecordCount(MAX_RESOURCES)): Uint8Array[] {
   const bytes = new CheckedBytes(resources, 'damaged_iptc');
   const blocks: Uint8Array[] = [];
   let offset = 0;
 
-  for (let index = 0; offset + 12 <= bytes.length && index < MAX_RESOURCES; index++) {
+  while (offset + 12 <= bytes.length) {
     if (!startsWith(bytes.slice(offset, 4), RESOURCE_SIGNATURE)) break;
+    counted.admit();
 
     const id = bytes.u16(offset + 4);
     const nameLength = 1 + bytes.u8(offset + 6); // With the byte that states it.
@@ -65,10 +70,12 @@ export function findIimBlocks(resources: Uint8Array): Uint8Array[] {
 /**
  * The IIM blocks in the IPTC profiles ImageMagick keeps in PNG text: image
  * resources, or else one IIM block alone. A false length in the resources
- * spoils only its own profile, and the first one is given back as the damage.
+ * spoils only its own profile, and the first one is given back as the damage;
+ * past MAX_RESOURCES, counted over all of them, no block is kept.
  */
 export function findProfileBlocks(profiles: readonly Uint8Array[]): { blocks: Uint8Array[]; damage: Damage | null } {
   const blocks: Uint8Array[] = [];
+  const counted = new RecordCount(MAX_RESOURCES);
   let damage: Damage | null = null;
 
   for (const profile of profiles) {
@@ -77,9 +84,9 @@ export function findProfileBlocks(profiles: readonly Uint8Array[]): { blocks: Ui
       continue;
     }
     try {
-      blocks.push(...findIimBlocks(profile));
+      blocks.push(...findIimBlocks(profile, counted));
     } catch (error) {
-      if (!(error instanceof Damage)) throw error;
+      if (!isPartDamage(error)) throw error;
       damage ??= error;
     }
   }

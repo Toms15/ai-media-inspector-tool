@@ -379,6 +379,14 @@ test('a damaged IIM block spoils only itself, but its datasets count, and the ca
   expect(await withBlocks(damaged(4095), next)).toMatchObject({ error_reason: 'over_limit', tool: null });
 });
 
+// The corpus case at the cap also needs the known generators, so it cannot tell yet that the block is read.
+test('one more image resource than the cap is damage, false or not, and fewer than its 12 bytes are ignored', async () => {
+  const most = '8BIM\x03\xed\0\0\0\0\0\0'.repeat(4095) + imageResource(0x0404, PROGRAM);
+
+  expect(await withResources(most, '8BIM\x03\xed\0\0\0\0\0')).toMatchObject({ status: 'no_marker', tool: 'Capture One' });
+  expect(await withResources(most, '8BIM\x03\xed\0\0\xff\xff\xff\xff')).toMatchObject({ error_reason: 'over_limit', tool: null });
+});
+
 const GUID = '0123456789ABCDEF0123456789ABCDEF';
 
 const extendedSegment = (part: string, fullLength: number, offset: number, guid = GUID): string =>

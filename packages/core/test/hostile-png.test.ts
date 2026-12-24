@@ -376,9 +376,13 @@ test('a corrupt raw profile counts as the most its bytes could have inflated to'
   expect(await detect(png(corrupt, corrupt, xmpProfile(0)))).toMatchObject({ status: 'error', signals: [] });
 });
 
-test('hundreds of thousands of empty image resources in raw profiles are no failure of the detector', async () => {
-  const resources = Buffer.alloc(12 * 4000, latin1('8BIM\x04\x04\0\0\0\0\0\0'));
-  const profile = rawProfile('8bim', resources.length, resources.toString('hex'));
+test('image resources are counted over all the raw profiles, damaged ones included, and the cap is reported first', async () => {
+  const empty = '8BIM\x03\xed\0\0\0\0\0\0';
+  const resources = (text: string) => rawProfile('8bim', text.length, latin1(text).toString('hex'));
+  const falseAfter = (sound: number) => resources(`${empty.repeat(sound)}8BIM\x04\x04\0\0\0\0\0\x01`);
+  const program = resources('8BIM\x04\x04\0\0\0\0\0\x09\x1c\x02\x41\0\x04GIMP\0');
+  const block = rawProfile('iptc', 9, latin1('\x1c\x02\x41\0\x04GIMP').toString('hex'));
 
-  expect((await detect(png(...Array.from({ length: 64 }, () => profile), generatedXmp))).status).toBe('generated');
+  expect(await detect(png(falseAfter(4094), program))).toMatchObject({ error_reason: 'damaged_iptc', tool: 'GIMP' });
+  expect(await detect(png(block, falseAfter(4095), program))).toMatchObject({ error_reason: 'over_limit', tool: null });
 });
