@@ -69,6 +69,19 @@ test.each([
   expect(await detect(jpegWithXmp(xml))).toMatchObject(FAILED_XMP);
 });
 
+// The corpus covers the caps themselves, but compares only the error kind.
+test.each([
+  ['1025 attributes on one element', `<x:a${Array.from({ length: 1025 }, (_, index) => ` a${index}=""`).join('')}/>`, 'over_limit'],
+  ['1025 raw > in the values of one element', `<x:a b="${'>'.repeat(1025)}"/>`, 'over_limit'],
+  ['1025 namespace declarations', '<x:a xmlns:p="u:p"/>'.repeat(1025), 'over_limit'],
+  ['1025 instructions whose name starts with xml', '<?xmlq?>'.repeat(1025), 'over_limit'],
+  ['an instruction whose name is not closed', '<?x?y?>', 'damaged_xmp'],
+])('an XMP packet with %s says why it is damage', async (_problem, content, reason) => {
+  const xml = packet(`ext:DigitalSourceType="${GENERATED}"`, content);
+
+  expect(await detect(jpegWithXmp(xml))).toMatchObject({ status: 'error', signals: [], error_reason: reason });
+});
+
 test('stored values are cut by UTF-8 bytes, never inside a character', async () => {
   // 254 and 98 bytes, then characters of 4 and 3 bytes.
   const source = utf8(`${'a'.repeat(254)}\u{1f600}`);
