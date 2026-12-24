@@ -161,6 +161,16 @@ test.each([
   });
 });
 
+test('the length of an XMP comment is counted in UTF-8 bytes, not characters', async () => {
+  // 256 KiB less one byte, in characters of 3 bytes.
+  const text = '\u540d'.repeat(87381);
+  const read = (comment: string) =>
+    detect(png(compressedXmp(deflateSync(Buffer.from(`${generatedPacket}<!--${comment}-->`)))));
+
+  expect(await read(`${text}a`)).toMatchObject({ status: 'generated', error: null });
+  expect(await read(`${text}aa`)).toMatchObject({ status: 'error', signals: [], error_reason: 'over_limit' });
+});
+
 test('the tool is the first software of XMP, then EXIF, then PNG text', async () => {
   const xmp = chunk('iTXt', XMP_KEYWORD, '\0\0\0\0', packet('xmp:CreatorTool="XMP tool"'));
   const exif = chunk('eXIf', exifWithSoftware('EXIF tool'));
