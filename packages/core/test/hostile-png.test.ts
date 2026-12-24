@@ -378,7 +378,7 @@ test('a corrupt raw profile counts as the most its bytes could have inflated to'
   expect(await detect(png(corrupt, corrupt, xmpProfile(0)))).toMatchObject({ status: 'error', signals: [] });
 });
 
-test('image resources are counted over all the raw profiles, damaged ones included, and the cap is reported first', async () => {
+test('image resources are counted over all the raw profiles, damaged ones included, and the cap is reported before their damage', async () => {
   const empty = '8BIM\x03\xed\0\0\0\0\0\0';
   const resources = (text: string) => rawProfile('8bim', text.length, latin1(text).toString('hex'));
   const falseAfter = (sound: number) => resources(`${empty.repeat(sound)}8BIM\x04\x04\0\0\0\0\0\x01`);
@@ -387,6 +387,8 @@ test('image resources are counted over all the raw profiles, damaged ones includ
 
   expect(await detect(png(falseAfter(4094), program))).toMatchObject({ error_reason: 'damaged_iptc', tool: 'GIMP' });
   expect(await detect(png(block, falseAfter(4095), program))).toMatchObject({ error_reason: 'over_limit', tool: null });
+  // Damage met in the chunks, before the profiles are split, still comes first.
+  expect(await detect(png(rawProfile('iptc', 1, 'zz'), falseAfter(4096)))).toMatchObject({ error_reason: 'damaged_structure' });
 });
 
 test.each(['PHUT', 'DCSR', 'AgHg', 'MeSa'])('an iptc raw profile that starts with a resource signed %s is read as image resources', async (signature) => {
