@@ -198,6 +198,7 @@ test.each([
   ['no keyword', chunk('tEXt', 'Software')],
   ['a keyword that ends after 80 bytes', chunk('tEXt', 'k'.repeat(80), '\0')],
   ['a keyword in another letter case', chunk('tEXt', 'software\0other')],
+  ['the AIGC keyword in another letter case', chunk('tEXt', 'aigc\0{"AIGC":{"Label":1}}')],
   ['no data', chunk('iTXt')],
 ])('a chunk with %s is skipped, and is no damage', async (_problem, skipped) => {
   expect(await detect(png(skipped, software('GIMP')))).toMatchObject({
