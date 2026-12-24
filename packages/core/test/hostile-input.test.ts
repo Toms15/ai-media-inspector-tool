@@ -460,6 +460,22 @@ test('of several damages in a JPEG, the first one met is reported: the walk, the
   expect((await detect(file(SOI, junkInBlock, xmpSegment('<a>'), SCAN))).error_reason).toBe('damaged_xmp');
 });
 
+test('payloads refused by the caps are damage, and the walk of a JPEG goes on', async () => {
+  // An empty TIFF, padded: the 130th would take the file past 8 MiB.
+  const exif = segment(0xe1, `Exif\0\0${'MM\0\x2a\0\0\0\x08'.padEnd(65_000, '\0')}`);
+
+  expect(await detect(file(SOI, exif.repeat(130), xmpSegment(generatedPacket), SCAN))).toMatchObject({
+    status: 'generated',
+    error: 'partial_read',
+    error_reason: 'over_limit',
+  });
+
+  // Damage in a payload comes before what stops the walk later, and before the joins.
+  const tooMany = exifSegment([]).repeat(257);
+  const falseResource = photoshopSegment(`8BIM\x04\x04\0\0${integer(PAST_THE_END, 4)}`);
+  expect((await detect(file(SOI, falseResource, tooMany, '\xff\xe0\xff\xff'))).error_reason).toBe('over_limit');
+});
+
 test('Extended XMP that no packet names is ignored, even a false one', async () => {
   const chunk = extendedSegment(first, 0xffffffff, 7);
 

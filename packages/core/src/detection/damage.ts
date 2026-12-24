@@ -13,3 +13,21 @@ export class Damage extends Error {
     this.reason = reason;
   }
 }
+
+/**
+ * The first damage a reader meets in a file, whether or not it stopped the
+ * walk: the only one reported, once everything intact has been read.
+ */
+export class FirstDamage {
+  #first: Damage | null = null;
+
+  /** Notes what spoiled only a part of the file. Any error but a Damage is a defect of ours, and is thrown again. */
+  note(error: unknown): void {
+    if (!(error instanceof Damage)) throw error;
+    this.#first ??= error;
+  }
+
+  throwIfAny(): void {
+    if (this.#first) throw this.#first;
+  }
+}

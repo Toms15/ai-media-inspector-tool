@@ -1,3 +1,4 @@
+import type { BoundedReader } from './bounded-reader.ts';
 import { Damage } from './damage.ts';
 
 /** Most bytes of metadata kept from one file. */
@@ -47,10 +48,21 @@ export class MetadataPayloads {
    * refused one is not counted, so later ones that fit are still kept.
    */
   admit(payload: Uint8Array): Uint8Array {
-    if (payload.length > MAX_TOTAL_LENGTH - this.#length || this.#count >= MAX_PAYLOADS) throw new Damage('over_limit');
+    this.checkRoom(payload.length);
     this.#length += payload.length;
     this.#count++;
     return payload;
+  }
+
+  /** Refuses a payload of this length as `admit` would, but before it is read. Counts nothing. */
+  checkRoom(length: number): void {
+    if (length > MAX_TOTAL_LENGTH - this.#length || this.#count >= MAX_PAYLOADS) throw new Damage('over_limit');
+  }
+
+  /** Reads and counts a payload that is one range of the file, unless the caps refuse it. */
+  async readFrom(file: BoundedReader, start: number, length: number): Promise<Uint8Array> {
+    this.checkRoom(length);
+    return this.admit(await file.read(start, length));
   }
 
   /** Whether one more free text may be read. They have a cap of their own, and more of them are no damage. */

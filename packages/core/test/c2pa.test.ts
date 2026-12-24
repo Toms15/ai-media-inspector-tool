@@ -173,6 +173,30 @@ test.each([
   expect(await detect(bytes)).toMatchObject(damagedBy(reason));
 });
 
+test('a store refused beside a sound one is still one of several, so none counts', async () => {
+  const none = { status: 'error', signals: [], c2pa: UNREADABLE };
+  const cap = 4 * 1024 * 1024;
+  const overCap = STORE.padEnd(cap + 1, '\0');
+  const cut = (purpose: string): string => uuidBox(`${purpose}\0`.padEnd(purpose.length + 5, '\0'));
+
+  expect(await detect(image(STORE.padEnd(cap, '\0')))).toMatchObject(READ);
+  for (const bytes of [
+    webp(riffChunk('C2PA', overCap), riffChunk('C2PA', STORE)),
+    webp(riffChunk('C2PA', STORE), riffChunk('C2PA', overCap)),
+    heic(storeBox('manifest', STORE), storeBox('original', overCap)),
+  ]) {
+    expect(await detect(bytes)).toMatchObject({ ...none, error_reason: 'over_limit' });
+  }
+  expect(await detect(heic(cut('manifest'), storeBox('manifest', STORE)))).toMatchObject({ ...none, error_reason: 'damaged_c2pa' });
+});
+
+test.each([
+  ['a cut manifest box beside an update one', heic(uuidBox('manifest\0\0\0\0'), storeBox('update', STORE))],
+  ['a box whose purpose has no end', heic(uuidBox('manifest'), storeBox('manifest', STORE))],
+])('%s is damage, but hides no store', async (_box, bytes) => {
+  expect(await detect(bytes)).toMatchObject({ ...READ, error: 'partial_read', error_reason: 'damaged_c2pa' });
+});
+
 test('a file with only a Merkle box has C2PA that cannot be read, and is no error', async () => {
   expect(await detect(heic(uuidBox('merkle\0x')))).toMatchObject({ status: 'no_marker', c2pa: UNREADABLE, error: null });
 });
