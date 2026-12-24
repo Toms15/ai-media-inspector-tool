@@ -1,5 +1,6 @@
 import { decodeUtf8, trimAscii } from '../domain/text.ts';
 import { CheckedBytes, latin1Bytes, startsWith } from './bytes.ts';
+import { Damage } from './damage.ts';
 
 /** Most image resources, or datasets, walked in one block. */
 const MAX_RECORDS = 4096;
@@ -39,6 +40,30 @@ export function findIimBlocks(resources: Uint8Array): Uint8Array[] {
     offset = sizeOffset + 4 + size + (size % 2);
   }
   return blocks;
+}
+
+/**
+ * The IIM blocks in the IPTC profiles ImageMagick keeps in PNG text: image
+ * resources, or else one IIM block alone. A false length in the resources
+ * spoils only its own profile, and the first one is given back as the damage.
+ */
+export function findProfileBlocks(profiles: readonly Uint8Array[]): { blocks: Uint8Array[]; damage: Damage | null } {
+  const blocks: Uint8Array[] = [];
+  let damage: Damage | null = null;
+
+  for (const profile of profiles) {
+    if (!startsWith(profile, RESOURCE_SIGNATURE)) {
+      blocks.push(profile);
+      continue;
+    }
+    try {
+      blocks.push(...findIimBlocks(profile));
+    } catch (error) {
+      if (!(error instanceof Damage)) throw error;
+      damage ??= error;
+    }
+  }
+  return { blocks, damage };
 }
 
 /** Reads the datasets of one IIM block. */

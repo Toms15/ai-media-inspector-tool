@@ -1,7 +1,7 @@
 import { Damage } from './damage.ts';
 
 /** Most bytes of metadata kept from one file. */
-const MAX_TOTAL_LENGTH = 8 * 1024 * 1024;
+export const MAX_TOTAL_LENGTH = 8 * 1024 * 1024;
 
 /** Most payloads kept from one file. */
 const MAX_PAYLOADS = 256;

@@ -1,7 +1,7 @@
 import { Damage } from './damage.ts';
 
 /** Longest single read, in bytes. */
-const MAX_READ_LENGTH = 4 * 1024 * 1024;
+export const MAX_READ_LENGTH = 4 * 1024 * 1024;
 
 /** Most bytes read from one file. */
 const MAX_TOTAL_READ = 12 * 1024 * 1024;
@@ -30,12 +30,17 @@ export class BoundedReader {
     this.size = file instanceof Uint8Array ? file.length : file.size;
   }
 
+  /** Bytes that may still be read. */
+  get remaining(): number {
+    return MAX_TOTAL_READ - this.#total;
+  }
+
   /** Exactly `length` bytes from `offset`, or Damage. */
   async read(offset: number, length: number): Promise<Uint8Array> {
     if (offset < 0 || length < 0 || offset > this.size || length > this.size - offset) {
       throw new Damage('damaged_structure');
     }
-    if (length > MAX_READ_LENGTH || length > MAX_TOTAL_READ - this.#total) {
+    if (length > MAX_READ_LENGTH || length > this.remaining) {
       throw new Damage('over_limit');
     }
     this.#total += length;

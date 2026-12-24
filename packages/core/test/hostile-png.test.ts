@@ -50,6 +50,13 @@ const packet = (attribute: string): string =>
 const generatedPacket = packet(`ext:DigitalSourceType="${GENERATED}"`);
 const generatedXmp = chunk('iTXt', XMP_KEYWORD, '\0\0\0\0', generatedPacket);
 
+/** The text with spaces after it, up to `length` bytes. */
+const padded = (text: string, length: number): Buffer<ArrayBuffer> => {
+  const bytes = Buffer.alloc(length, ' ');
+  bytes.write(text);
+  return bytes;
+};
+
 /** Bytes that barely compress, the same on every run. */
 const noise = (length: number): Buffer<ArrayBuffer> => {
   let state = 1;
@@ -265,4 +272,32 @@ test('a Buffer is left as it was, also where its text is not UTF-8', async () =>
 
   expect(await detect(image)).toEqual(await detect(before.slice()));
   expect(image.equals(before)).toBe(true);
+});
+
+const rawProfile = (name: string, length: number, ...hex: Data[]): Buffer<ArrayBuffer> =>
+  chunk('tEXt', `Raw profile type ${name}\0\n${name}\n${length}\n`, ...hex);
+
+test('an uncompressed raw profile is read up to its cap on the decoded bytes', async () => {
+  const profile = (length: number) => rawProfile('xmp', length, padded(generatedPacket, length).toString('hex'));
+
+  expect(await detect(png(profile(4 * KIB * KIB)))).toMatchObject({ status: 'generated', error: null });
+  expect(await detect(png(profile(4 * KIB * KIB + 1)))).toMatchObject({ status: 'error', error_reason: 'over_limit' });
+});
+
+test('a raw profile longer than what may be read is refused by its length, and uses up nothing', async () => {
+  const profile = rawProfile('iptc', 1, Buffer.alloc(12 * KIB * KIB, '0'));
+  const xmp = chunk('iTXt', XMP_KEYWORD, '\0\0\0\0', padded(generatedPacket, 1.5 * KIB * KIB));
+
+  expect(await detect(png(profile, xmp))).toMatchObject({
+    status: 'generated',
+    error: 'partial_read',
+    error_reason: 'over_limit',
+  });
+});
+
+test('of an iptc raw profile without image resources, the IIM block is read', async () => {
+  const program = join('\x1c\x02\x41\0\x04', 'GIMP').toString('hex');
+
+  expect(await detect(png(rawProfile('iptc', 9, program)))).toMatchObject({ tool: 'GIMP', error: null });
+  expect(await detect(png(withBadCrc(rawProfile('iptc', 9, 'zz'))))).toMatchObject({ tool: null, error: null });
 });
