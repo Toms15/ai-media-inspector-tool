@@ -4,8 +4,11 @@ import { Damage } from './damage.ts';
 /** Deepest nesting of arrays, maps and tags. */
 const MAX_DEPTH = 16;
 
-/** Most items decoded from one document. Each chunk of a string counts as one, a break code does not. */
-const MAX_ITEMS = 65_536;
+/**
+ * Most items decoded from one document. Each chunk of a string counts as one,
+ * a break code does not. JSON has the same cap, with a count of its own.
+ */
+export const MAX_ITEMS = 65_536;
 
 /** The additional information of an item of indefinite length. */
 const INDEFINITE = 31;
