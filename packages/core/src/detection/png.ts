@@ -115,10 +115,13 @@ export async function readPng(file: BoundedReader, payloads: MetadataPayloads): 
   // The file has several stores, so none counts, even if only one could be kept (plugin ADR 0009).
   if (walk.isStoreRefused) payloads.c2pa.length = 0;
 
-  const { blocks, damage } = findProfileBlocks(walk.iptcProfiles);
-  // One by one: small resources can hold more blocks than a call takes arguments.
-  for (const block of blocks) payloads.iptc.push(block);
-  walk.damage ??= damage;
+  try {
+    const { blocks, damage } = findProfileBlocks(walk.iptcProfiles);
+    payloads.iptc.push(...blocks);
+    walk.damage ??= damage;
+  } catch (error) {
+    noteDamage(walk, error);
+  }
   if (walk.damage) throw walk.damage;
 }
 

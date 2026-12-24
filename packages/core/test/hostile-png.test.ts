@@ -159,6 +159,8 @@ test('of several damaged chunks, the first one is reported', async () => {
   expect(await reason(corrupt, overCap, falseResource)).toBe('damaged_structure');
   expect(await reason(falseResource, overCap, corrupt)).toBe('over_limit');
   expect(await reason(falseResource, compressedXmp(deflateSync('<a>')))).toBe('damaged_iptc');
+  expect(await reason(falseResource, rawProfile('iptc', 1, '78'))).toBe('damaged_iptc');
+  expect(await reason(rawProfile('iptc', 1, '78'), falseResource)).toBe('damaged_structure');
   expect(await reason(overCap, join(uint32(100), 'IDAT'))).toBe('over_limit');
 });
 
@@ -376,9 +378,39 @@ test('a corrupt raw profile counts as the most its bytes could have inflated to'
   expect(await detect(png(corrupt, corrupt, xmpProfile(0)))).toMatchObject({ status: 'error', signals: [] });
 });
 
-test('hundreds of thousands of empty image resources in raw profiles are no failure of the detector', async () => {
-  const resources = Buffer.alloc(12 * 4000, latin1('8BIM\x04\x04\0\0\0\0\0\0'));
-  const profile = rawProfile('8bim', resources.length, resources.toString('hex'));
+test('image resources are counted over all the raw profiles, damaged ones included, and the cap is reported before their damage', async () => {
+  const empty = '8BIM\x03\xed\0\0\0\0\0\0';
+  const resources = (text: string) => rawProfile('8bim', text.length, latin1(text).toString('hex'));
+  const falseAfter = (sound: number) => resources(`${empty.repeat(sound)}8BIM\x04\x04\0\0\0\0\0\x01`);
+  const program = resources('8BIM\x04\x04\0\0\0\0\0\x09\x1c\x02\x41\0\x04GIMP\0');
+  const block = rawProfile('iptc', 9, latin1('\x1c\x02\x41\0\x04GIMP').toString('hex'));
 
-  expect((await detect(png(...Array.from({ length: 64 }, () => profile), generatedXmp))).status).toBe('generated');
+  expect(await detect(png(falseAfter(4094), program))).toMatchObject({ error_reason: 'damaged_iptc', tool: 'GIMP' });
+  expect(await detect(png(block, falseAfter(4095), program))).toMatchObject({ error_reason: 'over_limit', tool: null });
+  // Damage met in the chunks, before the profiles are split, still comes first.
+  expect(await detect(png(rawProfile('iptc', 1, 'zz'), falseAfter(4096)))).toMatchObject({ error_reason: 'damaged_structure' });
+});
+
+test.each(['PHUT', 'DCSR', 'AgHg', 'MeSa'])('an iptc raw profile that starts with a resource signed %s is read as image resources', async (signature) => {
+  const resources = `${signature}\x03\xed\0\0\0\0\0\x008BIM\x04\x04\0\0\0\0\0\x09\x1c\x02\x41\0\x04GIMP\0`;
+
+  expect(await detect(png(rawProfile('iptc', resources.length, latin1(resources).toString('hex'))))).toMatchObject({
+    tool: 'GIMP',
+    error: null,
+  });
+});
+
+test.each([
+  ['a Photoshop header', 'Photoshop 3.0\x008BIM\x04\x04\0\0\0\0\0\0', 'damaged_structure'],
+  ['a cut signature', '8BI', 'damaged_structure'],
+  ['zeros, then a dataset', '\0\x1c\x02\x41\0\x01x', 'damaged_structure'],
+  ['only zeros', '\0'.repeat(20), null],
+  ['nothing', '', null],
+  ['a signature alone', '8BIM', null],
+  ['the marker of a dataset alone', '\x1c', null],
+])('an iptc raw profile that holds %s leaves the next one', async (_start, data, reason) => {
+  const profile = rawProfile('iptc', data.length, latin1(data).toString('hex'));
+  const next = rawProfile('8bim', 9, latin1('\x1c\x02\x41\0\x04GIMP').toString('hex'));
+
+  expect(await detect(png(profile, next))).toMatchObject({ tool: 'GIMP', error_reason: reason });
 });
