@@ -1,6 +1,7 @@
-import { SaxesParser, type SaxesTagNS } from 'saxes';
+import { SaxesParser } from 'saxes';
 import { cutUtf8, trimAscii } from '../domain/text.ts';
 import { Damage } from './damage.ts';
+import { XmlNamespaces, type Element, type ExpandedName } from './xml-namespaces.ts';
 import { checkMarkup } from './xmp-markup.ts';
 
 /** Largest XMP packet parsed, in bytes, Extended XMP included. */
@@ -8,8 +9,7 @@ export const MAX_XMP_LENGTH = 4 * 1024 * 1024;
 
 /**
  * Most elements open at once: the limit of libxml, which the plugin's detector
- * uses. It also bounds the parser's search for a namespace prefix, which goes
- * through every open element.
+ * uses.
  */
 const MAX_DEPTH = 256;
 
@@ -18,14 +18,6 @@ const MAX_VALUES = 32;
 
 /** Longest value kept, in UTF-8 bytes. */
 const MAX_VALUE_LENGTH = 4096;
-
-/**
- * How the part of a name after its prefix must start: NameStartChar of XML 1.0
- * (fifth edition, production 4) without the colon, as Namespaces in XML asks.
- * The parser checks every other character of a name, but not this one.
- */
-const LOCAL_NAME_START =
-  /^[A-Z_a-z\u{C0}-\u{D6}\u{D8}-\u{F6}\u{F8}-\u{2FF}\u{370}-\u{37D}\u{37F}-\u{1FFF}\u{200C}\u{200D}\u{2070}-\u{218F}\u{2C00}-\u{2FEF}\u{3001}-\u{D7FF}\u{F900}-\u{FDCF}\u{FDF0}-\u{FFFD}\u{10000}-\u{EFFFF}]/u;
 
 const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
 
@@ -65,6 +57,11 @@ const PROPERTIES: ReadonlyMap<string, Property> = new Map<string, Property>([
   ),
 ]);
 
+/** The namespaces of PROPERTIES. */
+const PROPERTY_NAMESPACES: ReadonlySet<string> = new Set(
+  Array.from(PROPERTIES.keys(), (name) => name.slice(0, name.indexOf(' '))),
+);
+
 /** The property element being read. */
 interface OpenProperty {
   readonly property: Property;
@@ -101,7 +98,8 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
     provenance: [],
     iptcAiFields: [],
   };
-  const parser = new SaxesParser({ xmlns: true, position: false });
+  const parser = new SaxesParser({ xmlns: false, position: false });
+  const namespaces = new XmlNamespaces();
   let depth = 0;
   let open: OpenProperty | null = null;
 
@@ -112,12 +110,16 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
     throw new Damage('damaged_xmp');
   });
 
-  parser.on('opentag', (tag) => {
+  parser.on('processinginstruction', ({ target }) => {
+    // Namespaces in XML allows no colon in this name.
+    if (target.includes(':')) throw new Damage('damaged_xmp');
+  });
+
+  parser.on('opentag', ({ name, attributes: written }) => {
     depth++;
     if (depth > MAX_DEPTH || (parser.xmlDecl.version ?? '1.0') !== '1.0') throw new Damage('damaged_xmp');
 
-    const attributes = Object.values(tag.attributes);
-    if (![tag, ...attributes].every(({ local }) => LOCAL_NAME_START.test(local))) throw new Damage('damaged_xmp');
+    const tag = namespaces.open(name, written);
 
     if (open) {
       if (tag.uri === RDF && tag.local === 'li') {
@@ -127,12 +129,12 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
       return;
     }
 
-    for (const { uri, local, value } of attributes) {
-      const property = PROPERTIES.get(`${uri} ${local}`);
-      if (property) keep(facts, property, value);
+    for (const attribute of tag.attributes) {
+      const property = propertyNamed(attribute);
+      if (property) keep(facts, property, attribute.value);
     }
 
-    const property = PROPERTIES.get(`${tag.uri} ${tag.local}`);
+    const property = propertyNamed(tag);
     if (!property) return;
     const resource = rdfResource(tag);
     if (resource === null) open = { property, depth, text: '', item: null };
@@ -156,6 +158,7 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
       keep(facts, open.property, open.item ?? open.text);
       open = null;
     }
+    namespaces.close();
     depth--;
   });
 
@@ -180,8 +183,13 @@ function decode(packet: Uint8Array): string {
   return text.slice(0, end);
 }
 
-function rdfResource(tag: SaxesTagNS): string | null {
-  const attribute = Object.values(tag.attributes).find(({ uri, local }) => uri === RDF && local === 'resource');
+/** The property of that name. The namespace goes first, so that a long URI is not copied for every name. */
+function propertyNamed({ uri, local }: ExpandedName): Property | undefined {
+  return PROPERTY_NAMESPACES.has(uri) ? PROPERTIES.get(`${uri} ${local}`) : undefined;
+}
+
+function rdfResource(tag: Element): string | null {
+  const attribute = tag.attributes.find(({ uri, local }) => uri === RDF && local === 'resource');
   return attribute?.value ?? null;
 }
 

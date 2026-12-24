@@ -52,11 +52,25 @@ test('the usual prefix on another namespace is not a Digital Source Type', async
   expect(await detect(jpegWithXmp(xml))).toMatchObject({ status: 'no_marker', signals: [], error: null });
 });
 
+test('white space in a namespace URI is part of it', async () => {
+  const apart = packet(`ext:DigitalSourceType="${GENERATED}" xmlns:p="u" xmlns:q="u " xmlns:r="&#9;" p:a="" q:a="" r:a=""`);
+  const padded = generatedPacket.replace('2008-02-29/', '2008-02-29/ ');
+
+  expect(await detect(jpegWithXmp(apart))).toMatchObject({ status: 'generated', error: null });
+  expect(await detect(jpegWithXmp(padded))).toMatchObject({ status: 'no_marker', signals: [], error: null });
+});
+
 test.each([
   ['declares a DTD', `<!DOCTYPE x>${generatedPacket}`],
   ['declares entities', `<!DOCTYPE x [<!ENTITY a "aaaa"><!ENTITY b "&a;&a;">]>${generatedPacket}`],
   ['uses an undeclared entity', packet(`ext:DigitalSourceType="${GENERATED}"`, '&a;')],
   ['uses an undeclared prefix', packet(`ext:DigitalSourceType="${GENERATED}" no:x=""`)],
+  ['uses a prefix after its element ends', packet(`ext:DigitalSourceType="${GENERATED}"`, '<a xmlns:p="u"/><p:a/>')],
+  ['declares a prefix with an empty URI', packet(`ext:DigitalSourceType="${GENERATED}" xmlns:p=""`)],
+  ['binds xml to its URI with a space', packet(`ext:DigitalSourceType="${GENERATED}" xmlns:xml="http://www.w3.org/XML/1998/namespace "`)],
+  ['binds another prefix to the URI of xmlns', packet(`ext:DigitalSourceType="${GENERATED}" xmlns:p="http://www.w3.org/2000/xmlns/"`)],
+  ['has two prefixes for one URI and repeats a name', packet(`ext:DigitalSourceType="${GENERATED}" xmlns:p=" " xmlns:q="&#32;" p:a="" q:a=""`)],
+  ['has a colon in the name of an instruction', packet(`ext:DigitalSourceType="${GENERATED}"`, '<?a:b?>')],
   ['starts with two byte order marks', utf8(`\ufeff\ufeff${generatedPacket}`)],
   ['has an element whose local name starts with a digit', packet(`ext:DigitalSourceType="${GENERATED}"`, '<ext:1a/>')],
   ['has an attribute whose local name starts with a digit', packet(`ext:DigitalSourceType="${GENERATED}" ext:1a="v"`)],
