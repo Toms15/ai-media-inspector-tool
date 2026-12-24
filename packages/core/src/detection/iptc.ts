@@ -78,9 +78,10 @@ export function findIimBlocks(resources: Uint8Array, counted = new RecordCount(M
 
 /**
  * The IIM blocks in the IPTC profiles ImageMagick keeps in PNG text: image
- * resources, or else one IIM block alone. Damage in the resources spoils
- * only its own profile, and the first one is given back as the damage;
- * past MAX_RESOURCES, counted over all of them, no block is kept.
+ * resources, or one IIM block alone. A profile that is empty or all zero is
+ * ignored. Any other start, or damage in the resources, spoils only its own
+ * profile, and the first one is given back as the damage; past MAX_RESOURCES,
+ * counted over all of them, no block is kept (plugin ADR 0008).
  */
 export function findProfileBlocks(profiles: readonly Uint8Array[]): { blocks: Uint8Array[]; damage: Damage | null } {
   const blocks: Uint8Array[] = [];
@@ -88,8 +89,12 @@ export function findProfileBlocks(profiles: readonly Uint8Array[]): { blocks: Ui
   let damage: Damage | null = null;
 
   for (const profile of profiles) {
-    if (!RESOURCE_SIGNATURES.includes(latin1Text(profile.subarray(0, 4)))) {
+    if (profile[0] === DATASET_MARKER) {
       blocks.push(profile);
+      continue;
+    }
+    if (!RESOURCE_SIGNATURES.includes(latin1Text(profile.subarray(0, 4)))) {
+      if (!isAllZero(profile)) damage ??= new Damage('damaged_structure');
       continue;
     }
     try {
@@ -103,9 +108,9 @@ export function findProfileBlocks(profiles: readonly Uint8Array[]): { blocks: Ui
 }
 
 /**
- * Reads the datasets of all the IIM blocks of a file. A false length spoils
- * only its own block, but past MAX_DATASETS the whole container is damage
- * (plugin ADR 0008).
+ * Reads the datasets of all the IIM blocks of a file. A false length, or 5 or
+ * more bytes left that are neither a dataset nor all zero, spoil only their own
+ * block, but past MAX_DATASETS the whole container is damage (plugin ADR 0008).
  */
 export function parseIim(blocks: readonly Uint8Array[]): IptcFacts {
   const programs = new Set<string>();
@@ -130,7 +135,10 @@ function readPrograms(iim: Uint8Array, datasets: RecordCount): string[] {
   let offset = 0;
 
   while (offset + 5 <= bytes.length) {
-    if (bytes.u8(offset) !== DATASET_MARKER) break;
+    if (bytes.u8(offset) !== DATASET_MARKER) {
+      if (isAllZero(iim.subarray(offset))) break;
+      throw new Damage('damaged_iptc');
+    }
 
     const size = bytes.u16(offset + 3);
     // An extended dataset holds large binary data, never a name: the walk ends there, and it is not counted.

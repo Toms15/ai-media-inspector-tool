@@ -395,3 +395,18 @@ test.each(['PHUT', 'DCSR', 'AgHg', 'MeSa'])('an iptc raw profile that starts wit
     error: null,
   });
 });
+
+test.each([
+  ['a Photoshop header', 'Photoshop 3.0\x008BIM\x04\x04\0\0\0\0\0\0', 'damaged_structure'],
+  ['a cut signature', '8BI', 'damaged_structure'],
+  ['zeros, then a dataset', '\0\x1c\x02\x41\0\x01x', 'damaged_structure'],
+  ['only zeros', '\0'.repeat(20), null],
+  ['nothing', '', null],
+  ['a signature alone', '8BIM', null],
+  ['the marker of a dataset alone', '\x1c', null],
+])('an iptc raw profile that holds %s leaves the next one', async (_start, data, reason) => {
+  const profile = rawProfile('iptc', data.length, latin1(data).toString('hex'));
+  const next = rawProfile('8bim', 9, latin1('\x1c\x02\x41\0\x04GIMP').toString('hex'));
+
+  expect(await detect(png(profile, next))).toMatchObject({ tool: 'GIMP', error_reason: reason });
+});

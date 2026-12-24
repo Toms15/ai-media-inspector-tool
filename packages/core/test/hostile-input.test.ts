@@ -404,6 +404,17 @@ test.each([
   );
 });
 
+test.each([
+  ['4 bytes', 'junk', false],
+  ['5 zero bytes', '\0'.repeat(5), false],
+  ['junk after an extended dataset', `${EXTENDED}junk!`, false],
+  ['5 bytes, the last one not zero', '\0\0\0\0x', true],
+])('after the datasets of an IIM block, %s that are not one more', async (_length, tail, isDamage) => {
+  expect(await withBlocks(PROGRAM + tail, dataset(65, 'GIMP'))).toMatchObject(
+    isDamage ? { error_reason: 'damaged_iptc', tool: 'GIMP' } : { tool: 'Capture One', error: null },
+  );
+});
+
 const GUID = '0123456789ABCDEF0123456789ABCDEF';
 
 const extendedSegment = (part: string, fullLength: number, offset: number, guid = GUID): string =>
