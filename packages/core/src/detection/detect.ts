@@ -4,7 +4,7 @@ import { isRemoteManifestUri } from '../domain/remote-manifest.ts';
 import { createSignal, type Signal } from '../domain/signal.ts';
 import { cutUtf8, decodeUtf8, trimAscii } from '../domain/text.ts';
 import { deriveVerdict } from '../domain/verdict.ts';
-import type { Container, ErrorReason } from '../domain/vocabulary.ts';
+import type { AigcLabel, Container, ErrorReason } from '../domain/vocabulary.ts';
 import { BoundedReader } from './bounded-reader.ts';
 import { parseC2pa } from './c2pa.ts';
 import { firstCreationDate } from './creation-date.ts';
@@ -33,6 +33,8 @@ interface Findings {
   readonly dates: string[];
   /** Names of the IPTC AI fields filled in. */
   readonly iptcAiFields: Set<string>;
+  /** What the AIGC labels of each container say, each once. */
+  readonly aigcLabels: Map<Container, Set<AigcLabel>>;
   /** Candidates for a Remote manifest reference, in document order. */
   readonly provenance: string[];
 }
@@ -58,7 +60,14 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
       damage = reasonOf(error);
     }
 
-    const findings: Findings = { signals: [], software: [], dates: [], iptcAiFields: new Set(), provenance: [] };
+    const findings: Findings = {
+      signals: [],
+      software: [],
+      dates: [],
+      iptcAiFields: new Set(),
+      aigcLabels: new Map(),
+      provenance: [],
+    };
 
     // Each payload is parsed on its own, so that a damaged one spoils only itself.
     const parse = <Payload, Facts>(parser: (payload: Payload) => Facts, payload: Payload): Facts | null => {
@@ -93,6 +102,8 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
       findings.signals.push(createSignal(kind, field, 'xmp', 'low'));
     }
 
+    addAigcLabels(payloads.aigcLabels, 'png_text', findings);
+
     for (const keyword of payloads.parametersKeywords) {
       findings.signals.push(createSignal('generation_parameters', keyword, 'png_text', 'medium'));
     }
@@ -101,6 +112,7 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
       const facts = parse(parseExif, block);
       if (facts?.software) findings.software.push({ value: facts.software, container: 'exif' });
       if (facts?.dateTimeOriginal) findings.dates.push(facts.dateTimeOriginal);
+      if (facts?.aigcLabel) addAigcLabels([facts.aigcLabel], 'exif', findings);
       for (const field of facts?.generationParameters ?? []) {
         findings.signals.push(createSignal('generation_parameters', field, 'exif', 'medium'));
       }
@@ -119,6 +131,13 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
     const isFromNovelAi = findings.software.some(({ value, container }) => container === 'png_text' && value === 'NovelAI');
     if (payloads.hasNovelAiComment && isFromNovelAi) {
       findings.signals.push(createSignal('generation_parameters', 'Comment', 'png_text', 'medium'));
+    }
+
+    for (const [container, labels] of findings.aigcLabels) {
+      for (const label of labels) {
+        const confidence = label === 'generated' ? 'medium' : 'low';
+        findings.signals.push(createSignal('aigc_label', label, container, confidence));
+      }
     }
 
     return conclude(findings, damage, payloads.hasC2pa ? (c2pa?.isReadable ?? false) : null);
@@ -141,6 +160,13 @@ function addXmp(facts: XmpFacts, findings: Findings): void {
   findings.dates.push(...facts.createDates.slice(0, 1));
   for (const field of facts.iptcAiFields) findings.iptcAiFields.add(field);
   findings.provenance.push(...facts.provenance);
+  addAigcLabels(facts.aigcLabels, 'xmp', findings);
+}
+
+function addAigcLabels(labels: readonly AigcLabel[], container: Container, { aigcLabels }: Findings): void {
+  const said = aigcLabels.get(container) ?? new Set();
+  for (const label of labels) said.add(label);
+  aigcLabels.set(container, said);
 }
 
 /**

@@ -15,7 +15,7 @@ import { parseStrictJson, strictUtf8 } from './strict-json.ts';
 export const MAX_FIELD_LENGTH = 64 * 1024;
 
 /** Most objects and arrays inside one another in the JSON parsed. The plugin's depth of 64 also counts the values in them. */
-const MAX_JSON_NESTING = 63;
+export const MAX_JSON_NESTING = 63;
 
 const isNotBlank = (head: string): boolean => head !== '';
 const isJsonObject = (head: string): boolean => head.startsWith('{');
@@ -89,7 +89,7 @@ function hasInfotextLine(text: string): boolean {
 }
 
 /** The bytes as one character each. Only the ASCII ones are sure to be right, and only those are looked for. */
-function asciiView(bytes: Uint8Array): string {
+export function asciiView(bytes: Uint8Array): string {
   return new TextDecoder('latin1').decode(bytes);
 }
 

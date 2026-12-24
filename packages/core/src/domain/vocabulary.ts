@@ -24,6 +24,9 @@ export type SignalKind =
 /** The metadata structure a Signal was read from, whatever the image format. */
 export type Container = 'xmp' | 'exif' | 'iptc' | 'c2pa' | 'png_text' | 'jpeg_comment';
 
+/** What an AIGC label (GB 45438-2025) says. An unreadable one is uncertain too. */
+export type AigcLabel = 'generated' | 'uncertain';
+
 export type Confidence = 'high' | 'medium' | 'low';
 
 /**

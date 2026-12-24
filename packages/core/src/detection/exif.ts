@@ -1,4 +1,6 @@
 import { decodeUtf8, trimAscii } from '../domain/text.ts';
+import type { AigcLabel } from '../domain/vocabulary.ts';
+import { readUserCommentLabel } from './aigc-label.ts';
 import { CheckedBytes, latin1Bytes, startsWith } from './bytes.ts';
 import { Damage } from './damage.ts';
 import { isComfyUiValue, isUserCommentParameters, MAX_FIELD_LENGTH } from './generation-parameters.ts';
@@ -45,6 +47,8 @@ export interface ExifFacts {
   readonly dateTimeOriginal: string | null;
   /** Names of the fields holding generation parameters, whose text is not kept. */
   readonly generationParameters: readonly string[];
+  /** What the AIGC label in `UserComment` says. */
+  readonly aigcLabel: AigcLabel | null;
 }
 
 /** One directory entry. Its value is checked only when it is read. */
@@ -83,19 +87,22 @@ export function parseExif(block: Uint8Array): ExifFacts {
     if (isComfyUiValue(start, value.length > MAX_FIELD_LENGTH)) generationParameters.push(name);
   }
 
+  let aigcLabel: AigcLabel | null = null;
   const comment = readValue(tiff, exif.get(USER_COMMENT), [BYTE, ASCII, UNDEFINED, UTF8]);
   if (comment) {
     const start = comment.subarray(0, CODE_LENGTH + MAX_FIELD_LENGTH);
     const cut = comment.length > start.length;
-    if (userCommentTexts(start, littleEndian).some((text) => isUserCommentParameters(text, cut))) {
-      generationParameters.push('UserComment');
-    }
+    const texts = userCommentTexts(start, littleEndian);
+    if (texts.some((text) => isUserCommentParameters(text, cut))) generationParameters.push('UserComment');
+    // The first way of reading it that gives a label counts.
+    for (const text of texts) aigcLabel ??= readUserCommentLabel(text, cut);
   }
 
   return {
     software: readText(tiff, main.get(SOFTWARE)),
     dateTimeOriginal: readText(tiff, exif.get(DATE_TIME_ORIGINAL)),
     generationParameters,
+    aigcLabel,
   };
 }
 
