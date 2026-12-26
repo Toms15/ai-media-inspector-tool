@@ -1,0 +1,122 @@
+import type { DetectionResult, Signal, SignalKind } from '@ai-media-inspector/core';
+import { printable } from './printable.ts';
+import { c2paDeclaration, decidingVerdict, iptcDeclaration } from './provenance.ts';
+import { groupSignals, type InformationReason } from './signal-groups.ts';
+import { errorText, type Texts } from './texts.ts';
+
+/*
+ * Why an image has its status, in words: what the command and the page show of
+ * one image (plugin ADR 0017). Text of the file is untrusted: it has gone
+ * through `printable`, and is never inside a sentence of ours.
+ */
+
+/** A fact about the image. */
+export interface DetailRow {
+  readonly label: string;
+  readonly text: string;
+  /** Whether `text` holds text of the file, to be shown so that nobody takes it for ours. */
+  readonly isFromFile: boolean;
+  /** What explains `text`, each a paragraph. */
+  readonly explanations: readonly string[];
+}
+
+export interface SignalDetails {
+  readonly kind: string;
+  /** What this kind of Signal is, only the first time the kind comes up. */
+  readonly meaning: string | null;
+  readonly rows: readonly DetailRow[];
+}
+
+export interface ImageDetails {
+  readonly rows: readonly DetailRow[];
+  /** The Signals by their part in the status, without the groups that are empty. */
+  readonly groups: readonly { readonly title: string; readonly signals: readonly SignalDetails[] }[];
+}
+
+export function imageDetails(texts: Texts, result: DetectionResult): ImageDetails {
+  return { rows: factRows(texts, result), groups: signalGroups(texts, result) };
+}
+
+function factRows(texts: Texts, result: DetectionResult): DetailRow[] {
+  const { labels, statusMeanings, explanations } = texts.details;
+  const { status, c2pa, signature_state: signature, skipped_text: skipped } = result;
+  const confidence = decidingVerdict(result)?.confidence;
+  const c2paSays = c2paDeclaration(result);
+  const isStoreRead = c2pa.presence === 'embedded' && c2paSays !== 'unreadable';
+
+  return [
+    row(labels.status, texts.statuses[status], errorText(texts, result), statusMeanings[status]),
+    ...(confidence ? [row(labels.confidence, texts.confidences[confidence])] : []),
+    row(labels.iptc, texts.declarations[iptcDeclaration(result)]),
+    row(
+      labels.c2pa,
+      texts.declarations[c2paSays],
+      c2pa.presence === 'remote_reference' ? explanations.remote : c2pa.readable ? null : explanations.unreadable,
+    ),
+    ...(c2pa.presence === 'remote_reference' ? [fileRow(labels.remoteAddress, c2pa.remote_manifest_uri)] : []),
+    row(
+      labels.signature,
+      c2paSays === 'unknown' ? texts.provenance.notKnown : texts.signatures[signature],
+      isStoreRead && signature === 'not_verified' ? explanations.notVerified : null,
+    ),
+    ...(result.tool === null ? [] : [fileRow(labels.software, result.tool)]),
+    ...(result.ai_tools.length === 0 ? [] : [row(labels.aiTools, result.ai_tools.join(', '), explanations.aiTools)]),
+    ...(skipped.length === 0
+      ? []
+      : [
+          fileRow(
+            labels.skippedText,
+            skipped.map(({ container, field }) => `${field} (${texts.containers[container]})`).join(', '),
+            explanations.skippedText,
+          ),
+        ]),
+  ];
+}
+
+function signalGroups(texts: Texts, result: DetectionResult): ImageDetails['groups'] {
+  const { groups, reasons, signalMeanings, labels } = texts.details;
+  const { deciding, traces, isConfirmed, information } = groupSignals(result);
+  const explained = new Set<SignalKind>();
+
+  const reasonText = (reason: InformationReason) =>
+    reason === 'conflict' ? reasons.conflict(texts.statuses[result.status]) : reasons[reason];
+  const signalDetails = (signal: Signal, reason?: InformationReason): SignalDetails => {
+    const meaning = explained.has(signal.kind) ? null : signalMeanings[signal.kind];
+    explained.add(signal.kind);
+    return {
+      kind: texts.signalKinds[signal.kind],
+      meaning,
+      rows: [
+        valueRow(texts, signal),
+        row(labels.where, `${texts.containers[signal.container]} · ${texts.scopes[signal.scope]}`),
+        ...(reason ? [row(labels.note, reasonText(reason))] : []),
+      ],
+    };
+  };
+
+  return [
+    { title: groups.deciding, signals: deciding ? [signalDetails(deciding)] : [] },
+    { title: isConfirmed ? groups.confirmations : groups.traces, signals: traces.map((signal) => signalDetails(signal)) },
+    { title: groups.information, signals: information.map(({ signal, reason }) => signalDetails(signal, reason)) },
+  ].filter(({ signals }) => signals.length > 0);
+}
+
+/** What a Signal found, never a prompt or other free text: the core keeps none. */
+function valueRow(texts: Texts, signal: Signal): DetailRow {
+  const { labels, values } = texts.details;
+  const { kind, value } = signal;
+  if (kind === 'aigc_label') return row(labels.value, value === 'generated' ? values.aigcGenerated : values.aigcUncertain);
+  if (kind === 'declared_watermark' && value === '') return row(labels.value, values.unnamedWatermark);
+  // The core's own word for a disclosure without details.
+  if (kind === 'ai_disclosure' && value === 'present') return row(labels.value, values.disclosureWithoutDetails);
+  if (value.trim() === '') return row(labels.value, values.blank);
+  return fileRow(labels.value, kind === 'ai_mention' ? `${signal.field}: ${value}` : value);
+}
+
+function row(label: string, text: string, ...explanations: (string | null)[]): DetailRow {
+  return { label, text, isFromFile: false, explanations: explanations.filter((explanation) => explanation !== null) };
+}
+
+function fileRow(label: string, text: string, ...explanations: string[]): DetailRow {
+  return { label, text: printable(text), isFromFile: true, explanations };
+}

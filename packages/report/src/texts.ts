@@ -8,7 +8,9 @@ import type {
   SignalKind,
   SignatureState,
 } from '@ai-media-inspector/core';
+import type { Declaration, ProvenanceCombination } from './provenance.ts';
 import type { Reading } from './reading.ts';
+import type { InformationReason } from './signal-groups.ts';
 
 /** The languages every text exists in. */
 export type Language = 'en' | 'it';
@@ -45,8 +47,7 @@ export interface Texts {
   readonly foldersNotRead: string;
   readonly rulesVersion: (version: string) => string;
   readonly signalKinds: Readonly<Record<SignalKind, string>>;
-  /** `png_property` is named before the core has it: it comes with #63. */
-  readonly containers: Readonly<Record<Container | 'png_property', string>>;
+  readonly containers: Readonly<Record<Container, string>>;
   readonly scopes: Readonly<Record<Scope, string>>;
   readonly confidences: Readonly<Record<Confidence, string>>;
   readonly signatures: Readonly<Record<SignatureState, string>>;
@@ -58,7 +59,68 @@ export interface Texts {
     readonly noneFound: string;
     readonly notKnown: string;
   };
+  /** What IPTC or C2PA says of one image. */
+  readonly declarations: Readonly<Record<Declaration, string>>;
   readonly csvColumns: CsvColumns;
+  /** The counts by provenance metadata, and what they do not mean. */
+  readonly provenanceCounts: {
+    readonly title: string;
+    readonly combinations: Readonly<Record<ProvenanceCombination, string>>;
+    readonly meaning: string;
+    readonly online: (images: string) => string;
+  };
+  /** The AI tools named in most images. */
+  readonly toolCounts: {
+    readonly title: string;
+    /** It says how many are listed and in what order: that of `topTools`. */
+    readonly meaning: string;
+    readonly none: string;
+  };
+  /** Why one image has its status. */
+  readonly details: {
+    readonly labels: {
+      readonly file: string;
+      readonly status: string;
+      readonly confidence: string;
+      readonly iptc: string;
+      readonly c2pa: string;
+      readonly remoteAddress: string;
+      readonly signature: string;
+      readonly software: string;
+      readonly aiTools: string;
+      readonly skippedText: string;
+      readonly value: string;
+      readonly where: string;
+      readonly note: string;
+    };
+    /** What a status means, where the word alone could mislead. */
+    readonly statusMeanings: Readonly<Record<DetectedStatus, string | null>>;
+    readonly explanations: {
+      readonly remote: string;
+      readonly unreadable: string;
+      readonly notVerified: string;
+      readonly aiTools: string;
+      readonly skippedText: string;
+    };
+    readonly groups: {
+      readonly deciding: string;
+      readonly confirmations: string;
+      readonly traces: string;
+      readonly information: string;
+    };
+    /** What each kind of Signal is, for who does not know its name. */
+    readonly signalMeanings: Readonly<Record<SignalKind, string>>;
+    readonly values: {
+      readonly aigcGenerated: string;
+      readonly aigcUncertain: string;
+      readonly unnamedWatermark: string;
+      readonly disclosureWithoutDetails: string;
+      readonly blank: string;
+    };
+    readonly reasons: Readonly<Record<Exclude<InformationReason, 'conflict'>, string>> & {
+      readonly conflict: (status: string) => string;
+    };
+  };
   /** What only the command says. */
   readonly command: {
     readonly usage: string;
@@ -102,7 +164,8 @@ export interface Texts {
 /*
  * Statuses, warnings, the words of the CSV and, where it has one, error reasons
  * are the plugin's own (its Wording, ScanPage, ErrorText and HowItWorksPage, and
- * its Italian translation).
+ * its Italian translation). The details and the counts start from its words too,
+ * said more plainly where they ask the reader to know the terms.
  */
 
 const en: Texts = {
@@ -180,6 +243,104 @@ const en: Texts = {
     noneFound: 'None found',
     notKnown: 'Not known',
   },
+  declarations: {
+    declares_ai: 'Declares AI',
+    asks_for_review: 'Present, does not clearly declare AI',
+    present: 'Present, does not declare AI',
+    disclosure: 'Present, with an AI disclosure (information only: it is not used to set the status)',
+    unreadable: 'Present, not readable: whether it declares AI is not known',
+    remote: 'Only online, not read: whether it declares AI is not known',
+    absent: 'None found',
+    unknown: 'Not known: the file was not read in full',
+  },
+  provenanceCounts: {
+    title: 'Images by provenance metadata',
+    combinations: {
+      iptc_and_c2pa: 'IPTC and C2PA',
+      iptc_only: 'IPTC only',
+      c2pa_only: 'C2PA only',
+      neither: 'Neither IPTC nor C2PA',
+    },
+    meaning:
+      'It says the metadata is there, not that it declares AI: cameras and editing software write it too. “Neither” does not mean an image is not AI. Images not supported or not fully read are not counted there.',
+    online: (images) =>
+      `C2PA online only: ${images}. The file only points to Content Credentials kept online, which were not retrieved. These images are already counted above.`,
+  },
+  toolCounts: {
+    title: 'AI tools mentioned in the metadata',
+    meaning:
+      'Up to ten of the known AI tools: those named in most images first, then by name. A name does not prove that the tool was used. An image counts once for each tool it names.',
+    none: 'No AI tool name was found in what was read. This does not mean that no AI was used.',
+  },
+  details: {
+    labels: {
+      file: 'File',
+      status: 'Status',
+      confidence: 'Confidence',
+      iptc: 'IPTC (Digital Source Type)',
+      c2pa: 'C2PA (Content Credentials)',
+      remoteAddress: 'Address written in the file',
+      signature: 'Signature',
+      software: 'Software named',
+      aiTools: 'AI tools named',
+      skippedText: 'Text not read',
+      value: 'Value',
+      where: 'Where',
+      note: 'Note',
+    },
+    statusMeanings: {
+      generated: null,
+      edited: null,
+      review:
+        'The metadata points to a possible use of AI, but does not clearly say that the image was generated or edited with it: a person should check.',
+      no_marker: 'This does not mean the image was made without AI: metadata is often missing or removed.',
+      unsupported: 'This tool reads JPEG, PNG, WebP, AVIF and HEIC images. It did not look for markers in this file.',
+      error: null,
+    },
+    explanations: {
+      remote:
+        'The file says that it has Content Credentials kept online. This tool did not read them, because it makes no network request. They may say more, for example whether AI was used: check them with the program that exported the file.',
+      unreadable:
+        'The file holds Content Credentials that could not be read in full, because they are compressed or damaged. They may say more, for example whether AI was used.',
+      notVerified: 'This tool does not check the signature: what the Content Credentials say could have been altered.',
+      aiTools: 'A name does not prove that the tool was used.',
+      skippedText: 'It could not be read and was skipped. An AI marker in it would not be listed here.',
+    },
+    groups: {
+      deciding: 'Deciding signal (it gives the status)',
+      confirmations: 'Confirmations (other AI markers, not in conflict with the status)',
+      traces: 'Other AI traces (they did not decide the status)',
+      information: 'Other information (it does not count towards the status)',
+    },
+    signalMeanings: {
+      digital_source_type: 'The standard field that says how an image was made.',
+      aigc_label: 'The label for AI content that Chinese providers write, under a national standard.',
+      generation_parameters:
+        'The settings that an AI image generator saves in the file. They can hold the prompt, so only the name of their field is shown.',
+      iptc_ai_field: 'A field about the AI system used, or its prompt, is filled in. Only the name of the field is shown.',
+      known_generator: 'The name of an AI tool, in a field that says which software was used.',
+      ai_mention:
+        'The name of an AI tool, or a phrase about AI, in a text that a person may have written. It does not prove that AI was used.',
+      iptc_ai_information:
+        'A field about the version of an AI system, or the writer of a prompt, is filled in. Only the name of the field is shown.',
+      ai_disclosure: 'What the Content Credentials add about the AI model used, or about human oversight.',
+      declared_watermark:
+        'The Content Credentials say that an invisible watermark was added. This tool does not look for it in the pixels, and it does not mean the image is AI: photos can carry one too.',
+    },
+    values: {
+      aigcGenerated: 'States generated or synthesised content',
+      aigcUncertain: 'Does not state generated content with certainty, or cannot be read',
+      unnamedWatermark: 'Algorithm not named',
+      disclosureWithoutDetails: 'Present, without details',
+      blank: '(blank)',
+    },
+    reasons: {
+      information_only: 'Never used to set the status',
+      not_a_marker: 'This value is not an AI marker',
+      invalid_signature: 'Not counted: the signature of the C2PA manifest is invalid',
+      conflict: (status) => `Conflicts with the status: ${status}`,
+    },
+  },
   csvColumns: [
     ...(['File', 'Status', 'Status code', 'Error', 'IPTC', 'C2PA'] as const),
     ...(['Signature', 'AI tool', 'Deciding signal', 'Confidence', 'Rules version'] as const),
@@ -194,6 +355,9 @@ Options:
   --json  Print every image as JSON, for scripts: the same in every language
   --csv   Print every image as CSV, for a spreadsheet
   --help  Show this help
+
+To see why one image has its status, name that file alone:
+  aimi scan photo.jpg
 
 With --json and --csv, warnings go to standard error. To save the Report:
   aimi scan --csv photos > report.csv`,
@@ -305,6 +469,109 @@ const it: Texts = {
     noneFound: 'Nessuno trovato',
     notKnown: 'Non noto',
   },
+  declarations: {
+    declares_ai: 'Dichiara IA',
+    asks_for_review: 'Presente, non dichiara chiaramente IA',
+    present: 'Presente, non dichiara IA',
+    disclosure: 'Presente, con una dichiarazione IA (solo informativa: non è usata per determinare lo stato)',
+    unreadable: 'Presente, non leggibile: non è noto se dichiari IA',
+    remote: 'Solo online, non letto: non è noto se dichiari IA',
+    absent: 'Nessuno trovato',
+    unknown: 'Non noto: il file non è stato letto per intero',
+  },
+  provenanceCounts: {
+    title: 'Immagini per metadati di provenienza',
+    combinations: {
+      iptc_and_c2pa: 'IPTC e C2PA',
+      iptc_only: 'Solo IPTC',
+      c2pa_only: 'Solo C2PA',
+      neither: 'Né IPTC né C2PA',
+    },
+    meaning:
+      'Dice che i metadati ci sono, non che dichiarano IA: li scrivono anche fotocamere e programmi di fotoritocco. “Né IPTC né C2PA” non significa che un’immagine non sia IA. Le immagini non supportate o non lette per intero non sono contate in quella riga.',
+    online: (images) =>
+      `C2PA solo online: ${images}. Il file rimanda soltanto a Content Credentials conservate online, che non sono state recuperate. Queste immagini sono già contate sopra.`,
+  },
+  toolCounts: {
+    title: 'Strumenti IA menzionati nei metadati',
+    meaning:
+      'Fino a dieci tra gli strumenti IA conosciuti: prima quelli nominati in più immagini, poi in ordine di nome. Un nome non prova che lo strumento sia stato usato. Un’immagine conta una volta per ogni strumento che nomina.',
+    none: 'In ciò che è stato letto non è stato trovato alcun nome di strumento IA. Questo non significa che non sia stata usata l’IA.',
+  },
+  details: {
+    labels: {
+      file: 'File',
+      status: 'Stato',
+      confidence: 'Affidabilità',
+      iptc: 'IPTC (Digital Source Type)',
+      c2pa: 'C2PA (Content Credentials)',
+      remoteAddress: 'Indirizzo scritto nel file',
+      signature: 'Firma',
+      software: 'Software indicato',
+      aiTools: 'Strumenti IA nominati',
+      skippedText: 'Testo non letto',
+      value: 'Valore',
+      where: 'Dove',
+      note: 'Nota',
+    },
+    statusMeanings: {
+      generated: null,
+      edited: null,
+      review:
+        'I metadati fanno pensare a un possibile uso dell’IA, ma non dicono chiaramente che l’immagine sia stata generata o modificata con l’IA: serve il controllo di una persona.',
+      no_marker:
+        'Questo non significa che l’immagine sia stata creata senza IA: spesso i metadati mancano o sono stati rimossi.',
+      unsupported:
+        'Questo strumento legge immagini JPEG, PNG, WebP, AVIF e HEIC. In questo file non ha cercato marcatori.',
+      error: null,
+    },
+    explanations: {
+      remote:
+        'Il file dice di avere Content Credentials conservate online. Questo strumento non le ha lette, perché non fa richieste di rete. Potrebbero dire altro, per esempio se è stata usata l’IA: controllale con il programma che ha esportato il file.',
+      unreadable:
+        'Il file contiene Content Credentials che non è stato possibile leggere per intero, perché sono compresse o danneggiate. Potrebbero dire altro, per esempio se è stata usata l’IA.',
+      notVerified:
+        'Questo strumento non controlla la firma: ciò che dicono le Content Credentials potrebbe essere stato alterato.',
+      aiTools: 'Un nome non prova che lo strumento sia stato usato.',
+      skippedText:
+        'Non è stato possibile leggerlo ed è stato saltato. Un eventuale marcatore IA al suo interno non comparirebbe qui.',
+    },
+    groups: {
+      deciding: 'Segnale decisivo (determina lo stato)',
+      confirmations: 'Conferme (altri marcatori IA, non in conflitto con lo stato)',
+      traces: 'Altre tracce di IA (non hanno deciso lo stato)',
+      information: 'Altre informazioni (non contano per lo stato)',
+    },
+    signalMeanings: {
+      digital_source_type: 'Il campo standard che dice come è stata creata un’immagine.',
+      aigc_label: 'L’etichetta per i contenuti IA che i fornitori cinesi scrivono, secondo uno standard nazionale.',
+      generation_parameters:
+        'Le impostazioni che un generatore di immagini IA salva nel file. Possono contenere il prompt, quindi viene mostrato solo il nome del loro campo.',
+      iptc_ai_field:
+        'È compilato un campo sul sistema IA usato, o sul suo prompt. Viene mostrato solo il nome del campo.',
+      known_generator: 'Il nome di uno strumento IA, in un campo che indica il software usato.',
+      ai_mention:
+        'Il nome di uno strumento IA, o una frase sull’IA, in un testo che può aver scritto una persona. Non prova che sia stata usata l’IA.',
+      iptc_ai_information:
+        'È compilato un campo sulla versione di un sistema IA, o su chi ha scritto un prompt. Viene mostrato solo il nome del campo.',
+      ai_disclosure: 'Ciò che le Content Credentials aggiungono sul modello IA usato, o sul controllo umano.',
+      declared_watermark:
+        'Le Content Credentials dicono che è stato aggiunto un watermark invisibile. Questo strumento non lo cerca nei pixel e la sua presenza non significa che l’immagine sia IA: anche le fotografie possono averne uno.',
+    },
+    values: {
+      aigcGenerated: 'Dichiara un contenuto generato o sintetizzato',
+      aigcUncertain: 'Non dichiara con certezza un contenuto generato, oppure è illeggibile',
+      unnamedWatermark: 'Algoritmo non indicato',
+      disclosureWithoutDetails: 'Presente, senza dettagli',
+      blank: '(vuoto)',
+    },
+    reasons: {
+      information_only: 'Mai usato per determinare lo stato',
+      not_a_marker: 'Questo valore non è un marcatore IA',
+      invalid_signature: 'Non conteggiato: la firma del manifest C2PA non è valida',
+      conflict: (status) => `In conflitto con lo stato: ${status}`,
+    },
+  },
   csvColumns: [
     ...(['File', 'Stato', 'Codice stato', 'Errore', 'IPTC', 'C2PA'] as const),
     ...(['Firma', 'Strumento IA', 'Segnale decisivo', 'Affidabilità', 'Versione delle regole'] as const),
@@ -319,6 +586,9 @@ Opzioni:
   --json  Scrive tutte le immagini in JSON, per gli script: uguale in ogni lingua
   --csv   Scrive tutte le immagini in CSV, per un foglio di calcolo
   --help  Mostra questo aiuto
+
+Per vedere perché un’immagine ha il suo stato, indica solo quel file:
+  aimi scan foto.jpg
 
 Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
   aimi scan --csv foto > report.csv`,

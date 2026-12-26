@@ -1,4 +1,5 @@
-import type { DetectedStatus } from '@ai-media-inspector/core';
+import type { DetectedStatus, DetectionResult } from '@ai-media-inspector/core';
+import { combinationOf, type ProvenanceCombination } from './provenance.ts';
 
 /** Images per Detected status. */
 export type StatusCounts = Readonly<Record<DetectedStatus, number>>;
@@ -34,4 +35,53 @@ export function needsALook(status: DetectedStatus): boolean {
 /** `counts` with one more image. */
 export function countStatus(counts: StatusCounts, status: DetectedStatus): StatusCounts {
   return { ...counts, [status]: counts[status] + 1 };
+}
+
+/** Most AI tools a Report lists. */
+const TOP_TOOLS = 10;
+
+/** What the images of a Scan are counted by. Its size does not grow with them: the names of AI tools come from the core's own lists. */
+export interface Counts {
+  readonly statuses: StatusCounts;
+  /** Images per Provenance combination. One that was not read in full, and where neither standard was found, is in none. */
+  readonly provenance: Readonly<Record<ProvenanceCombination, number>>;
+  /** Images whose only C2PA is a Remote manifest reference: a part of those counted in `provenance`. */
+  readonly c2paOnline: number;
+  /** Images per AI tool their metadata names. */
+  readonly tools: ReadonlyMap<string, number>;
+}
+
+/** The counts of a Scan that has read nothing yet. */
+export const NO_COUNTS: Counts = {
+  statuses: NO_IMAGES,
+  provenance: { iptc_and_c2pa: 0, iptc_only: 0, c2pa_only: 0, neither: 0 },
+  c2paOnline: 0,
+  tools: new Map(),
+};
+
+/** Every Provenance combination, in the order a Report shows them. */
+export const PROVENANCE_COMBINATIONS = Object.keys(NO_COUNTS.provenance) as readonly ProvenanceCombination[]; // Its keys, by its type.
+
+/** `counts` with one more image. */
+export function countImage(counts: Counts, result: DetectionResult): Counts {
+  const combination = combinationOf(result);
+  const { provenance } = counts;
+  let { tools } = counts;
+  if (result.ai_tools.length > 0) {
+    const more = new Map(tools);
+    for (const tool of result.ai_tools) more.set(tool, (more.get(tool) ?? 0) + 1);
+    tools = more;
+  }
+  return {
+    statuses: countStatus(counts.statuses, result.status),
+    provenance: combination ? { ...provenance, [combination]: provenance[combination] + 1 } : provenance,
+    c2paOnline: counts.c2paOnline + (result.c2pa.presence === 'remote_reference' ? 1 : 0),
+    tools,
+  };
+}
+
+/** The AI tools named in most images with their counts, at most TOP_TOOLS: equal ones by name, whatever the letter case. */
+export function topTools({ tools }: Counts): readonly (readonly [tool: string, images: number])[] {
+  const byName = (a: string, b: string) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1);
+  return [...tools].sort(([a, m], [b, n]) => n - m || byName(a, b)).slice(0, TOP_TOOLS);
 }

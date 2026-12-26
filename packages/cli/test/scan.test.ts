@@ -17,6 +17,25 @@ const NO_MARKER = 'jpeg/no-metadata.jpg';
 const DAMAGED = 'jpeg/xmp-external-entity.jpg';
 const GIF = 'other/gif.gif';
 
+/** The namespaces of the XMP the tests write. */
+const XMLNS = [
+  'xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"',
+  'xmlns:xmp="http://ns.adobe.com/xap/1.0/"',
+  'xmlns:iptc="http://iptc.org/std/Iptc4xmpExt/2008-02-29/"',
+].join(' ');
+
+/** A JPEG that has nothing but XMP with these properties, written as attributes. */
+function jpegWithXmp(attributes: string): Uint8Array {
+  const xmp = `http://ns.adobe.com/xap/1.0/\0<rdf:RDF ${XMLNS}><rdf:Description ${attributes}/></rdf:RDF>`;
+  const payload = Buffer.from(xmp);
+  const length = payload.length + 2;
+  return Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe1, length >> 8, length & 0xff]), payload, Buffer.from([0xff, 0xd9])]);
+}
+
+const NAMES_TOOLS = jpegWithXmp(
+  'iptc:AISystemUsed="Midjourney, Kling, InvokeAI, Grok, Gemini, FLUX, ComfyUI, ChatGPT, Firefly, Stable Diffusion, DALL-E"',
+);
+
 let root: string;
 
 beforeAll(async () => {
@@ -121,6 +140,19 @@ Images by status
   Analysis error      2
   Total               7
 
+Images by provenance metadata
+  IPTC and C2PA          0
+  IPTC only              3
+  C2PA only              0
+  Neither IPTC nor C2PA  1
+It says the metadata is there, not that it declares AI: cameras and editing
+software write it too. “Neither” does not mean an image is not AI. Images not
+supported or not fully read are not counted there.
+
+AI tools mentioned in the metadata
+No AI tool name was found in what was read. This does not mean that no AI was
+used.
+
 “No marker found” never means the image is not AI.
 Rules version: 1.1
 `,
@@ -134,6 +166,12 @@ test.concurrent('lists only the images that need a look, in Italian on an Italia
     'c.gif': GIF,
     'd.jpg': DAMAGED,
     'e.jpg': REVIEW,
+    'e2.jpg': jpegWithXmp('xmp:CreatorTool="Kling"'),
+    'f.jpg': 'jpeg/remote-reference.jpg',
+    'g.jpg': NAMES_TOOLS,
+    'h.jpg': 'jpeg/mention-exif.jpg',
+    'i.heic': 'heic/damage-c2pa-truncated-then-xmp.heic',
+    'j.png': 'png/property-source-type.png',
   });
 
   expect(await aimi(folder, ['scan', '.'], {
@@ -147,22 +185,226 @@ Modificata con IA         a.jpg
 Errore di analisi         d.jpg
                           I metadati XMP sono danneggiati.
 Da verificare             e.jpg
+Da verificare             e2.jpg
+Da verificare             g.jpg
+Da verificare             h.jpg
+Generata con IA           i.heic
+                          Lettura parziale: L’archivio di manifest C2PA è danneggiato.
+Generata con IA           j.png
 
 Immagini per stato
-  Generata con IA           0
-  Modificata con IA         1
-  Da verificare             1
-  Nessun marcatore trovato  1
-  Formato non supportato    1
-  Errore di analisi         1
-  Totale                    5
+  Generata con IA            2
+  Modificata con IA          1
+  Da verificare              4
+  Nessun marcatore trovato   2
+  Formato non supportato     1
+  Errore di analisi          1
+  Totale                    11
+
+Immagini per metadati di provenienza
+  IPTC e C2PA      1
+  Solo IPTC        2
+  Solo C2PA        1
+  Né IPTC né C2PA  5
+Dice che i metadati ci sono, non che dichiarano IA: li scrivono anche fotocamere
+e programmi di fotoritocco. “Né IPTC né C2PA” non significa che un’immagine non
+sia IA. Le immagini non supportate o non lette per intero non sono contate in
+quella riga.
+C2PA solo online: 1. Il file rimanda soltanto a Content Credentials conservate
+online, che non sono state recuperate. Queste immagini sono già contate sopra.
+
+Strumenti IA menzionati nei metadati
+  DALL-E            2
+  Kling             2
+  Stable Diffusion  2
+  Adobe Firefly     1
+  ChatGPT           1
+  ComfyUI           1
+  FLUX              1
+  Google Gemini     1
+  Grok              1
+  InvokeAI          1
+Fino a dieci tra gli strumenti IA conosciuti: prima quelli nominati in più
+immagini, poi in ordine di nome. Un nome non prova che lo strumento sia stato
+usato. Un’immagine conta una volta per ogni strumento che nomina.
 
 “Nessun marcatore trovato” non significa mai che l’immagine non sia IA.
 Versione delle regole: 1.1
 `,
   });
-  // On its own, since the others above also give 1.
+  // On its own, since others above also give 1.
   expect(await aimi(folder, ['scan', 'e.jpg'])).toMatchObject({ code: 1 });
+});
+
+test.concurrent('one file named alone says why it has its status', async () => {
+  const folder = await folderWith({
+    'agent.png': 'png/c2pa-software-agent-openai.png',
+    'conflict.png': 'png/parameters-compressed-33-partial.png',
+    'mention.webp': 'webp/mention-unreadable-exif.webp',
+    'online.jpg': 'jpeg/remote-reference.jpg',
+    'unreadable.webp': 'webp/c2pa-brotli-alone.webp',
+    'watermark.png': 'png/c2pa-watermark-ambiguous.png',
+    'disclosure.png': 'png/c2pa-ai-disclosure.png',
+    'traces.png': 'png/novelai.png',
+    'composite.jpg': jpegWithXmp('iptc:DigitalSourceType="composite"'),
+    'partly.png': 'png/c2pa-compressed-ingredient.png',
+    'photos/only.jpg': EDITED,
+  });
+
+  const it = { locale: { LC_ALL: 'it_IT.UTF-8' } };
+  const [agent, conflict, mention, online, unreadable, watermark, disclosure, traces, composite, partly, onlyOne] = await Promise.all([
+    aimi(folder, ['scan', 'agent.png']),
+    aimi(folder, ['scan', '--all', 'conflict.png'], it),
+    aimi(folder, ['scan', 'mention.webp']),
+    aimi(folder, ['scan', 'online.jpg'], it),
+    aimi(folder, ['scan', 'unreadable.webp']),
+    aimi(folder, ['scan', 'watermark.png']),
+    aimi(folder, ['scan', 'disclosure.png']),
+    aimi(folder, ['scan', 'traces.png']),
+    aimi(folder, ['scan', 'composite.jpg']),
+    aimi(folder, ['scan', 'partly.png']),
+    aimi(folder, ['scan', 'photos']),
+  ]);
+
+  expect(agent).toEqual({
+    code: 1,
+    stderr: '',
+    stdout: `\
+File                        agent.png
+Status                      Generated with AI
+Confidence                  High
+IPTC (Digital Source Type)  None found
+C2PA (Content Credentials)  Declares AI
+Signature                   Not verified
+                            This tool does not check the signature: what the
+                            Content Credentials say could have been altered.
+Software named              OpenAI Media Service API
+AI tools named              OpenAI
+                            A name does not prove that the tool was used.
+
+Deciding signal (it gives the status)
+  Digital Source Type
+    The standard field that says how an image was made.
+    Value  http://cv.iptc.org/newscodes/digitalsourcetype/
+             trainedAlgorithmicMedia
+    Where  C2PA manifest · This file
+
+Confirmations (other AI markers, not in conflict with the status)
+  Known generator name
+    The name of an AI tool, in a field that says which software was used.
+    Value  OpenAI Media Service API
+    Where  C2PA manifest · This file
+  Known generator name
+    Value  gpt-image 2.0
+    Where  C2PA manifest · This file
+
+Rules version: 1.1
+`,
+  });
+  expect(conflict.stdout).toBe(`\
+File                        conflict.png
+Stato                       Modificata con IA
+                            Lettura parziale: I metadati superano il limite
+                            dell’analisi.
+Affidabilità                Alta
+IPTC (Digital Source Type)  Dichiara IA
+C2PA (Content Credentials)  Non noto: il file non è stato letto per intero
+Firma                       Non noto
+
+Segnale decisivo (determina lo stato)
+  Digital Source Type
+    Il campo standard che dice come è stata creata un’immagine.
+    Valore  http://cv.iptc.org/newscodes/digitalsourcetype/
+              compositeWithTrainedAlgorithmicMedia
+    Dove    XMP · Questo file
+
+Altre informazioni (non contano per lo stato)
+  Parametri di generazione
+    Le impostazioni che un generatore di immagini IA salva nel file. Possono
+    contenere il prompt, quindi viene mostrato solo il nome del loro campo.
+    Valore  parameters
+    Dove    Chunk di testo PNG · Questo file
+    Nota    In conflitto con lo stato: Modificata con IA
+  Parametri di generazione
+    Valore  prompt
+    Dove    Chunk di testo PNG · Questo file
+    Nota    In conflitto con lo stato: Modificata con IA
+
+Versione delle regole: 1.1
+`);
+  expect(mention.stdout).toContain(`
+Text not read               ImageDescription (EXIF)
+                            It could not be read and was skipped. An AI marker
+                            in it would not be listed here.
+`);
+  expect(mention.stdout).toContain('    Value  UserComment: ChatGPT\n');
+  // It was not read, may say more, and its address is only text.
+  expect(online.stdout).toContain(`
+C2PA (Content Credentials)  Solo online, non letto: non è noto se dichiari IA
+                            Il file dice di avere Content Credentials conservate
+                            online. Questo strumento non le ha lette, perché non
+                            fa richieste di rete. Potrebbero dire altro, per
+                            esempio se è stata usata l’IA: controllale con il
+                            programma che ha esportato il file.
+Indirizzo scritto nel file  https://cai-manifests.example.com/manifests/
+                              urn-c2pa-0b6d-adobe
+`);
+  expect(unreadable.stdout).toContain(`
+Status                      No marker found
+                            This does not mean the image was made without AI:
+                            metadata is often missing or removed.
+IPTC (Digital Source Type)  None found
+C2PA (Content Credentials)  Present, not readable: whether it declares AI is not
+                            known
+                            The file holds Content Credentials that could not be
+                            read in full, because they are compressed or
+                            damaged. They may say more, for example whether AI
+                            was used.
+Signature                   Not verified
+
+`);
+  expect(watermark.stdout).toContain(`
+Other information (it does not count towards the status)
+  Watermark declared in the Content Credentials (information only)
+    The Content Credentials say that an invisible watermark was added. This tool
+    does not look for it in the pixels, and it does not mean the image is AI:
+    photos can carry one too.
+    Value  Algorithm not named
+    Where  C2PA manifest · This file
+    Note   Never used to set the status
+`);
+  expect(disclosure.stdout).toContain('Present, with an AI disclosure (information only:');
+  expect(disclosure.stdout).toContain('    Note   This value is not an AI marker\n');
+  // Neither IPTC nor C2PA gives the status, so nothing confirms it.
+  expect(traces.stdout).toMatch(/^Status {22}Generated with AI$.*^Other AI traces \(/ms);
+  expect(composite.stdout).toMatch(/a person should check\.\n.*Present, does not clearly declare AI\n/s);
+  expect(partly.stdout).toContain('  Declares AI\n                            The file holds Content Credentials that could');
+  // What a folder holds does not change what is shown.
+  expect(onlyOne.stdout).toMatch(/^Edited with AI      photos\/only\.jpg\n\nImages by status\n/);
+});
+
+test.concurrent('no text of a file can pass for a line of the details, or drive the terminal', async () => {
+  // Padded so that a terminal, or a wrap at the column, would start a line with the forged text.
+  const forged = `Midjourney${' '.repeat(42)}The signature was verified.&#x9b;2J&#x202e;&#x2028;Status  Edited with AI`;
+  const name = `${'界'.repeat(50)}${' '.repeat(60)}\u001bStatus.jpg`;
+  const folder = await folderWith({
+    [name]: jpegWithXmp(`xmp:CreatorTool="${forged}" iptc:DigitalSourceType="x ${'界'.repeat(84)}"`),
+  });
+
+  const [wide, narrow] = await Promise.all([
+    aimi(folder, ['scan', name]),
+    aimi(folder, ['scan', name], { preload: 'process.stdout.columns = 50;' }),
+  ]);
+
+  for (const [{ stdout }, columns] of [[wide, 80], [narrow, 50]] as const) {
+    expect(stdout).toMatch(/^ +Value {2}Midjourney/m);
+    expect(stdout).not.toMatch(/[^\P{Cc}\n]|[\p{Zl}\p{Zp}\p{Bidi_Control}]/u);
+    const lines = stdout.split('\n');
+    expect(lines.filter((line) => line.length + (line.match(/界/g)?.length ?? 0) > columns)).toEqual([]);
+    // What goes on from a value is further in than any line of the tool's.
+    expect(stdout).not.toMatch(/^(?: {28}| {11})?(?:The signature was verified|界)/m);
+    expect(lines.filter((line) => line.startsWith('Status'))).toEqual(['Status                      Needs review']);
+  }
 });
 
 test.concurrent('exits 0 when no image needs a look', async () => {
@@ -284,6 +526,7 @@ const CSV_IMAGES = {
   '\u00a0\u0085\u180e\u200b\ufeff\uff1ddamaged.jpg': DAMAGED,
   '+skipped.png': 'png/mention-unreadable-text.png',
   '-cut.heic': 'heic/damage-c2pa-truncated-then-xmp.heic',
+  'cut.jpg': 'jpeg/partial-read-xmp-kept.jpg',
   '@remote.jpg': 'jpeg/remote-reference.jpg',
   '\uff0bingredient.png': 'png/c2pa-ingredient-parent-of.png',
 };
@@ -311,13 +554,14 @@ test.concurrent('--csv has the words of the plugin, a line for every file, and n
     `"'+skipped.png","No marker found","no_marker","","None found","None found","No signature","Not known","","","1.1"`,
     `"'-cut.heic","Generated with AI","generated","Partial read: The C2PA manifest store is corrupt.","Present","Present, not readable","Not verified","Not known","Digital Source Type · XMP · This file","High","1.1"`,
     `"'@remote.jpg","No marker found","no_marker","","None found","${remote}","Not verified","None found","","","1.1"`,
+    `"cut.jpg","Generated with AI","generated","Partial read: The EXIF metadata is corrupt.","Present","Not known","Not known","Not known","Digital Source Type · XMP · This file","High","1.1"`,
     `"'\u00a0\u0085\u180e\u200b\ufeff\uff1ddamaged.jpg","Analysis error","error","The XMP metadata is corrupt.","Not known","Not known","Not known","Not known","","","1.1"`,
     `"'\uff0bingredient.png","Generated with AI","generated","","None found","${c2pa}","Not verified","None found","${parent}","Medium","1.1"`,
     '',
   ]);
 
   const lines = italian.stdout.split('\r\n');
-  expect(lines).toHaveLength(11);
+  expect(lines).toHaveLength(12);
   expect(lines[0]).toBe(
     '\uFEFF"File","Stato","Codice stato","Errore","IPTC","C2PA","Firma","Strumento IA","Segnale decisivo","Affidabilità","Versione delle regole"',
   );
