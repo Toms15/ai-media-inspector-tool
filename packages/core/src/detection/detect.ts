@@ -16,6 +16,7 @@ import { parseIim } from './iptc.ts';
 import { decodeField, findKnownGenerators, MAX_SEARCHED_LENGTH } from './known-generators.ts';
 import { MentionSearch } from './mention-search.ts';
 import { MetadataPayloads } from './payloads.ts';
+import { readPngProperties } from './png-properties.ts';
 import { parseXmp, type XmpFacts } from './xmp.ts';
 
 /** The version of this core. */
@@ -45,7 +46,7 @@ interface Findings {
   }[];
   /** Raw creation dates, in order of preference. */
   readonly dates: string[];
-  /** Names of the IPTC AI fields filled in. */
+  /** Names of the IPTC AI fields filled in, in the XMP. */
   readonly iptcAiFields: Set<string>;
   /** Names of the AI tools found. */
   readonly aiTools: Set<string>;
@@ -104,8 +105,11 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
     for (const { container, field, text } of payloads.freeTexts) mentions.read(container, field, text);
     payloads.freeTexts.length = 0; // Searched: no text is held longer than needed.
 
+    const properties = readPngProperties(payloads.pngProperties, mentions);
+    payloads.pngProperties.length = 0;
+
     // The order decides which software is the tool and which date comes first:
-    // C2PA, XMP, EXIF, IPTC, PNG text.
+    // C2PA, XMP, EXIF, IPTC, PNG text, PNG properties.
     const [store, another] = payloads.c2pa;
     // Of several stores none counts (C2PA 14.5.2.1).
     if (another) damage ??= 'several_c2pa_stores';
@@ -122,10 +126,12 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
       addXmp(facts, findings);
       if (extension && facts.extendedGuids[0] === extendedXmp?.guid) addXmp(extension, findings);
     }
-    for (const field of findings.iptcAiFields) {
-      const kind = IPTC_AI_CLAIMS.includes(field) ? 'iptc_ai_field' : 'iptc_ai_information';
-      findings.signals.push(createSignal(kind, field, 'xmp', 'low'));
+    for (const value of properties.digitalSourceTypes) {
+      findings.signals.push(createSignal('digital_source_type', value, 'png_property', 'medium'));
     }
+    addIptcAiFields(findings.iptcAiFields, 'xmp', findings);
+    addIptcAiFields(properties.iptcAiFields, 'png_property', findings);
+    addAiSystems(properties.aiSystems, findings);
 
     addAigcLabels(payloads.aigcLabels, 'png_text', findings);
 
@@ -152,6 +158,7 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
     for (const text of payloads.pngSoftware) {
       findings.software.push({ ...decodeField(text), container: 'png_text' });
     }
+    for (const field of properties.software) findings.software.push({ ...field, container: 'png_property' });
 
     // NovelAI writes under general keywords: its Comment counts only beside its Software.
     const isFromNovelAi = findings.software.some(({ value, container }) => container === 'png_text' && value === 'NovelAI');
@@ -195,14 +202,26 @@ function addXmp(facts: XmpFacts, findings: Findings): void {
   for (const value of facts.software) findings.software.push({ value, container: 'xmp' });
   findings.dates.push(...facts.createDates.slice(0, 1));
   for (const field of facts.iptcAiFields) findings.iptcAiFields.add(field);
-  // This field may list several systems, so every name in it counts.
-  for (const system of facts.aiSystems) {
-    for (const entry of findKnownGenerators(system)) findings.aiTools.add(toolNamed(entry));
-  }
+  addAiSystems(facts.aiSystems, findings);
   findings.provenance.push(...facts.provenance);
   addAigcLabels(facts.aigcLabels, 'xmp', findings);
   for (const [field, texts] of Object.entries(facts.freeTexts)) {
     for (const text of texts) findings.mentions.read('xmp', field, new TextEncoder().encode(text));
+  }
+}
+
+/** Adds a Signal for each IPTC AI field filled in, with its name only. */
+function addIptcAiFields(fields: ReadonlySet<string>, container: Container, { signals }: Findings): void {
+  for (const field of fields) {
+    const kind = IPTC_AI_CLAIMS.includes(field) ? 'iptc_ai_field' : 'iptc_ai_information';
+    signals.push(createSignal(kind, field, container, 'low'));
+  }
+}
+
+/** Adds the AI tools named in values of AI System Used. One may list several systems, so every name in it counts. */
+function addAiSystems(systems: readonly string[], { aiTools }: Findings): void {
+  for (const system of systems) {
+    for (const entry of findKnownGenerators(system)) aiTools.add(toolNamed(entry));
   }
 }
 

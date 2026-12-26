@@ -22,6 +22,7 @@ const LADDER = [
   'c2pa_ingredient',
   'generation_parameters',
   'aigc_label',
+  'png_property_source_type',
   'xmp_source_type',
   'c2pa_active_source_type',
 ] as const;
@@ -44,8 +45,9 @@ function ownIndication(signal: Signal): Indication | null {
   switch (signal.kind) {
     case 'digital_source_type': {
       const status = classifyDigitalSourceType(signal.value);
-      const step = signal.container === 'c2pa' ? 'c2pa_active_source_type' : 'xmp_source_type';
-      return status && { step, status, cap: 'high' };
+      if (!status) return null;
+      if (signal.container === 'png_property') return { step: 'png_property_source_type', status, cap: 'medium' };
+      return { step: signal.container === 'c2pa' ? 'c2pa_active_source_type' : 'xmp_source_type', status, cap: 'high' };
     }
     case 'aigc_label':
       return signal.value === 'generated'

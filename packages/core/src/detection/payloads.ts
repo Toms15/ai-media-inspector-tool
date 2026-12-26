@@ -3,6 +3,7 @@ import type { AigcLabel, Container } from '../domain/vocabulary.ts';
 import { MAX_LABELS } from './aigc-label.ts';
 import type { BoundedReader } from './bounded-reader.ts';
 import { Damage } from './damage.ts';
+import type { PngProperty } from './png-properties.ts';
 
 /** Most bytes of metadata kept from one file. */
 export const MAX_TOTAL_LENGTH = 8 * 1024 * 1024;
@@ -10,7 +11,7 @@ export const MAX_TOTAL_LENGTH = 8 * 1024 * 1024;
 /** Most payloads kept from one file. */
 const MAX_PAYLOADS = 256;
 
-/** Most free texts read from the PNG text and the JPEG comments of one file. */
+/** Most free texts read from the PNG text, XMP properties included, and the JPEG comments of one file. */
 const MAX_FREE_TEXTS = 32;
 
 /** The raw text of a field a person may have typed in. */
@@ -53,7 +54,10 @@ export class MetadataPayloads {
   /** Free text of a PNG or a JPEG, at most MAX_FIELD_LENGTH bytes each. */
   readonly freeTexts: FreeText[] = [];
 
-  /** The free text of a PNG or a JPEG that could not be read, or was one too many. */
+  /** The XMP properties in PNG text chunks of their own, at most MAX_FIELD_LENGTH bytes of text each. One can be the prompt. */
+  readonly pngProperties: { readonly property: PngProperty; readonly text: Uint8Array }[] = [];
+
+  /** The free text of a PNG or a JPEG, or the PNG properties, that could not be read or were one too many. */
   readonly skippedTexts: SkippedText[] = [];
 
   /** What the AIGC labels in PNG text say. Their text is not kept. */

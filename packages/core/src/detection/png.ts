@@ -8,6 +8,7 @@ import { inflate } from './inflate.ts';
 import { findProfileBlocks } from './iptc.ts';
 import { MAX_STORE_LENGTH } from './jumbf.ts';
 import { MAX_TOTAL_LENGTH, type MetadataPayloads } from './payloads.ts';
+import { PNG_PROPERTIES } from './png-properties.ts';
 import { decodeRawProfile, MAX_HEADER_LENGTH, maxRawProfileText, readRawProfileHeader } from './raw-profile.ts';
 import { MAX_XMP_LENGTH } from './xmp.ts';
 
@@ -56,7 +57,7 @@ const PARAMETERS_PROBE = 1024;
  */
 const MAX_COMPRESSED_PARAMETERS = 32;
 
-/** Most bytes read of a general text chunk or an AIGC label: enough to inflate the cap from data that barely compresses. */
+/** Most bytes read of a general text chunk, an XMP property or an AIGC label: enough to inflate the cap from data that barely compresses. */
 const FIELD_PROBE = 2 * MAX_FIELD_LENGTH + KEYWORD_PROBE;
 
 /**
@@ -222,6 +223,15 @@ async function readText(
     } else {
       payloads.skippedTexts.push({ container: 'png_text', field });
     }
+    return;
+  }
+
+  const property = PNG_PROPERTIES.get(keyword);
+  if (property) {
+    if (!payloads.admitFreeText('png_property', property.field)) return;
+    const text = await readFieldText(file, chunk);
+    if (text && !text.isTruncated) payloads.pngProperties.push({ property, text: text.bytes });
+    else payloads.skippedTexts.push({ container: 'png_property', field: property.field });
     return;
   }
 

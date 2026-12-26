@@ -425,3 +425,70 @@ test.each([
 
   expect(await detect(png(profile, next))).toMatchObject({ tool: 'GIMP', error_reason: reason });
 });
+
+const property = (keyword: string, text: Data): Buffer<ArrayBuffer> => chunk('tEXt', `${keyword}\0`, text);
+
+test('a property chunk is compared trimmed and whole, and read as Latin-1 when it is not UTF-8', async () => {
+  const sourceType = (text: string) => property('Iptc4xmpExt:DigitalSourceType', text);
+  const long = 'x'.repeat(2 * KIB);
+  const { signals, ai_tools } = await detect(
+    png(
+      ...[' \xe9', '\xc3\xa9\n', `${long}1`, `${long}2`].map(sourceType),
+      property('tiff:Software', `Grok ${long}1`),
+      property('tiff:Software', `Grok ${long}2`),
+      property('Iptc4xmpExt:AISystemUsed', 'Grok, DALL\xb7E'),
+      // White space at the end does not hide that the last character of a free text is cut.
+      property('photoshop:Headline', 'Midjourney\xc3 '),
+    ),
+  );
+
+  expect(signals.flatMap(({ kind, value }) => (kind === 'digital_source_type' ? [value] : []))).toEqual([
+    '\u00e9',
+    'x'.repeat(255),
+    'x'.repeat(255),
+  ]);
+  expect(signals.filter(({ kind }) => kind === 'known_generator')).toHaveLength(2);
+  expect(ai_tools).toEqual(['DALL-E', 'Grok', 'Midjourney']);
+});
+
+test('each software property gives its Signal, and a prompt or a system version names no AI tool', async () => {
+  const { signals, ai_tools } = await detect(
+    png(
+      property('xmp:CreatorTool', 'Grok 1'),
+      property('tiff:Software', 'Grok 2'),
+      property('Iptc4xmpExt:AIPromptInformation', 'in the style of Midjourney'),
+      property('Iptc4xmpExt:AISystemVersionUsed', 'FLUX 1'),
+    ),
+  );
+
+  expect(signals.flatMap(({ kind, value }) => (kind === 'known_generator' ? [value] : []))).toEqual(['Grok 1', 'Grok 2']);
+  expect(ai_tools).toEqual(['Grok']);
+});
+
+test('property chunks come after PNG text, wherever they are in the file', async () => {
+  const phrases = ['a', 'o', 'e', 'i'].flatMap((end) => ['generat', 'creat', 'modificat'].map((verb) => `${verb}${end} con IA`));
+  const { signals, tool } = await detect(
+    png(
+      property('xmp:CreatorTool', 'NovelAI'),
+      property('photoshop:Credit', [...phrases, 'made by AI', 'made with AI', 'AI generated', 'edited with AI'].join('; ')),
+      chunk('tEXt', 'Title\0ChatGPT'),
+      chunk('tEXt', 'Comment\0', NOVELAI),
+      software('GIMP'),
+    ),
+  );
+
+  expect(tool).toBe('GIMP');
+  // Of the 16 mentions kept the title's is the first, and no Comment is NovelAI's without its own Software.
+  expect(signals.map(({ kind }) => kind)).toEqual(['known_generator', ...Array<string>(16).fill('ai_mention')]);
+  expect(signals[1]).toMatchObject({ value: 'ChatGPT', container: 'png_text' });
+});
+
+test('every property chunk counts towards the text searched in a file, whatever it holds', async () => {
+  const blank = Array<Data>(32).fill(property('Iptc4xmpExt:AIPromptInformation', Buffer.alloc(64 * KIB, ' ')));
+  const credit = chunk('tEXt', XMP_KEYWORD, packet('xmlns:p="http://ns.adobe.com/photoshop/1.0/" p:Credit="ChatGPT"'));
+
+  expect(await detect(png(...blank, credit))).toMatchObject({
+    status: 'no_marker',
+    skipped_text: [{ container: 'xmp', field: 'Credit' }],
+  });
+});
