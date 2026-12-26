@@ -435,6 +435,8 @@ test('a property chunk is compared trimmed and whole, and read as Latin-1 when i
     png(
       ...[' \xe9', '\xc3\xa9\n', `${long}1`, `${long}2`].map(sourceType),
       property('Iptc4xmpExt:AISystemUsed', 'Grok, DALL\xb7E'),
+      // White space at the end does not hide that the last character of a free text is cut.
+      property('photoshop:Headline', 'Midjourney\xc3 '),
     ),
   );
 
@@ -443,7 +445,7 @@ test('a property chunk is compared trimmed and whole, and read as Latin-1 when i
     'x'.repeat(255),
     'x'.repeat(255),
   ]);
-  expect(ai_tools).toEqual(['DALL-E', 'Grok']);
+  expect(ai_tools).toEqual(['DALL-E', 'Grok', 'Midjourney']);
 });
 
 test('property chunks come after PNG text, wherever they are in the file', async () => {
@@ -452,8 +454,6 @@ test('property chunks come after PNG text, wherever they are in the file', async
     png(
       property('xmp:CreatorTool', 'NovelAI'),
       property('photoshop:Credit', [...phrases, 'made by AI', 'made with AI', 'AI generated', 'edited with AI'].join('; ')),
-      // White space at the end does not hide that the last character is cut.
-      property('photoshop:Headline', 'Midjourney\xc3 '),
       chunk('tEXt', 'Title\0ChatGPT'),
       chunk('tEXt', 'Comment\0', NOVELAI),
       software('GIMP'),
