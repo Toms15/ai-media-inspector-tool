@@ -1,8 +1,32 @@
-import type { DetectedStatus, ErrorReason } from '@ai-media-inspector/core';
+import type {
+  C2paProvenance,
+  Confidence,
+  Container,
+  DetectedStatus,
+  ErrorReason,
+  Scope,
+  SignalKind,
+  SignatureState,
+} from '@ai-media-inspector/core';
 import type { Reading } from './reading.ts';
 
 /** The languages every text exists in. */
 export type Language = 'en' | 'it';
+
+/** The names of the CSV's columns, in their order. */
+export type CsvColumns = readonly [
+  file: string,
+  status: string,
+  statusCode: string,
+  error: string,
+  iptc: string,
+  c2pa: string,
+  signature: string,
+  aiTool: string,
+  decidingSignal: string,
+  confidence: string,
+  rulesVersion: string,
+];
 
 /** Every user-facing text. A key missing in one language fails the typecheck. */
 export interface Texts {
@@ -20,9 +44,27 @@ export interface Texts {
   readonly folderNotRead: string;
   readonly foldersNotRead: string;
   readonly rulesVersion: (version: string) => string;
+  readonly signalKinds: Readonly<Record<SignalKind, string>>;
+  /** `png_property` is named before the core has it: it comes with #63. */
+  readonly containers: Readonly<Record<Container | 'png_property', string>>;
+  readonly scopes: Readonly<Record<Scope, string>>;
+  readonly confidences: Readonly<Record<Confidence, string>>;
+  readonly signatures: Readonly<Record<SignatureState, string>>;
+  /** Which provenance metadata a file has, never that it declares AI. */
+  readonly provenance: {
+    readonly iptcPresent: string;
+    readonly c2pa: Readonly<Record<Exclude<C2paProvenance['presence'], 'none'>, string>>;
+    readonly c2paUnreadable: string;
+    readonly noneFound: string;
+    readonly notKnown: string;
+  };
+  readonly csvColumns: CsvColumns;
   /** What only the command says. */
   readonly command: {
     readonly usage: string;
+    /** What `--help` says after the usage. */
+    readonly help: string;
+    readonly jsonOrCsv: string;
     readonly unknownOption: (option: string) => string;
     readonly notFound: (path: string) => string;
     readonly notFileOrFolder: (path: string) => string;
@@ -58,8 +100,9 @@ export interface Texts {
 }
 
 /*
- * Statuses, warnings and, where it has one, error reasons are the plugin's own
- * words (its Wording, ErrorText and HowItWorksPage, and its Italian translation).
+ * Statuses, warnings, the words of the CSV and, where it has one, error reasons
+ * are the plugin's own (its Wording, ScanPage, ErrorText and HowItWorksPage, and
+ * its Italian translation).
  */
 
 const en: Texts = {
@@ -93,8 +136,68 @@ const en: Texts = {
   folderNotRead: 'Folder not read',
   foldersNotRead: 'Folders that could not be read, whose images are not counted',
   rulesVersion: (version) => `Rules version: ${version}`,
+  signalKinds: {
+    digital_source_type: 'Digital Source Type',
+    aigc_label: 'AIGC label',
+    generation_parameters: 'Generation parameters',
+    iptc_ai_field: 'IPTC AI field',
+    known_generator: 'Known generator name',
+    ai_mention: 'AI mention in free text',
+    iptc_ai_information: 'IPTC AI field (information only)',
+    ai_disclosure: 'C2PA AI disclosure (information only)',
+    declared_watermark: 'Watermark declared in the Content Credentials (information only)',
+  },
+  containers: {
+    xmp: 'XMP',
+    exif: 'EXIF',
+    iptc: 'IPTC',
+    c2pa: 'C2PA manifest',
+    png_text: 'PNG text chunk',
+    png_property: 'PNG property chunk',
+    jpeg_comment: 'JPEG comment',
+  },
+  scopes: {
+    active: 'This file',
+    parent_of: 'Ingredient: the file is an edit of it',
+    component_of: 'Ingredient: placed into the file',
+    ingredient: 'Ingredient: relationship unknown',
+  },
+  confidences: { high: 'High', medium: 'Medium', low: 'Low' },
+  signatures: {
+    unsigned: 'No signature',
+    not_verified: 'Not verified',
+    valid: 'Valid',
+    untrusted: 'Valid, issuer not verified',
+    invalid: 'Invalid',
+  },
+  provenance: {
+    iptcPresent: 'Present',
+    c2pa: {
+      embedded: 'Present (provenance information, not a sign of AI by itself)',
+      remote_reference: 'Reference to a remote manifest, not retrieved or verified',
+    },
+    c2paUnreadable: 'Present, not readable',
+    noneFound: 'None found',
+    notKnown: 'Not known',
+  },
+  csvColumns: [
+    ...(['File', 'Status', 'Status code', 'Error', 'IPTC', 'C2PA'] as const),
+    ...(['Signature', 'AI tool', 'Deciding signal', 'Confidence', 'Rules version'] as const),
+  ],
   command: {
-    usage: 'Usage: aimi scan [--all] <file or folder>...',
+    usage: 'Usage: aimi scan [--all] [--json | --csv] <file or folder>...',
+    help: `\
+Finds the AI-generation markers that image files declare in their metadata.
+
+Options:
+  --all   List every image, and not only those that need a look
+  --json  Print every image as JSON, for scripts: the same in every language
+  --csv   Print every image as CSV, for a spreadsheet
+  --help  Show this help
+
+With --json and --csv, warnings go to standard error. To save the Report:
+  aimi scan --csv photos > report.csv`,
+    jsonOrCsv: 'Use either --json or --csv, not both.',
     unknownOption: (option) => `Unknown option: ${option}`,
     notFound: (path) => `Not found: ${path}`,
     notFileOrFolder: (path) => `Not a file or a folder: ${path}`,
@@ -158,8 +261,68 @@ const it: Texts = {
   folderNotRead: 'Cartella non letta',
   foldersNotRead: 'Cartelle che non è stato possibile leggere, le cui immagini non sono contate',
   rulesVersion: (version) => `Versione delle regole: ${version}`,
+  signalKinds: {
+    digital_source_type: 'Digital Source Type',
+    aigc_label: 'Etichetta AIGC',
+    generation_parameters: 'Parametri di generazione',
+    iptc_ai_field: 'Campo IA IPTC',
+    known_generator: 'Nome di un generatore noto',
+    ai_mention: 'Menzione dell’IA nel testo libero',
+    iptc_ai_information: 'Campo IA IPTC (solo informativo)',
+    ai_disclosure: 'Dichiarazione IA C2PA (solo informativa)',
+    declared_watermark: 'Watermark dichiarato nelle Content Credentials (solo informativo)',
+  },
+  containers: {
+    xmp: 'XMP',
+    exif: 'EXIF',
+    iptc: 'IPTC',
+    c2pa: 'Manifest C2PA',
+    png_text: 'Chunk di testo PNG',
+    png_property: 'Chunk di proprietà PNG',
+    jpeg_comment: 'Commento JPEG',
+  },
+  scopes: {
+    active: 'Questo file',
+    parent_of: 'Ingrediente: il file ne è una modifica',
+    component_of: 'Ingrediente: inserito nel file',
+    ingredient: 'Ingrediente: relazione sconosciuta',
+  },
+  confidences: { high: 'Alta', medium: 'Media', low: 'Bassa' },
+  signatures: {
+    unsigned: 'Nessuna firma',
+    not_verified: 'Non verificata',
+    valid: 'Valida',
+    untrusted: 'Valida, emittente non verificato',
+    invalid: 'Non valida',
+  },
+  provenance: {
+    iptcPresent: 'Presente',
+    c2pa: {
+      embedded: 'Presente (informazione sulla provenienza, da sola non indica IA)',
+      remote_reference: 'Riferimento a un manifest remoto, non recuperato né verificato',
+    },
+    c2paUnreadable: 'Presente, non leggibile',
+    noneFound: 'Nessuno trovato',
+    notKnown: 'Non noto',
+  },
+  csvColumns: [
+    ...(['File', 'Stato', 'Codice stato', 'Errore', 'IPTC', 'C2PA'] as const),
+    ...(['Firma', 'Strumento IA', 'Segnale decisivo', 'Affidabilità', 'Versione delle regole'] as const),
+  ],
   command: {
-    usage: 'Uso: aimi scan [--all] <file o cartella>...',
+    usage: 'Uso: aimi scan [--all] [--json | --csv] <file o cartella>...',
+    help: `\
+Trova i marcatori di generazione con IA che i file immagine dichiarano nei metadati.
+
+Opzioni:
+  --all   Elenca tutte le immagini, non solo quelle da guardare
+  --json  Scrive tutte le immagini in JSON, per gli script: uguale in ogni lingua
+  --csv   Scrive tutte le immagini in CSV, per un foglio di calcolo
+  --help  Mostra questo aiuto
+
+Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
+  aimi scan --csv foto > report.csv`,
+    jsonOrCsv: 'Usa --json oppure --csv, non entrambi.',
     unknownOption: (option) => `Opzione sconosciuta: ${option}`,
     notFound: (path) => `Non trovato: ${path}`,
     notFileOrFolder: (path) => `Non è un file né una cartella: ${path}`,

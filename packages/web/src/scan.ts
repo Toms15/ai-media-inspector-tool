@@ -1,9 +1,8 @@
-import { detect } from '@ai-media-inspector/core';
+import { detect, UNREADABLE } from '@ai-media-inspector/core';
 import {
   countStatus,
   isIgnored,
   NO_IMAGES,
-  UNREADABLE,
   type Reading,
   type StatusCounts,
 } from '@ai-media-inspector/report';

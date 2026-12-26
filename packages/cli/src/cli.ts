@@ -2,7 +2,9 @@
 import { parseArgs } from 'node:util';
 import { languageOf, printable, TEXTS } from '@ai-media-inspector/report';
 import { lookUp } from './files.ts';
+import { csvFormat, jsonFormat, textFormat } from './formats.ts';
 import { scan } from './scan.ts';
+import { print } from './terminal.ts';
 
 /** The exit codes. 0 never means "no AI". */
 const EXIT = {
@@ -23,21 +25,30 @@ const { LC_ALL, LC_MESSAGES, LANG } = process.env;
 const locale = LC_ALL || LC_MESSAGES || LANG || Intl.DateTimeFormat().resolvedOptions().locale;
 const texts = TEXTS[languageOf(locale)];
 
+/** The options, none of which takes a value. */
+const OPTIONS = { all: { type: 'boolean' }, json: { type: 'boolean' }, csv: { type: 'boolean' }, help: { type: 'boolean' } } as const;
+
 /** Runs the command and gives its exit code. */
 async function main(args: string[]): Promise<number> {
   // Not strict: parseArgs would word its errors in English only.
   const { values, positionals, tokens } = parseArgs({
     args,
-    options: { all: { type: 'boolean' } },
+    options: OPTIONS,
     allowPositionals: true,
     strict: false,
     tokens: true,
   });
   for (const token of tokens) {
-    if (token.kind !== 'option' || (token.name === 'all' && token.value === undefined)) continue;
+    if (token.kind !== 'option' || (Object.hasOwn(OPTIONS, token.name) && token.value === undefined)) continue;
     const value = token.value === undefined ? '' : `=${token.value}`;
     return usageError(texts.command.unknownOption(token.rawName + value));
   }
+
+  if (values.help === true) {
+    await print(`${texts.command.usage}\n\n${texts.command.help}\n\n${texts.noMarkerWarning}\n`);
+    return EXIT.nothingToLookAt;
+  }
+  if (values.json === true && values.csv === true) return usageError(texts.command.jsonOrCsv);
 
   const [command, ...paths] = positionals;
   if (command !== 'scan' || paths.length === 0) return usageError();
@@ -51,7 +62,9 @@ async function main(args: string[]): Promise<number> {
   });
   if (mistakes.length > 0) return usageError(...mistakes);
 
-  const outcome = await scan(named, { texts, all: values.all === true, signal: interruption() });
+  const format =
+    values.json === true ? jsonFormat(texts) : values.csv === true ? csvFormat(texts) : textFormat(texts, values.all === true);
+  const outcome = await scan(named, format, interruption());
   if (outcome.isPartial) return EXIT.interrupted;
   return outcome.needsALook ? EXIT.needsALook : EXIT.nothingToLookAt;
 }

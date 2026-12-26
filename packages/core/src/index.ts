@@ -1,4 +1,4 @@
-export { detect, RULES_VERSION } from './detection/detect.ts';
+export { detect, DETECTOR_VERSION, RULES_VERSION, UNREADABLE } from './detection/detect.ts';
 export type { C2paProvenance, DetectionResult, SkippedText } from './domain/detection-result.ts';
 export type { Signal } from './domain/signal.ts';
 export { applySignatureOutcome, type SignatureOutcome } from './domain/signature.ts';

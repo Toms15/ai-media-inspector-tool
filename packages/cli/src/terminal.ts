@@ -1,6 +1,6 @@
 import { once } from 'node:events';
 
-/** Prints lines to stdout, and waits when its reader is slower than the Scan. */
-export async function print(lines: string): Promise<void> {
-  if (!process.stdout.write(`${lines}\n`)) await once(process.stdout, 'drain');
+/** Prints to stdout, and waits when its reader is slower than the Scan. */
+export async function print(text: string): Promise<void> {
+  if (text !== '' && !process.stdout.write(text)) await once(process.stdout, 'drain');
 }
