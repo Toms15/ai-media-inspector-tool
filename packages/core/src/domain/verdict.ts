@@ -2,7 +2,8 @@ import { classifyDigitalSourceType } from './digital-source-type.ts';
 import type { Signal } from './signal.ts';
 import type { Confidence, SignatureState } from './vocabulary.ts';
 
-type AiStatus = 'generated' | 'edited' | 'review';
+/** The statuses an AI Signal can give. */
+export type AiStatus = 'generated' | 'edited' | 'review';
 
 /** The status drawn from a file's Signals, with the Signal that decided it. */
 export type Verdict =
@@ -81,6 +82,23 @@ function ingredientIndication(signal: Signal, own: Indication, ingredientFailure
   return { step, status: 'review', cap: 'low' };
 }
 
+/** What one Signal gives, or null when it is no AI Signal or does not count, as in a manifest with an `invalid` signature. */
+function indicationOf(signal: Signal, signatureState: SignatureState, ingredientFailure: boolean): Indication | null {
+  if (signatureState === 'invalid' && signal.container === 'c2pa') return null;
+
+  const own = ownIndication(signal);
+  return !own || signal.scope === 'active' ? own : ingredientIndication(signal, own, ingredientFailure);
+}
+
+/** The status one Signal gives on its own, or null when it does not indicate AI, which never means "not AI", or does not count. */
+export function indicatedStatus(
+  signal: Signal,
+  signatureState: SignatureState,
+  ingredientFailure = false,
+): AiStatus | null {
+  return indicationOf(signal, signatureState, ingredientFailure)?.status ?? null;
+}
+
 function outranks(candidate: Indication, best: Indication): boolean {
   if (candidate.step !== best.step) return LADDER.indexOf(candidate.step) > LADDER.indexOf(best.step);
   return STRENGTH[candidate.status] > STRENGTH[best.status];
@@ -101,13 +119,8 @@ export function deriveVerdict(
   let best: (Indication & { readonly signal: Signal }) | null = null;
 
   for (const signal of signals) {
-    if (invalid && signal.container === 'c2pa') continue;
-
-    const own = ownIndication(signal);
-    if (!own) continue;
-
-    const indication = signal.scope === 'active' ? own : ingredientIndication(signal, own, ingredientFailure);
-    if (!best || outranks(indication, best)) best = { ...indication, signal };
+    const indication = indicationOf(signal, signatureState, ingredientFailure);
+    if (indication && (!best || outranks(indication, best))) best = { ...indication, signal };
   }
 
   if (invalid && (!best || best.status === 'review')) {
