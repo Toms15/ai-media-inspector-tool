@@ -276,13 +276,14 @@ test.concurrent('--json gives the core\'s result for every file, the same in eve
 });
 
 const CSV_IMAGES = {
-  '=1+"1",\u001b.jpg': 'jpeg/iptc-ai-system-tool.jpg',
+  '\tplain.jpg': NO_MARKER,
+  ' =1+"1",\u001b.jpg': 'jpeg/iptc-ai-system-tool.jpg',
+  'animation.gif': GIF,
   'cut.jpg': 'jpeg/partial-read-xmp-kept.jpg',
   'damaged.jpg': DAMAGED,
   'ingredient.png': 'png/c2pa-ingredient-parent-of.png',
-  'plain.jpg': NO_MARKER,
   'remote.jpg': 'jpeg/remote-reference.jpg',
-  'skipped.webp': 'webp/mention-unreadable-exif.webp',
+  'skipped.png': 'png/mention-unreadable-text.png',
   'unreadable.webp': 'webp/c2pa-brotli-alone.webp',
 };
 
@@ -301,23 +302,24 @@ test.concurrent('--csv has the words of the plugin, a line for every file, and n
   expect(english).toMatchObject({ code: 1, stderr: '' });
   expect(english.stdout.split('\r\n')).toEqual([
     '\uFEFF"File","Status","Status code","Error","IPTC","C2PA","Signature","AI tool","Deciding signal","Confidence","Rules version"',
-    `"'=1+""1"",\u001b.jpg","Needs review","review","","None found","None found","No signature","ChatGPT, DALL-E, Google Gemini","IPTC AI field · XMP · This file","Low","1.1"`,
+    `"'\tplain.jpg","No marker found","no_marker","","None found","None found","No signature","None found","","","1.1"`,
+    `"' =1+""1"",\u001b.jpg","Needs review","review","","None found","None found","No signature","ChatGPT, DALL-E, Google Gemini","IPTC AI field · XMP · This file","Low","1.1"`,
+    '"animation.gif","Unsupported format","unsupported","","Not known","Not known","Not known","Not known","","","1.1"',
     '"cut.jpg","Generated with AI","generated","Partial read: The EXIF metadata is corrupt.","Present","Not known","Not known","Not known","Digital Source Type · XMP · This file","High","1.1"',
     '"damaged.jpg","Analysis error","error","The XMP metadata is corrupt.","Not known","Not known","Not known","Not known","","","1.1"',
     `"ingredient.png","Generated with AI","generated","","None found","${c2pa}","Not verified","None found","${parent}","Medium","1.1"`,
-    '"plain.jpg","No marker found","no_marker","","None found","None found","No signature","None found","","","1.1"',
     `"remote.jpg","No marker found","no_marker","","None found","${remote}","Not verified","None found","","","1.1"`,
-    '"skipped.webp","Needs review","review","","None found","None found","No signature","ChatGPT","AI mention in free text · EXIF · This file","Low","1.1"',
+    '"skipped.png","No marker found","no_marker","","None found","None found","No signature","Not known","","","1.1"',
     '"unreadable.webp","No marker found","no_marker","","None found","Present, not readable","Not verified","Not known","","","1.1"',
     '',
   ]);
 
   const lines = italian.stdout.split('\r\n');
-  expect(lines).toHaveLength(10);
+  expect(lines).toHaveLength(11);
   expect(lines[0]).toBe(
     '\uFEFF"File","Stato","Codice stato","Errore","IPTC","C2PA","Firma","Strumento IA","Segnale decisivo","Affidabilità","Versione delle regole"',
   );
-  expect(lines[2]).toBe(
+  expect(lines[4]).toBe(
     '"cut.jpg","Generata con IA","generated","Lettura parziale: I metadati EXIF sono danneggiati.","Presente","Non noto","Non noto","Non noto","Digital Source Type · XMP · Questo file","Alta","1.1"',
   );
 });

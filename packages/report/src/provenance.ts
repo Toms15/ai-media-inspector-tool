@@ -18,7 +18,7 @@ export function hasIptc({ signals }: DetectionResult): boolean {
 
 /** Whether a file was read in full, so that what was not found can be called absent. */
 export function isReadInFull({ status, error }: DetectionResult): boolean {
-  return error === null && status !== 'unsupported' && status !== 'error';
+  return error === null && status !== 'unsupported';
 }
 
 /** What decided the status: null when the Signals do not give it, as with an `error`. */
