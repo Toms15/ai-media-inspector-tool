@@ -4,6 +4,7 @@ import type { Scope } from '../domain/vocabulary.ts';
 import { latin1Bytes, latin1Text } from './bytes.ts';
 import { decodeCbor, type Decoded, type DecodedMap, MAX_ITEMS } from './cbor.ts';
 import { Damage } from './damage.ts';
+import { DeclaredWatermarks } from './declared-watermarks.ts';
 import { type Content, type Manifest, splitStore } from './jumbf.ts';
 import { hasMoreItems, parseStrictJson, strictUtf8 } from './strict-json.ts';
 
@@ -13,6 +14,15 @@ const MAX_CHAIN = 8;
 /** Most distinct Signals of one store. More are Damage: dropping one could change the status. */
 const MAX_SIGNALS = 64;
 
+/**
+ * Most actions of the active manifest read for a software agent. The rest are
+ * ignored and no Damage: long edit histories are legitimate.
+ */
+const MAX_AGENT_ACTIONS = 64;
+
+/** Most soft bindings of the active manifest read. More are no Damage: a watermark is information only. */
+const MAX_SOFT_BINDINGS = 16;
+
 /** Deepest nesting of arrays and objects in a JSON assertion. The plugin's 32 also counts the values in them. */
 const MAX_JSON_NESTING = 31;
 
@@ -21,7 +31,12 @@ const MAX_VALUE_LENGTH = 1024;
 
 const ACTIONS: readonly string[] = ['c2pa.actions', 'c2pa.actions.v2'];
 const INGREDIENTS: readonly string[] = ['c2pa.ingredient', 'c2pa.ingredient.v2', 'c2pa.ingredient.v3'];
-const AI_DISCLOSURES: readonly string[] = ['c2pa.ai-disclosure', 'c2pa.ai-disclosure.ingredient'];
+const SOFT_BINDING = 'c2pa.soft-binding';
+const AI_DISCLOSURE = 'c2pa.ai-disclosure';
+const INGREDIENT_AI_DISCLOSURE = 'c2pa.ai-disclosure.ingredient';
+
+/** The only fields of an AI disclosure that are kept. */
+const DISCLOSED_FIELDS: readonly string[] = ['modelType', 'humanOversightLevel'];
 
 const RELATIONSHIPS: ReadonlyMap<unknown, Scope> = new Map([
   ['parentOf', 'parent_of'],
@@ -31,8 +46,10 @@ const RELATIONSHIPS: ReadonlyMap<unknown, Scope> = new Map([
 /** The parts of a manifest store the detector uses. */
 export interface C2paFacts {
   readonly signals: readonly Signal[];
-  /** The claim generator of the active manifest. */
-  readonly generator: string | null;
+  /** The software the active manifest names, each once: its claim generator, then the software agents of its actions. */
+  readonly software: ReadonlySet<string>;
+  /** The algorithm of each watermark the active manifest declares, empty for one it does not name. */
+  readonly watermarks: ReadonlySet<string>;
   /** Whether every manifest could be read: a compressed one cannot. */
   readonly isReadable: boolean;
 }
@@ -49,27 +66,46 @@ export function parseC2pa(store: Uint8Array): C2paFacts {
   const manifests = splitStore(store);
   const isReadable = !manifests.some(({ isCompressed }) => isCompressed);
   const active = manifests.at(-1);
-  if (!active || active.isCompressed) return { signals: [], generator: null, isReadable };
+  if (!active || active.isCompressed) return { signals: [], software: new Set(), watermarks: new Set(), isReadable };
 
   const byLabel = new Map<string, Manifest | null>();
   // A label two manifests share points to neither.
   for (const manifest of manifests) byLabel.set(manifest.label, byLabel.has(manifest.label) ? null : manifest);
 
   const signals = new Map<string, Signal>();
-  const addSourceType = (value: string, scope: Scope): void => {
-    const signal = createSignal('digital_source_type', keptText(value), 'c2pa', 'high', scope);
-    signals.set([signal.kind, scope, signal.value].join('\0'), signal);
+  const addSignal = (signal: Signal): void => {
+    signals.set([signal.kind, signal.scope, signal.value].join('\0'), signal);
     if (signals.size > MAX_SIGNALS) throw new Damage('over_limit');
+  };
+  const addSourceType = (value: string, scope: Scope): void =>
+    addSignal(createSignal('digital_source_type', keptText(value), 'c2pa', 'high', scope));
+
+  const agents = new Set<string>();
+  const watermarks = new DeclaredWatermarks();
+  let agentActions = 0;
+  let softBindings = 0;
+
+  const readActiveActions = (actions: readonly Decoded[]): void => {
+    for (const action of actions) {
+      watermarks.readAction(field(action, 'action'));
+      const agent = ++agentActions > MAX_AGENT_ACTIONS ? null : softwareAgent(action);
+      if (agent !== null) agents.add(agent);
+    }
   };
 
   const readOwnAssertions = (manifest: Manifest, scope: Scope): void => {
     for (const { label, content } of manifest.assertions) {
       const name = baseLabel(label);
       if (ACTIONS.includes(name)) {
-        for (const value of actionSourceTypes(decode(content))) addSourceType(value, scope);
-      } else if (AI_DISCLOSURES.includes(name)) {
-        // Its Signal is #26's, but a damaged one already is damage.
-        decode(content);
+        const assertion = decode(content);
+        const actions = maps(field(assertion, 'actions'));
+        for (const value of actionSourceTypes(actions, maps(field(assertion, 'templates')))) addSourceType(value, scope);
+        if (scope === 'active') readActiveActions(actions);
+      } else if (name === SOFT_BINDING && scope === 'active') {
+        watermarks.readSoftBinding(++softBindings > MAX_SOFT_BINDINGS ? null : softBindingAlgorithm(content));
+      } else if (name === AI_DISCLOSURE || name === INGREDIENT_AI_DISCLOSURE) {
+        const about = name === AI_DISCLOSURE ? scope : 'ingredient';
+        addSignal(createSignal('ai_disclosure', disclosedText(decode(content)), 'c2pa', 'low', about));
       }
     }
   };
@@ -98,7 +134,9 @@ export function parseC2pa(store: Uint8Array): C2paFacts {
     if (!visited.has(manifest)) readOwnAssertions(manifest, 'ingredient');
   }
 
-  return { signals: [...signals.values()], generator: claimGenerator(active.claim), isReadable };
+  const generator = claimGenerator(active.claim);
+  const software = new Set(generator === null ? agents : [generator, ...agents]);
+  return { signals: [...signals.values()], software, watermarks: watermarks.algorithms, isReadable };
 }
 
 /** An assertion label without its instance number, as in `c2pa.actions__2`. */
@@ -144,19 +182,19 @@ function combineScopes(outer: Scope, relationship: Decoded): Scope {
  * The distinct Digital Source Types of the actions: an action's own, else the
  * one of the last template with its name, else of the last one named `*`.
  */
-function actionSourceTypes(assertion: Decoded): ReadonlySet<string> {
-  const templates = new Map<string, string>();
-  for (const template of maps(field(assertion, 'templates'))) {
+function actionSourceTypes(actions: readonly Decoded[], templates: readonly Decoded[]): ReadonlySet<string> {
+  const defaults = new Map<string, string>();
+  for (const template of templates) {
     const name = field(template, 'action');
     const value = field(template, 'digitalSourceType');
-    if (typeof name === 'string' && typeof value === 'string') templates.set(name, value);
+    if (typeof name === 'string' && typeof value === 'string') defaults.set(name, value);
   }
 
   const values = new Set<string>();
-  for (const action of maps(field(assertion, 'actions'))) {
+  for (const action of actions) {
     const name = field(action, 'action');
     const value =
-      field(action, 'digitalSourceType') ?? templates.get(typeof name === 'string' ? name : '') ?? templates.get('*');
+      field(action, 'digitalSourceType') ?? defaults.get(typeof name === 'string' ? name : '') ?? defaults.get('*');
     if (typeof value === 'string') values.add(value);
   }
   return values;
@@ -178,11 +216,42 @@ function claimGenerator(claim: Content | null): string | null {
   if (typeof generator === 'string' && trimAscii(generator) !== '') return keptText(trimAscii(generator));
 
   const listed = field(map, 'claim_generator_info');
-  const info = Array.isArray(listed) ? (listed[0] ?? null) : listed;
+  return nameAndVersion(Array.isArray(listed) ? (listed[0] ?? null) : listed);
+}
+
+/** The software an action says it was done with: in one string (v1), or as a name and maybe a version (v2). */
+function softwareAgent(action: Decoded): string | null {
+  const agent = field(action, 'softwareAgent');
+  if (typeof agent !== 'string') return nameAndVersion(agent);
+  return keptText(trimAscii(agent)) || null;
+}
+
+/** The name in a map that describes a software, with its version when it has one; null without a name. */
+function nameAndVersion(info: Decoded): string | null {
   const name = field(info, 'name');
   if (typeof name !== 'string' || trimAscii(name) === '') return null;
   const version = field(info, 'version');
   return keptText(trimAscii(typeof version === 'string' ? `${name} ${version}` : name));
+}
+
+/** The algorithm a soft binding names; null when it names none or is damaged, which is no Damage for information only. */
+function softBindingAlgorithm(content: Content): Decoded {
+  try {
+    return field(decode(content), 'alg');
+  } catch (error) {
+    if (error instanceof Damage) return null;
+    throw error;
+  }
+}
+
+/** What an AI disclosure says of the model and of human oversight, or only that there is one. */
+function disclosedText(disclosure: Decoded): string {
+  const parts: string[] = [];
+  for (const key of DISCLOSED_FIELDS) {
+    const value = field(disclosure, key);
+    if (typeof value === 'string') parts.push(`${key}: ${value}`);
+  }
+  return keptText(parts.join('; ')) || 'present';
 }
 
 /** The start of a decoded string, as text. It is cut first: the same long string can be used many times. */

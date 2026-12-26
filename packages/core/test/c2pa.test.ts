@@ -268,12 +268,14 @@ test.each([
   ['tags nested past their cap', nested(17, '\xc1', '\0'), 'over_limit'],
   ['too many items', head(4, 65_536) + '\0'.repeat(65_536), 'over_limit'],
 ])('CBOR with %s is damage', async (_problem, cbor, reason) => {
-  // Also in an assertion whose own Signal is not read yet.
+  // Also in an assertion that is information only.
   for (const label of ['c2pa.actions', 'c2pa.ai-disclosure']) {
     expect(await detectManifest([actions(GENERATED), cborAssertion(label, cbor)])).toMatchObject(damagedBy(reason));
   }
-  // An assertion that is not used is not decoded.
-  expect(await detectManifest([actions(GENERATED), cborAssertion('c2pa.metadata', cbor)])).toMatchObject(READ);
+  // But not in a soft binding, nor in an assertion that is not used.
+  for (const label of ['c2pa.soft-binding', 'c2pa.metadata']) {
+    expect(await detectManifest([actions(GENERATED), cborAssertion(label, cbor)])).toMatchObject(READ);
+  }
 });
 
 test('the first of a repeated CBOR key that is text counts, and the last of a JSON one', async () => {
@@ -392,12 +394,114 @@ test.each([
   expect(await detectManifest([actions(CAMERA)], claims)).toMatchObject({ status: 'no_marker', tool, error: null });
 });
 
+/** Actions with nothing but a software agent, already encoded. */
+const agents = (...values: string[]): string =>
+  cborAssertion('c2pa.actions', map({ actions: list(...values.map((value) => map({ softwareAgent: value }))) }));
+
+test.each([
+  ['a string', text(' Grok 2\0'), 'Grok 2'],
+  ['a name and a version', map({ name: text(' Grok'), version: text('2 ') }), 'Grok 2'],
+  ['a name whose version is not text', map({ name: text('Grok'), version: '\x02' }), 'Grok'],
+  ['a blank string', text(' \0'), null],
+  ['a blank name and a version', map({ name: text(' '), version: text('Grok') }), null],
+  ['a list of names', list(map({ name: text('Grok') })), null],
+])('the software agent of an action can be %s', async (_form, agent, value) => {
+  const signals = value === null ? [] : [{ kind: 'known_generator', value, container: 'c2pa', confidence: 'low', scope: 'active' }];
+
+  expect(await detectManifest([agents(agent)])).toMatchObject({ signals, tool: value, error: null });
+});
+
+test('software agents are cut to 1,024 bytes, and those that differ only past them are one', async () => {
+  const start = `${'x'.repeat(1019)} Grok`;
+  const { signals } = await detectManifest([agents(text(`${start}a`), text(`${start}b`))]);
+
+  expect(signals).toHaveLength(1);
+});
+
+test('the claim generator comes before the software agents, and a value they share gives one Signal', async () => {
+  const { signals, tool } = await detectManifest([agents(text('Kling'), text('Grok'))], claim(map({ claim_generator: text('Grok') })));
+
+  expect(tool).toBe('Grok');
+  expect(signals.map(({ value }) => value)).toEqual(['Grok', 'Kling']);
+});
+
+const watermarked = (...names: string[]): string =>
+  cborAssertion('c2pa.actions.v2', map({ actions: list(...names.map((name) => map({ action: text(name) }))) }));
+const softBindings = (...algorithms: string[]): string[] =>
+  algorithms.map((algorithm, index) => cborAssertion(`c2pa.soft-binding__${index}`, map({ alg: text(algorithm) })));
+
+test('the first 64 actions of all the assertions are read for an agent, and every one for a watermark', async () => {
+  // An action without an agent counts too, and a blank agent does not hide the next one.
+  const none = many(31, () => '\xf6');
+  const { signals, tool } = await detectManifest([
+    agents(text(' '), ...none),
+    agents(...none, text('Grok'), text('Kling')),
+    watermarked('c2pa.edited', 'c2pa.watermarked.unbound'),
+  ]);
+
+  expect(tool).toBe('Grok');
+  expect(signals.map(({ value }) => value)).toEqual(['Grok', '']);
+});
+
+const LISTED = 'com.adobe.trustmark.P';
+const UNLISTED = `com.example.${'x'.repeat(88)}`;
+
+test.each([
+  ['a listed algorithm and an unbound watermark are two', ['c2pa.watermarked.unbound', 'c2pa.edited'], [LISTED], [LISTED, '']],
+  ['every listed algorithm is named, and no unlisted one beside it', ['c2pa.watermarked'], [LISTED, 'es.lumatrace', UNLISTED], [LISTED, 'es.lumatrace']],
+  ['an unlisted algorithm given twice is one', ['c2pa.watermarked.bound'], [UNLISTED, UNLISTED], [UNLISTED]],
+  ['two that differ only past the cut are two', ['c2pa.watermarked.bound'], [`${UNLISTED}1`, `${UNLISTED}2`], ['']],
+  ['without a soft binding no algorithm is named', ['c2pa.watermarked.bound', 'c2pa.edited'], [], ['']],
+  ['an algorithm with a line break is not shown', ['c2pa.watermarked.bound'], ['a\nb'], ['']],
+  ['16 are read, and a fingerprint is no candidate', ['c2pa.watermarked.bound'], [...many(15, () => 'io.iscc.v0'), UNLISTED], [UNLISTED]],
+  ['a listed name in another case is not listed', ['c2pa.created'], [LISTED.toUpperCase()], []],
+])('declared watermarks: %s', async (_rule, names, algorithms, expected) => {
+  const { status, signals } = await detectManifest([watermarked(...names), ...softBindings(...algorithms)]);
+
+  expect(status).toBe('no_marker');
+  expect(signals.map(({ value }) => value)).toEqual(expected);
+});
+
+const disclosure = (fields: Record<string, string>, label = 'c2pa.ai-disclosure'): string => cborAssertion(label, map(fields));
+
+test('an AI disclosure keeps two fields that are text, and the Scope of what it is about', async () => {
+  const parent = manifest('parent', [
+    disclosure({ humanOversightLevel: text('b'), modelType: text('a') }),
+    disclosure({ modelType: '\0' }),
+    // A watermark is read only in the active manifest.
+    ...softBindings(LISTED),
+  ]);
+  const active = manifest('active', [ingredient('parentOf', 'parent'), disclosure({ modelType: text('') }, 'c2pa.ai-disclosure.ingredient')]);
+
+  expect(await scopes(parent, active)).toEqual({
+    'modelType: a; humanOversightLevel: b': 'parent_of',
+    present: 'parent_of',
+    'modelType: ': 'ingredient',
+  });
+});
+
+test('AI disclosures count towards the 64 Signals of a store, and declared watermarks do not', async () => {
+  const disclosures = (count: number) => many(count, (index) => disclosure({ modelType: text(`m${index}`) }));
+  // The same value in a Signal of another kind is one more.
+  const read = (count: number) => detectManifest([actions('modelType: m0'), ...disclosures(count), ...softBindings(LISTED)]);
+
+  expect((await read(63)).signals).toHaveLength(65);
+  expect(await read(64)).toMatchObject(damagedBy('over_limit'));
+});
+
 test('a Signal value is cut, and no other text of a manifest is kept', async () => {
   const secret = map({ action: text('SECRET'), description: text('SECRET'), digitalSourceType: text('x'.repeat(300)) });
-  const assertions = [cborAssertion('c2pa.actions', map({ actions: list(secret) })), ingredient('parentOf', 'SECRET'), jsonAssertion('SECRET', '"SECRET"')];
+  const assertions = [
+    cborAssertion('c2pa.actions', map({ actions: list(secret) })),
+    ingredient('parentOf', 'SECRET'),
+    jsonAssertion('SECRET', '"SECRET"'),
+    disclosure({ prompt: text('SECRET') }),
+    ...softBindings('SECRET with spaces'),
+    watermarked('c2pa.watermarked'),
+  ];
   const result = await detectManifest(assertions, claim(map({ instanceID: text('SECRET') })));
 
-  expect(result).toMatchObject({ signals: [{ value: 'x'.repeat(255) }], error: null });
+  expect(result).toMatchObject({ signals: [{ value: 'x'.repeat(255) }, { value: 'present' }, { value: '' }], error: null });
   expect(JSON.stringify(result)).not.toContain('SECRET');
 });
 
