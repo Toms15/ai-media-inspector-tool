@@ -20,6 +20,7 @@ const SOS = 0xda;
 const APP1 = 0xe1;
 const APP11 = 0xeb;
 const APP13 = 0xed;
+const COM = 0xfe;
 
 /** Bytes read to identify a segment before its body is read. Enough for the longest header, with its GUID. */
 const HEADER_PROBE = 75;
@@ -167,6 +168,13 @@ async function readSegment(
   payloads: MetadataPayloads,
   split: SplitMetadata,
 ): Promise<void> {
+  if (type === COM) {
+    // A segment is always shorter than the longest free text read.
+    if (payloads.admitFreeText()) {
+      payloads.freeTexts.push({ container: 'jpeg_comment', field: 'Comment', text: await file.read(start, length) });
+    }
+    return;
+  }
   if (type !== APP1 && type !== APP11 && type !== APP13) return;
 
   const probe = await file.read(start, Math.min(HEADER_PROBE, length));

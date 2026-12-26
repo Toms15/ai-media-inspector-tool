@@ -1,4 +1,4 @@
-import type { AigcLabel } from '../domain/vocabulary.ts';
+import type { AigcLabel, Container } from '../domain/vocabulary.ts';
 import { MAX_LABELS } from './aigc-label.ts';
 import type { BoundedReader } from './bounded-reader.ts';
 import { Damage } from './damage.ts';
@@ -9,8 +9,16 @@ export const MAX_TOTAL_LENGTH = 8 * 1024 * 1024;
 /** Most payloads kept from one file. */
 const MAX_PAYLOADS = 256;
 
-/** Most free texts read from one file. */
+/** Most free texts read from the PNG text and the JPEG comments of one file. */
 const MAX_FREE_TEXTS = 32;
+
+/** The raw text of a field a person may have typed in. */
+export interface FreeText {
+  readonly container: Container;
+  /** Name of the field. */
+  readonly field: string;
+  readonly text: Uint8Array;
+}
 
 /** The raw metadata a container reader lifted out of one file, before it is parsed. */
 export class MetadataPayloads {
@@ -41,12 +49,15 @@ export class MetadataPayloads {
   /** Whether a PNG `Comment` holds NovelAI's settings. They count only beside its `Software`. */
   hasNovelAiComment = false;
 
+  /** Free text of a PNG or a JPEG, at most MAX_FIELD_LENGTH bytes each. */
+  readonly freeTexts: FreeText[] = [];
+
   /** What the AIGC labels in PNG text say. Their text is not kept. */
   readonly aigcLabels: AigcLabel[] = [];
 
   #length = 0;
   #count = 0;
-  #freeTexts = 0;
+  #freeTextsRead = 0;
   #aigcLabels = 0;
 
   /**
@@ -73,7 +84,7 @@ export class MetadataPayloads {
 
   /** Whether one more free text may be read. They have a cap of their own, and more of them are no damage. */
   admitFreeText(): boolean {
-    return ++this.#freeTexts <= MAX_FREE_TEXTS;
+    return ++this.#freeTextsRead <= MAX_FREE_TEXTS;
   }
 
   /** Whether one more AIGC label may be read from PNG text. Blank and damaged ones count, and more of them are no damage. */
