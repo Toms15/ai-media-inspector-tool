@@ -52,7 +52,8 @@ export function textFormat(texts: Texts, all: boolean): Format {
       const isOnline = isC2paOnline(result);
       if (!all && !isOnline && !needsALook(result.status)) return '';
       const notes = [errorText(texts, result), isOnline ? texts.provenanceCounts.onlineFile : null];
-      // Indented, so that no file name can pass for them: every file starts its own line.
+      // Indented, so that no file name can pass for them in a terminal wide enough: a name is not split, and a long one goes on
+      // from the first column.
       const lines = notes.filter((note) => note !== null).map((note) => `${' '.repeat(labelWidth)}  ${note}\n`);
       return row(texts.statuses[result.status], path) + lines.join('');
     },

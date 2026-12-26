@@ -72,7 +72,7 @@ export interface Texts {
     /** Said under the name of each file it is true of. */
     readonly onlineFile: string;
   };
-  /** The AI tools named in most images. */
+  /** The AI tools mentioned in most images. */
   readonly toolCounts: {
     readonly title: string;
     /** It says how many are listed and in what order: that of `topTools`. */
@@ -102,6 +102,8 @@ export interface Texts {
     readonly explanations: {
       readonly remote: string;
       readonly unreadable: string;
+      /** In place of `unreadable` when what was read declares AI. */
+      readonly partlyRead: string;
       readonly notVerified: string;
       readonly aiTools: string;
       readonly skippedText: string;
@@ -268,7 +270,7 @@ const en: Texts = {
       neither: 'Neither IPTC nor C2PA',
     },
     meaning:
-      'It says the metadata is there, not that it declares AI: cameras and editing software write it too. “Neither” does not mean an image is not AI. Images not supported or not fully read are not counted there.',
+      'These counts say that the metadata is there, not that it declares AI: cameras and editing software write it too. “Neither IPTC nor C2PA” does not mean an image is not AI. Images not supported or not fully read are not counted there.',
     online: (images) =>
       `C2PA online only: ${images}. The file only points to Content Credentials kept online, which were not read and may say more: check them with a tool that reads Content Credentials online. These images are already counted above.`,
     onlineFile: 'Content Credentials only online, not read.',
@@ -276,7 +278,7 @@ const en: Texts = {
   toolCounts: {
     title: 'AI tools mentioned in the metadata',
     meaning:
-      'Up to ten of the known AI tools: those named in most images first, then by name. A name does not prove that the tool was used. An image counts once for each tool it names.',
+      'Up to ten of the known AI tools: those mentioned in most images first, then by name. A name does not prove that the tool was used. An image counts once for each tool it mentions.',
     none: 'No AI tool name was found in what was read. This does not mean that no AI was used.',
   },
   details: {
@@ -289,7 +291,7 @@ const en: Texts = {
       remoteAddress: 'Address written in the file',
       signature: 'Signature',
       software: 'Software named',
-      aiTools: 'AI tools named',
+      aiTools: 'AI tools mentioned',
       skippedText: 'Text not read',
       value: 'Value',
       means: 'Means',
@@ -310,6 +312,8 @@ const en: Texts = {
         'The file says that it has Content Credentials kept online. This tool did not read them, because it makes no network request. They may say more, for example whether AI was used: check them with a tool that reads Content Credentials online.',
       unreadable:
         'The file holds Content Credentials that this tool could not read in full. This can happen when they are compressed, damaged or in more than one store, or when the metadata is over a limit of this tool. They may say more, for example whether AI was used.',
+      partlyRead:
+        'The file holds Content Credentials that this tool could not read in full. This can happen when they are compressed, damaged or in more than one store, or when the metadata is over a limit of this tool. They may say more.',
       notVerified: 'This tool does not check the signature: what the Content Credentials say could have been altered.',
       aiTools: 'A name does not prove that the tool was used.',
       skippedText: 'It could not be read and was skipped. An AI marker in it would not be listed here.',
@@ -341,7 +345,7 @@ const en: Texts = {
       compositeSynthetic: 'Made of several elements, at least one of them from generative AI',
       composite: 'Made of several elements, which may or may not come from generative AI',
       virtualRecording: 'Live recording of a virtual event, based on generative AI, on captured elements or on both',
-      trainedAlgorithmicData: 'Data created using generative AI',
+      trainedAlgorithmicData: 'Data, not media, produced by a trained model',
     },
     values: {
       aigcGenerated: 'States generated or synthesised content',
@@ -505,7 +509,7 @@ const it: Texts = {
       neither: 'Né IPTC né C2PA',
     },
     meaning:
-      'Dice che i metadati ci sono, non che dichiarano IA: li scrivono anche fotocamere e programmi di fotoritocco. “Né IPTC né C2PA” non significa che un’immagine non sia IA. Le immagini non supportate o non lette per intero non sono contate in quella riga.',
+      'Questi conteggi dicono che i metadati ci sono, non che dichiarano IA: li scrivono anche fotocamere e programmi di fotoritocco. “Né IPTC né C2PA” non significa che un’immagine non sia IA. Le immagini non supportate o non lette per intero non sono contate in quella riga.',
     online: (images) =>
       `C2PA solo online: ${images}. Il file rimanda soltanto a Content Credentials conservate online, che non sono state lette e potrebbero dire altro: controllale con uno strumento che legge le Content Credentials online. Queste immagini sono già contate sopra.`,
     onlineFile: 'Content Credentials solo online, non lette.',
@@ -513,7 +517,7 @@ const it: Texts = {
   toolCounts: {
     title: 'Strumenti IA menzionati nei metadati',
     meaning:
-      'Fino a dieci tra gli strumenti IA conosciuti: prima quelli nominati in più immagini, poi in ordine di nome. Un nome non prova che lo strumento sia stato usato. Un’immagine conta una volta per ogni strumento che nomina.',
+      'Fino a dieci tra gli strumenti IA conosciuti: prima quelli menzionati in più immagini, poi in ordine di nome. Un nome non prova che lo strumento sia stato usato. Un’immagine conta una volta per ogni strumento che menziona.',
     none: 'In ciò che è stato letto non è stato trovato alcun nome di strumento IA. Questo non significa che non sia stata usata l’IA.',
   },
   details: {
@@ -526,7 +530,7 @@ const it: Texts = {
       remoteAddress: 'Indirizzo scritto nel file',
       signature: 'Firma',
       software: 'Software indicato',
-      aiTools: 'Strumenti IA nominati',
+      aiTools: 'Strumenti IA menzionati',
       skippedText: 'Testo non letto',
       value: 'Valore',
       means: 'Significa',
@@ -549,6 +553,8 @@ const it: Texts = {
         'Il file dice di avere Content Credentials conservate online. Questo strumento non le ha lette, perché non fa richieste di rete. Potrebbero dire altro, per esempio se è stata usata l’IA: controllale con uno strumento che legge le Content Credentials online.',
       unreadable:
         'Il file contiene Content Credentials che questo strumento non ha potuto leggere per intero. Può succedere quando sono compresse, danneggiate o in più di un archivio, oppure quando i metadati superano un limite di questo strumento. Potrebbero dire altro, per esempio se è stata usata l’IA.',
+      partlyRead:
+        'Il file contiene Content Credentials che questo strumento non ha potuto leggere per intero. Può succedere quando sono compresse, danneggiate o in più di un archivio, oppure quando i metadati superano un limite di questo strumento. Potrebbero dire altro.',
       notVerified:
         'Questo strumento non controlla la firma: ciò che dicono le Content Credentials potrebbe essere stato alterato.',
       aiTools: 'Un nome non prova che lo strumento sia stato usato.',
@@ -578,13 +584,13 @@ const it: Texts = {
         'Le Content Credentials dicono che è stato aggiunto un watermark invisibile. Questo strumento non lo cerca nei pixel e la sua presenza non significa che l’immagine sia IA: anche le fotografie possono averne uno.',
     },
     sourceTypes: {
-      trainedAlgorithmicMedia: 'Creata da un’IA generativa',
+      trainedAlgorithmicMedia: 'Creata con un’IA generativa',
       compositeWithTrainedAlgorithmicMedia: 'Modificata con un’IA generativa',
       compositeSynthetic: 'Composta da più elementi, di cui almeno uno creato da un’IA generativa',
       composite: 'Composta da più elementi, che possono venire o no da un’IA generativa',
       virtualRecording:
         'Registrazione dal vivo di un evento virtuale, basato su IA generativa, su elementi ripresi dal vero o su entrambi',
-      trainedAlgorithmicData: 'Dati creati da un’IA generativa',
+      trainedAlgorithmicData: 'Dati, non contenuti multimediali, prodotti da un modello addestrato',
     },
     values: {
       aigcGenerated: 'Dichiara un contenuto generato o sintetizzato',

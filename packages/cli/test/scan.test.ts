@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { crc32 } from 'node:zlib';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { detect } from '@ai-media-inspector/core';
 
@@ -30,6 +31,23 @@ function jpegWithXmp(attributes: string): Uint8Array {
   const payload = Buffer.from(xmp);
   const length = payload.length + 2;
   return Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe1, length >> 8, length & 0xff]), payload, Buffer.from([0xff, 0xd9])]);
+}
+
+/** A corpus JPEG with this XMP before all it has. */
+async function withXmp(name: string, attributes: string): Promise<Uint8Array> {
+  const jpeg = await readFile(new URL(name, corpus));
+  return Buffer.concat([jpegWithXmp(attributes).subarray(0, -2), jpeg.subarray(2)]);
+}
+
+/** A corpus PNG with texts of its C2PA chunk replaced by others of the same length. */
+async function withC2paTexts(name: string, texts: Record<string, string>): Promise<Uint8Array> {
+  let png = (await readFile(new URL(name, corpus))).toString('latin1');
+  for (const [from, to] of Object.entries(texts)) png = png.replace(from, to.padEnd(from.length));
+  const bytes = Buffer.from(png, 'latin1');
+  const type = bytes.indexOf('caBX');
+  const end = type + 4 + bytes.readUInt32BE(type - 4);
+  bytes.writeUInt32BE(crc32(bytes.subarray(type, end)), end);
+  return bytes;
 }
 
 const NAMES_TOOLS = jpegWithXmp(
@@ -145,9 +163,9 @@ Images by provenance metadata
   IPTC only              3
   C2PA only              0
   Neither IPTC nor C2PA  1
-It says the metadata is there, not that it declares AI: cameras and editing
-software write it too. “Neither” does not mean an image is not AI. Images not
-supported or not fully read are not counted there.
+These counts say that the metadata is there, not that it declares AI: cameras
+and editing software write it too. “Neither IPTC nor C2PA” does not mean an
+image is not AI. Images not supported or not fully read are not counted there.
 
 AI tools mentioned in the metadata
 No AI tool name was found in what was read. This does not mean that no AI was
@@ -208,10 +226,10 @@ Immagini per metadati di provenienza
   Solo IPTC        2
   Solo C2PA        1
   Né IPTC né C2PA  5
-Dice che i metadati ci sono, non che dichiarano IA: li scrivono anche fotocamere
-e programmi di fotoritocco. “Né IPTC né C2PA” non significa che un’immagine non
-sia IA. Le immagini non supportate o non lette per intero non sono contate in
-quella riga.
+Questi conteggi dicono che i metadati ci sono, non che dichiarano IA: li
+scrivono anche fotocamere e programmi di fotoritocco. “Né IPTC né C2PA” non
+significa che un’immagine non sia IA. Le immagini non supportate o non lette per
+intero non sono contate in quella riga.
 C2PA solo online: 1. Il file rimanda soltanto a Content Credentials conservate
 online, che non sono state lette e potrebbero dire altro: controllale con uno
 strumento che legge le Content Credentials online. Queste immagini sono già
@@ -228,9 +246,9 @@ Strumenti IA menzionati nei metadati
   Google Gemini     1
   Grok              1
   InvokeAI          1
-Fino a dieci tra gli strumenti IA conosciuti: prima quelli nominati in più
+Fino a dieci tra gli strumenti IA conosciuti: prima quelli menzionati in più
 immagini, poi in ordine di nome. Un nome non prova che lo strumento sia stato
-usato. Un’immagine conta una volta per ogni strumento che nomina.
+usato. Un’immagine conta una volta per ogni strumento che menziona.
 
 “Nessun marcatore trovato” non significa mai che l’immagine non sia IA.
 Versione delle regole: 1.1
@@ -252,11 +270,18 @@ test.concurrent('one file named alone says why it has its status', async () => {
     'traces.png': 'png/novelai.png',
     'composite.jpg': jpegWithXmp('iptc:DigitalSourceType="composite"'),
     'partly.png': 'png/c2pa-compressed-ingredient.png',
+    'xmp-only.jpg': await withXmp('jpeg/c2pa-camera-capture.jpg', 'iptc:DigitalSourceType="trainedAlgorithmicMedia"'),
+    'label.jpg': 'jpeg/aigc-xmp-other-value.jpg',
+    'both.png': await withC2paTexts('png/c2pa-ai-disclosure.png', {
+      digitalCapture: 'composite',
+      modelType: 'other',
+      humanOversightLevel: 'another',
+    }),
     'photos/only.jpg': EDITED,
   });
 
   const it = { locale: { LC_ALL: 'it_IT.UTF-8' } };
-  const [agent, conflict, mention, online, unreadable, watermark, disclosure, traces, composite, partly, onlyOne] = await Promise.all([
+  const [agent, conflict, mention, online, unreadable, watermark, disclosure, traces, composite, partly, xmpOnly, label, both, onlyOne] = await Promise.all([
     aimi(folder, ['scan', 'agent.png']),
     aimi(folder, ['scan', '--all', 'conflict.png'], it),
     aimi(folder, ['scan', 'mention.webp']),
@@ -267,6 +292,9 @@ test.concurrent('one file named alone says why it has its status', async () => {
     aimi(folder, ['scan', 'traces.png']),
     aimi(folder, ['scan', 'composite.jpg']),
     aimi(folder, ['scan', 'partly.png']),
+    aimi(folder, ['scan', 'xmp-only.jpg']),
+    aimi(folder, ['scan', 'label.jpg']),
+    aimi(folder, ['scan', 'both.png']),
     aimi(folder, ['scan', 'photos']),
   ]);
 
@@ -283,7 +311,7 @@ Signature                   Not verified
                             This tool does not check the signature: what the
                             Content Credentials say could have been altered.
 Software named              OpenAI Media Service API
-AI tools named              OpenAI
+AI tools mentioned          OpenAI
                             A name does not prove that the tool was used.
 
 Deciding signal (it gives the status)
@@ -391,7 +419,12 @@ Status                      Needs review
                             generated or edited with it: a person should check.
 `);
   expect(composite.stdout).toContain('Present, does not clearly declare AI\n');
-  expect(partly.stdout).toContain('  Declares AI\n                            The file holds Content Credentials that this');
+  // What was read answers whether AI was used.
+  expect(partly.stdout).toMatch(/ {2}Declares AI\n {28}The file holds Content Credentials that this tool\n.*They may say more\.\nSignature/s);
+  expect(xmpOnly.stdout).toMatch(/^IPTC .* {2}Declares AI\nC2PA .* {2}Present, does not declare AI$/m);
+  expect(label.stdout).toContain('    Value  Does not state generated content with certainty, or cannot be read\n');
+  // An ambiguous value says more than a disclosure, which here has none of the details that are shown.
+  expect(both.stdout).toMatch(/^C2PA .* {2}Present, does not clearly declare AI$.*^ {4}Value {2}Present, without details$/ms);
   // What a folder holds does not change what is shown.
   expect(onlyOne.stdout).toMatch(/^Edited with AI      photos\/only\.jpg\n\nImages by status\n/);
 });
@@ -414,6 +447,7 @@ test.concurrent('no text of a file can pass for a line of the details, or drive 
     expect(stdout).not.toMatch(/[^\P{Cc}\n]|[\p{Zl}\p{Zp}\p{Bidi_Control}]/u);
     const lines = stdout.split('\n');
     expect(lines.filter((line) => line.length + (line.match(/界/g)?.length ?? 0) > columns)).toEqual([]);
+    expect(stdout).not.toMatch(/^ +$/m);
     // What goes on from a value is further in than any line of the tool's.
     expect(stdout).not.toMatch(/^(?: {28}| {11})?(?:The signature was verified|界)/m);
     expect(lines.filter((line) => line.startsWith('Status'))).toEqual(['Status                      Needs review']);

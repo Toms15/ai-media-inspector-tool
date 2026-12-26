@@ -47,7 +47,7 @@ export interface Counts {
   readonly provenance: Readonly<Record<ProvenanceCombination, number>>;
   /** Images whose only C2PA is a Remote manifest reference: a part of those counted in `provenance`. */
   readonly c2paOnline: number;
-  /** Images per AI tool their metadata names. */
+  /** Images per AI tool their metadata mentions. */
   readonly tools: ReadonlyMap<string, number>;
 }
 
@@ -80,7 +80,7 @@ export function countImage(counts: Counts, result: DetectionResult): Counts {
   };
 }
 
-/** The AI tools named in most images with their counts, at most TOP_TOOLS: equal ones by name, whatever the letter case. */
+/** The AI tools mentioned in most images with their counts, at most TOP_TOOLS: equal ones by name, whatever the letter case. */
 export function topTools({ tools }: Counts): readonly (readonly [tool: string, images: number])[] {
   const byName = (a: string, b: string) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1);
   return [...tools].sort(([a, m], [b, n]) => n - m || byName(a, b)).slice(0, TOP_TOOLS);

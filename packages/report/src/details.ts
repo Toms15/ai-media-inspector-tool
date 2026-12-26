@@ -46,6 +46,7 @@ function factRows(texts: Texts, result: DetectionResult): DetailRow[] {
   const { status, c2pa, signature_state: signature, skipped_text: skipped } = result;
   const confidence = decidingVerdict(result)?.confidence;
   const c2paSays = c2paDeclaration(result);
+  const unreadable = c2paSays === 'declares_ai' ? explanations.partlyRead : explanations.unreadable;
   const isStoreRead = c2pa.presence === 'embedded' && c2paSays !== 'unreadable';
 
   return [
@@ -55,7 +56,7 @@ function factRows(texts: Texts, result: DetectionResult): DetailRow[] {
     row(
       labels.c2pa,
       texts.declarations[c2paSays],
-      c2pa.presence === 'remote_reference' ? explanations.remote : c2pa.readable ? null : explanations.unreadable,
+      c2pa.presence === 'remote_reference' ? explanations.remote : c2pa.readable ? null : unreadable,
     ),
     ...(c2pa.presence === 'remote_reference' ? [{ ...fileRow(labels.remoteAddress, c2pa.remote_manifest_uri), source: 'address' as const }] : []),
     row(
