@@ -18,6 +18,9 @@ import { MentionSearch } from './mention-search.ts';
 import { MetadataPayloads } from './payloads.ts';
 import { parseXmp, type XmpFacts } from './xmp.ts';
 
+/** The version of this core. */
+export const DETECTOR_VERSION: string = packageJson.version;
+
 /** The version of the plugin's detection rules this core follows. */
 export const RULES_VERSION = '1.1';
 
@@ -26,6 +29,9 @@ const MAX_TOOL_LENGTH = 100;
 
 /** The IPTC AI fields that say AI was used. The other ones are information only (plugin ADR 0016). */
 const IPTC_AI_CLAIMS: readonly string[] = ['AISystemUsed', 'AIPromptInformation'];
+
+/** The result of a file that could not even be opened, so that there is nothing to call `detect` with. */
+export const UNREADABLE: DetectionResult = failed('unreadable_file');
 
 /** What the parsers found in the intact containers of one file. */
 interface Findings {
@@ -280,7 +286,7 @@ function result(found: Pick<DetectionResult, 'status'> & Partial<DetectionResult
     skipped_text: [],
     error: null,
     error_reason: null,
-    detector_version: packageJson.version,
+    detector_version: DETECTOR_VERSION,
     rules_version: RULES_VERSION,
     ...found,
   };
