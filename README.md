@@ -14,13 +14,35 @@ A command-line tool (`aimi`) and a web page that find the AI-generation markers 
 ```sh
 aimi scan photos            # the images that need a look, then the counts
 aimi scan --all photos a.jpg
+aimi scan --csv photos > report.csv
+aimi scan --json photos > report.json
+aimi scan --help
 ```
 
 Folders are scanned with their subfolders. Hidden files and folders and symlinks inside them are skipped, and files that are not images are ignored. Texts are in Italian or English, following `LC_ALL`, `LC_MESSAGES` or `LANG`.
 
+#### CSV and JSON
+
+`--csv` and `--json` print every image, also those with no marker and those in error; `--all` adds nothing to them, and they cannot be used together. Folders that could not be read and a Report cut short by Ctrl-C are told on standard error. The exit codes are the same.
+
+- **`--csv`** is for a spreadsheet, in Italian or English. Its columns are file (the path from the current folder), status, status code, error, IPTC, C2PA, signature, AI tool, deciding signal, confidence and Rules version. "None found" is said only of a file read in full, otherwise "Not known", and neither means "not AI". It holds no text read from the files and no address of a remote manifest, and a file name cannot run as a formula.
+- **`--json`** is for a script, and is the same in every language:
+
+  ```json
+  {
+    "detector_version": "0.0.0",
+    "rules_version": "1.1",
+    "files": [{ "path": "photos/a.jpg", "status": "generated", "signals": [] }],
+    "unreadable_folders": [],
+    "partial": false
+  }
+  ```
+
+  Each file has its path, as it was named, and all the keys of the [corpus result format](https://github.com/Toms15/ai-media-inspector/blob/main/tests/corpus/README.md#expected-result) except `file`, `description` and `assume` (the example leaves most of them out); `ai_tools` and `skipped_text` are always there, even empty. `partial` is `true` after Ctrl-C. It never holds a prompt or other free text, but it does hold short values the file declares, such as the software name and the address of a remote manifest: treat them as untrusted.
+
 | Exit code | Meaning |
 | --- | --- |
-| 0 | No image is generated, edited, to review or in error. It never means "no AI": unsupported images were not read, and they do not change the code |
+| 0 | No image is generated, edited, to review or in error, or `--help` was asked for. It never means "no AI": unsupported images were not read, and they do not change the code |
 | 1 | At least one is, or a folder could not be read |
 | 2 | Usage error, such as a path that does not exist: nothing was scanned |
 | 130 | Interrupted with Ctrl-C, after a partial Report |
@@ -54,7 +76,7 @@ npm run check
 | Folder | Contents |
 | --- | --- |
 | `packages/core` | The detector: bytes in, Detection result out |
-| `packages/report` | The Report's counts and texts, shared by the command and the page |
+| `packages/report` | The Report's counts, texts and CSV, shared by the command and the page |
 | `packages/cli` | The `aimi` command, npm package `ai-media-inspector` |
 | `packages/web` | The static web page |
 | `vendor/ai-media-inspector` | The plugin repo, a git submodule used only for its fixture corpus |

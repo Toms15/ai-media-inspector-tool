@@ -1,29 +1,10 @@
 import { openAsBlob } from 'node:fs';
 import { basename } from 'node:path';
-import { detect, RULES_VERSION } from '@ai-media-inspector/core';
-import {
-  countStatus,
-  DETECTED_STATUSES,
-  errorText,
-  isIgnored,
-  needsALook,
-  NO_IMAGES,
-  printable,
-  type Reading,
-  type StatusCounts,
-  type Texts,
-  UNREADABLE,
-} from '@ai-media-inspector/report';
+import { detect, UNREADABLE, type DetectionResult } from '@ai-media-inspector/core';
+import { countStatus, DETECTED_STATUSES, isIgnored, needsALook, NO_IMAGES } from '@ai-media-inspector/report';
 import { findFiles, type NamedPath } from './files.ts';
+import type { Format } from './formats.ts';
 import { print } from './terminal.ts';
-
-export interface ScanOptions {
-  readonly texts: Texts;
-  /** List every file, and not only those that need a look. */
-  readonly all: boolean;
-  /** Ends the Scan early, with a partial Report. */
-  readonly signal: AbortSignal;
-}
 
 export interface ScanOutcome {
   readonly isPartial: boolean;
@@ -32,50 +13,43 @@ export interface ScanOutcome {
 }
 
 /**
- * Reads the files under the named paths one at a time and prints the Report:
- * each file as soon as it is read, so that nothing piles up in memory, then the
- * counts.
+ * Reads the files under the named paths one at a time and prints the Report in
+ * the given format. `signal` ends the Scan early, with a partial Report.
  */
-export async function scan(named: readonly NamedPath[], { texts, all, signal }: ScanOptions): Promise<ScanOutcome> {
+export async function scan(named: readonly NamedPath[], format: Format, signal: AbortSignal): Promise<ScanOutcome> {
   let counts = NO_IMAGES;
   let unreadableFolders = 0;
   let isPartial = false;
 
-  const labels = [...Object.values(texts.statuses), texts.folderNotRead];
-  const labelWidth = Math.max(...labels.map((label) => label.length));
-  const list = (label: string, path: string) => print(`${label.padEnd(labelWidth)}  ${printable(path)}`);
-
+  await print(format.start());
   try {
     for await (const { path, kind } of findFiles(named, signal)) {
       if (kind === 'unreadable_folder') {
         unreadableFolders++;
-        await list(texts.folderNotRead, path);
+        await print(format.unreadableFolder(path));
         continue;
       }
 
-      const reading = await read(path);
-      if (isIgnored(basename(path), reading)) continue;
-      counts = countStatus(counts, reading.status);
-
-      if (!all && !needsALook(reading.status)) continue;
-      await list(texts.statuses[reading.status], path);
-      const problem = errorText(texts, reading);
-      // Indented, so that no file name can pass for it: every file starts its own line.
-      if (problem !== null) await print(`${' '.repeat(labelWidth)}  ${problem}`);
+      const result = await read(path);
+      if (isIgnored(basename(path), result)) continue;
+      counts = countStatus(counts, result.status);
+      await print(format.image(path, result));
     }
   } catch (error) {
     if (!signal.aborted || error !== signal.reason) throw error;
     isPartial = true;
   }
 
-  await print(summary(texts, counts, unreadableFolders, isPartial));
+  const totals = { counts, unreadableFolders, isPartial };
+  await print(format.end(totals));
+  for (const warning of format.warnings(totals)) console.error(warning);
   return {
     isPartial,
     needsALook: unreadableFolders > 0 || DETECTED_STATUSES.some((status) => needsALook(status) && counts[status] > 0),
   };
 }
 
-async function read(path: string): Promise<Reading> {
+async function read(path: string): Promise<DetectionResult> {
   let file: Blob;
   try {
     file = await openAsBlob(path);
@@ -83,27 +57,4 @@ async function read(path: string): Promise<Reading> {
     return UNREADABLE;
   }
   return detect(file);
-}
-
-/** What closes the Report, after the list of files. */
-function summary(texts: Texts, counts: StatusCounts, unreadableFolders: number, isPartial: boolean): string {
-  const total = DETECTED_STATUSES.reduce((sum, status) => sum + counts[status], 0);
-  const rows: [string, string][] = [
-    ...DETECTED_STATUSES.map((status): [string, string] => [texts.statuses[status], texts.number(counts[status])]),
-    [texts.total, texts.number(total)],
-  ];
-  const labelWidth = Math.max(...rows.map(([label]) => label.length));
-  const numberWidth = Math.max(...rows.map(([, number]) => number.length));
-
-  return [
-    '',
-    ...(isPartial ? [texts.partialReport, ''] : []),
-    texts.imagesByStatus,
-    ...rows.map(([label, number]) => `  ${label.padEnd(labelWidth)}  ${number.padStart(numberWidth)}`),
-    '',
-    ...(total === 0 ? [texts.noImages] : []),
-    ...(unreadableFolders > 0 ? [`${texts.foldersNotRead}: ${texts.number(unreadableFolders)}`] : []),
-    texts.noMarkerWarning,
-    texts.rulesVersion(RULES_VERSION),
-  ].join('\n');
 }
