@@ -434,6 +434,8 @@ test('a property chunk is compared trimmed and whole, and read as Latin-1 when i
   const { signals, ai_tools } = await detect(
     png(
       ...[' \xe9', '\xc3\xa9\n', `${long}1`, `${long}2`].map(sourceType),
+      property('tiff:Software', `Grok ${long}1`),
+      property('tiff:Software', `Grok ${long}2`),
       property('Iptc4xmpExt:AISystemUsed', 'Grok, DALL\xb7E'),
       // White space at the end does not hide that the last character of a free text is cut.
       property('photoshop:Headline', 'Midjourney\xc3 '),
@@ -445,7 +447,22 @@ test('a property chunk is compared trimmed and whole, and read as Latin-1 when i
     'x'.repeat(255),
     'x'.repeat(255),
   ]);
+  expect(signals.filter(({ kind }) => kind === 'known_generator')).toHaveLength(2);
   expect(ai_tools).toEqual(['DALL-E', 'Grok', 'Midjourney']);
+});
+
+test('each software property gives its Signal, and a prompt or a system version names no AI tool', async () => {
+  const { signals, ai_tools } = await detect(
+    png(
+      property('xmp:CreatorTool', 'Grok 1'),
+      property('tiff:Software', 'Grok 2'),
+      property('Iptc4xmpExt:AIPromptInformation', 'in the style of Midjourney'),
+      property('Iptc4xmpExt:AISystemVersionUsed', 'FLUX 1'),
+    ),
+  );
+
+  expect(signals.flatMap(({ kind, value }) => (kind === 'known_generator' ? [value] : []))).toEqual(['Grok 1', 'Grok 2']);
+  expect(ai_tools).toEqual(['Grok']);
 });
 
 test('property chunks come after PNG text, wherever they are in the file', async () => {
