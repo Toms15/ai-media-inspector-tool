@@ -201,11 +201,11 @@ function addKnownGenerators({ software, signals, aiTools }: Findings): void {
   const seen = new Set<string>();
   for (const { value, container } of software) {
     // No claim generator is matched yet.
-    if (container === 'c2pa' || seen.has(`${container} ${value}`)) continue;
-    seen.add(`${container} ${value}`);
-
+    if (container === 'c2pa') continue;
     const tool = mostSpecificTool(findKnownGenerators(value));
-    if (tool === undefined) continue;
+    // Looked up last: comparing long values that name nothing would only take time.
+    if (tool === undefined || seen.has(`${container} ${value}`)) continue;
+    seen.add(`${container} ${value}`);
     signals.push(createSignal('known_generator', value, container, 'low'));
     aiTools.add(tool);
   }
