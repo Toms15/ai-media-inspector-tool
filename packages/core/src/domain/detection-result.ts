@@ -22,7 +22,7 @@ export interface DetectionResult {
   readonly status: DetectedStatus;
   /** Every Signal found, also those that did not decide the status. */
   readonly signals: readonly Signal[];
-  /** The first software the file names, which may be an editor. */
+  /** The first software the file names that is not blank, which may be an editor. */
   readonly tool: string | null;
   /** The AI tools the metadata names. A name does not prove the tool was used. */
   readonly ai_tools: readonly string[];

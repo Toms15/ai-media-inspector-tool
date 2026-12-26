@@ -227,9 +227,14 @@ test('the tool is the first software of XMP, then EXIF, then PNG text', async ()
   expect(await tool(software('PNG tool'), exif, xmp)).toBe('XMP tool');
   expect(await tool(software('PNG tool'), exif)).toBe('EXIF tool');
   expect(await tool(software(' PNG tool\n'), software('other'))).toBe('PNG tool');
-  // As in the plugin: a blank text still counts as the first one, and text is read as UTF-8.
-  expect(await tool(software(' '), software('other'))).toBeNull();
-  expect(await tool(software('caf\xe9'))).toBe('caf?');
+});
+
+test('a Software longer than what is decoded of it is still trimmed and compared whole', async () => {
+  const long = `Midjourney ${'x'.repeat(2000)}`;
+  const { signals } = await detect(png(software(`${long}1`), software(`${long}2`), software(`${long}2`)));
+
+  expect(signals).toHaveLength(2);
+  expect(await detect(png(software(`${' '.repeat(2000)}caf\xe9`)))).toMatchObject({ tool: 'caf\u00e9' });
 });
 
 /** The fields a file's generation parameters were found in. */

@@ -2,7 +2,7 @@ import packageJson from '../../package.json' with { type: 'json' };
 import type { C2paProvenance, DetectionResult } from '../domain/detection-result.ts';
 import { isRemoteManifestUri } from '../domain/remote-manifest.ts';
 import { createSignal, type Signal } from '../domain/signal.ts';
-import { cutUtf8, decodeUtf8, trimAscii } from '../domain/text.ts';
+import { cutUtf8 } from '../domain/text.ts';
 import { deriveVerdict } from '../domain/verdict.ts';
 import type { AigcLabel, Container, ErrorReason } from '../domain/vocabulary.ts';
 import { mostSpecificTool, toolNamed } from './ai-tools.ts';
@@ -13,7 +13,7 @@ import { Damage } from './damage.ts';
 import { parseExif } from './exif.ts';
 import { findContainerReader } from './formats.ts';
 import { parseIim } from './iptc.ts';
-import { findKnownGenerators } from './known-generators.ts';
+import { decodeField, findKnownGenerators } from './known-generators.ts';
 import { MentionSearch } from './mention-search.ts';
 import { MetadataPayloads } from './payloads.ts';
 import { parseXmp, type XmpFacts } from './xmp.ts';
@@ -30,7 +30,7 @@ const IPTC_AI_CLAIMS: readonly string[] = ['AISystemUsed', 'AIPromptInformation'
 /** What the parsers found in the intact containers of one file. */
 interface Findings {
   readonly signals: Signal[];
-  /** Values of the fields that state the software used. The first one is the result's tool. */
+  /** Trimmed values of the fields that state the software used. The first one that is not blank is the result's tool. */
   readonly software: { readonly value: string; readonly container: Container }[];
   /** Raw creation dates, in order of preference. */
   readonly dates: string[];
@@ -139,7 +139,7 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
     damage ??= iptc?.damage?.reason ?? null;
 
     for (const text of payloads.pngSoftware) {
-      findings.software.push({ value: trimAscii(decodeUtf8(text)), container: 'png_text' });
+      findings.software.push({ value: decodeField(text), container: 'png_text' });
     }
 
     // NovelAI writes under general keywords: its Comment counts only beside its Software.
@@ -231,8 +231,8 @@ function conclude(
   return result({
     status: isFailure ? 'error' : status,
     signals,
-    // The first one, even when it is blank: a PNG `Software` text can be.
-    tool: cutUtf8(software[0]?.value ?? '', MAX_TOOL_LENGTH) || null,
+    // A blank one, as a PNG `Software` text can be, never hides a later one.
+    tool: cutUtf8(software.find(({ value }) => value !== '')?.value ?? '', MAX_TOOL_LENGTH) || null,
     ai_tools: [...aiTools].sort(),
     creation_date: firstCreationDate(dates),
     skipped_text: mentions.skipped,
