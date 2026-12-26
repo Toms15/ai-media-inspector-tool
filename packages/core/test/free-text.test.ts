@@ -159,11 +159,15 @@ test.each([
   expect((await detect(jpeg(iptc([2, 65, software])))).ai_tools).toEqual(tools);
 });
 
-test('a software value repeated in a container gives one Signal, and the AI tools are sorted', async () => {
+test('a software value gives one Signal in each container it is in, and the AI tools are sorted', async () => {
   const software = xmp('<tiff:Software>Midjourney</tiff:Software>');
-  const { signals, ai_tools } = await detect(jpeg(software, software, iptc([2, 65, 'ChatGPT'])));
+  const { signals, ai_tools } = await detect(jpeg(software, software, iptc([2, 65, 'ChatGPT'], [2, 65, 'Midjourney'])));
 
-  expect(signals.map(({ container, value }) => `${container}: ${value}`)).toEqual(['xmp: Midjourney', 'iptc: ChatGPT']);
+  expect(signals.map(({ container, value }) => `${container}: ${value}`)).toEqual([
+    'xmp: Midjourney',
+    'iptc: ChatGPT',
+    'iptc: Midjourney',
+  ]);
   expect(ai_tools).toEqual(['ChatGPT', 'Midjourney']);
 });
 

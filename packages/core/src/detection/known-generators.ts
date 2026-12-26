@@ -37,7 +37,7 @@ const KNOWN_GENERATORS = [
 ];
 
 /** Longest start of a field searched, in UTF-8 bytes. */
-const MAX_SEARCHED_LENGTH = 1024;
+export const MAX_SEARCHED_LENGTH = 1024;
 
 const ENTRIES: ReadonlyMap<string, string> = new Map(KNOWN_GENERATORS.map((name) => [foldCase(name), name]));
 const PATTERN = wholeWords(...KNOWN_GENERATORS.map(inAnyCase));

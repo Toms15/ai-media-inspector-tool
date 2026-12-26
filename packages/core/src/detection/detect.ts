@@ -13,7 +13,7 @@ import { Damage } from './damage.ts';
 import { parseExif } from './exif.ts';
 import { findContainerReader } from './formats.ts';
 import { parseIim } from './iptc.ts';
-import { decodeField, findKnownGenerators } from './known-generators.ts';
+import { decodeField, findKnownGenerators, MAX_SEARCHED_LENGTH } from './known-generators.ts';
 import { MentionSearch } from './mention-search.ts';
 import { MetadataPayloads } from './payloads.ts';
 import { parseXmp, type XmpFacts } from './xmp.ts';
@@ -204,10 +204,14 @@ function addAigcLabels(labels: readonly AigcLabel[], container: Container, { aig
 /** Adds a Signal for each distinct software value that names a known generator, and the one AI tool it names. */
 function addKnownGenerators({ software, signals, aiTools }: Findings): void {
   const seen = new Set<string>();
+  const tools = new Map<string, string | undefined>();
   for (const { value, container, key = value } of software) {
     // No claim generator is matched yet.
     if (container === 'c2pa') continue;
-    const tool = mostSpecificTool(findKnownGenerators(value));
+    // Remembered by what is searched, at most: a repeated value is not matched again.
+    const start = value.slice(0, MAX_SEARCHED_LENGTH);
+    if (!tools.has(start)) tools.set(start, mostSpecificTool(findKnownGenerators(start)));
+    const tool = tools.get(start);
     // Looked up last: comparing long values that name nothing would only take time.
     if (tool === undefined || seen.has(`${container} ${key}`)) continue;
     seen.add(`${container} ${key}`);

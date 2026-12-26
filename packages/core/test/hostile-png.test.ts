@@ -238,7 +238,8 @@ test('a Software longer than what is decoded of it is still trimmed and compared
   expect(await signals(`Grok \xe9${long}\xe9`, `Grok \xc3\xa9${long}\xc3\xa9`)).toHaveLength(1);
   // There, a byte that is not UTF-8 is not the letter it stands for.
   expect(await signals(`Grok \xc3\xa9${long}\xe9`, `Grok \xe9${long}\xe9`)).toHaveLength(2);
-  expect(await detect(png(software(`${' '.repeat(2000)}caf\xe9`)))).toMatchObject({ tool: 'caf\u00e9' });
+  // A no-break space is not blank, as in the plugin.
+  expect(await detect(png(software(`${' '.repeat(2000)}caf\xe9\xa0`)))).toMatchObject({ tool: 'caf\u00e9\u00a0' });
 });
 
 /** The fields a file's generation parameters were found in. */
