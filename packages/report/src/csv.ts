@@ -13,9 +13,10 @@ const BYTE_ORDER_MARK = '\uFEFF';
 
 /**
  * A cell a spreadsheet could run as a formula, also after the white space, zero
- * width characters and NULs that it may trim on import.
+ * width characters and NULs that it may trim on import. The last four signs are
+ * the full-width `=`, `+`, `-` and `@`, a formula in some locales, such as Japanese.
  */
-const FORMULA = /^(?:[\t\r\n]|[\s\0\u0085\u180E\u200B\uFEFF]*[=+\-@])/;
+const FORMULA = /^(?:[\t\r\n]|[\s\0\u0085\u180E\u200B\uFEFF]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20])/;
 
 /** The start of the CSV: its byte order mark and the names of its columns. */
 export function csvHeader(texts: Texts): string {
