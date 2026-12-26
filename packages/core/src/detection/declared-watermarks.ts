@@ -3,10 +3,14 @@ import { cutUtf8 } from '../domain/text.ts';
 /** Longest algorithm name kept, in bytes. The longest listed one has 42. */
 const MAX_NAME_LENGTH = 100;
 
-/*
- * The plugin's copy of the C2PA soft binding algorithm list
- * (https://sbal.c2pa.org, as of 2026-12-14, CC BY 4.0). It is never fetched.
+/*!
+ * Algorithm names from the C2PA soft binding algorithm list, as of 2026-12-14
+ * (https://sbal.c2pa.org), by the Coalition for Content Provenance and
+ * Authenticity (C2PA), under CC BY 4.0
+ * (https://creativecommons.org/licenses/by/4.0/). Changed: only the names of
+ * the fingerprints and of the watermarks for images are kept.
  */
+// It is the plugin's copy, and is never fetched.
 
 /** The algorithms of type `watermark` for images. */
 const WATERMARKS: ReadonlySet<string> = new Set([

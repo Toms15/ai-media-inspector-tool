@@ -403,11 +403,19 @@ test.each([
   ['a name and a version', map({ name: text(' Grok'), version: text('2 ') }), 'Grok 2'],
   ['a name whose version is not text', map({ name: text('Grok'), version: '\x02' }), 'Grok'],
   ['a blank string', text(' \0'), null],
+  ['a blank name and a version', map({ name: text(' '), version: text('Grok') }), null],
   ['a list of names', list(map({ name: text('Grok') })), null],
 ])('the software agent of an action can be %s', async (_form, agent, value) => {
   const signals = value === null ? [] : [{ kind: 'known_generator', value, container: 'c2pa', confidence: 'low', scope: 'active' }];
 
   expect(await detectManifest([agents(agent)])).toMatchObject({ signals, tool: value, error: null });
+});
+
+test('software agents are cut to 1,024 bytes, and those that differ only past them are one', async () => {
+  const start = `${'x'.repeat(1019)} Grok`;
+  const { signals } = await detectManifest([agents(text(`${start}a`), text(`${start}b`))]);
+
+  expect(signals).toHaveLength(1);
 });
 
 test('the claim generator comes before the software agents, and a value they share gives one Signal', async () => {
