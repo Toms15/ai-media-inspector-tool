@@ -149,12 +149,22 @@ test.each([
   ['STABLE DIFFU\u017fION', ['Stable Diffusion']],
   ['Gro\u212a 4', ['Grok']],
   ['Midjourneys', []],
+  ['Midjourney2', []],
+  ['LeonardoXAi', []],
   ['\u00e9Midjourney', []],
   ['2Midjourney', []],
   [`${'x '.repeat(507)}Midjourney`, ['Midjourney']],
   [`x${'x '.repeat(507)}Midjourney`, []],
 ])('a software value names one AI tool, by whole words of its first 1024 bytes: %.40s', async (software, tools) => {
   expect((await detect(jpeg(iptc([2, 65, software])))).ai_tools).toEqual(tools);
+});
+
+test('a software value repeated in a container gives one Signal, and the AI tools are sorted', async () => {
+  const software = xmp('<tiff:Software>Midjourney</tiff:Software>');
+  const { signals, ai_tools } = await detect(jpeg(software, software, iptc([2, 65, 'ChatGPT'])));
+
+  expect(signals.map(({ container, value }) => `${container}: ${value}`)).toEqual(['xmp: Midjourney', 'iptc: ChatGPT']);
+  expect(ai_tools).toEqual(['ChatGPT', 'Midjourney']);
 });
 
 const NBSP = '\u00a0';
@@ -175,6 +185,7 @@ test.each<[text: Data, entries: string[]]>([
   ['made by Ai Weiwei', []],
   ['made by Ai weiwei', ['made by AI']],
   ['made by AI Weiwei', ['made by AI']],
+  ["creata dall'Ai Weiwei", []],
   // Negations, right before the phrase and on its line.
   ['not made with AI', []],
   ['non-AI generated', []],
@@ -189,11 +200,14 @@ test.each<[text: Data, entries: string[]]>([
   ['knot made with AI', ['made with AI']],
   ['not made with AI but made with AI', ['made with AI']],
   ['not Midjourney', ['Midjourney']],
+  // A repeated phrase counts once, and the search goes on.
+  ['made with AI, made with AI, edited with AI', ['made with AI', 'edited with AI']],
   // The negation is looked for in the 64 bytes before the phrase.
   [`not${' '.repeat(61)}made with AI`, []],
   [`not${' '.repeat(62)}made with AI`, ['made with AI']],
   [`not${NBSP.repeat(30)}made with AI`, []],
   [`not${NBSP.repeat(31)}made with AI`, ['made with AI']],
+  [`not${'\u2003'.repeat(21)}made with AI`, ['made with AI']],
   // A character cut at the end is not read as Latin-1, where it would lengthen the last word.
   [latin1('made with AI\xc3'), ['made with AI']],
   [latin1('made with AI\xe2\x80'), ['made with AI']],

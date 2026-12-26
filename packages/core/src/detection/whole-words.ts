@@ -2,7 +2,8 @@
  * Finds the entries of a built-in list as whole words, in any letter case, as
  * the plugin's patterns do. The letter cases are written out, because the flag
  * `i` would also widen the classes of characters around the words, such as
- * `\p{L}`, which the plugin's patterns keep as they are.
+ * `\p{L}`, which the plugin's patterns keep as they are. What those classes
+ * hold depends on the Unicode version of the engine, as it does in PHP.
  */
 
 /** Any one of the alternatives, given as the source of a pattern, not inside a longer word. */
