@@ -212,13 +212,15 @@ async function readText(
   }
   const field = FREE_TEXT_FIELDS.get(keyword.toLowerCase());
   if (field !== undefined) {
-    if (!payloads.admitFreeText()) return;
+    if (!payloads.admitFreeText('png_text', field)) return;
     const text = await readFieldText(file, chunk);
     if (text && keyword === COMMENT_KEYWORD && isNovelAiSettings(text.bytes, text.cut)) {
       // Written by the tool, so it is no free text.
       payloads.hasNovelAiComment = true;
     } else if (text && !text.isTruncated) {
       payloads.freeTexts.push({ container: 'png_text', field, text: text.bytes });
+    } else {
+      payloads.skippedTexts.push({ container: 'png_text', field });
     }
     return;
   }

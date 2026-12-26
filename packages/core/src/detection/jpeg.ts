@@ -170,7 +170,7 @@ async function readSegment(
 ): Promise<void> {
   if (type === COM) {
     // A segment is always shorter than the longest free text read.
-    if (payloads.admitFreeText()) {
+    if (payloads.admitFreeText('jpeg_comment', 'Comment')) {
       payloads.freeTexts.push({ container: 'jpeg_comment', field: 'Comment', text: await file.read(start, length) });
     }
     return;

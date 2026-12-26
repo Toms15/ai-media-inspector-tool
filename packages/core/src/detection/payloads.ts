@@ -1,3 +1,4 @@
+import type { SkippedText } from '../domain/detection-result.ts';
 import type { AigcLabel, Container } from '../domain/vocabulary.ts';
 import { MAX_LABELS } from './aigc-label.ts';
 import type { BoundedReader } from './bounded-reader.ts';
@@ -52,6 +53,9 @@ export class MetadataPayloads {
   /** Free text of a PNG or a JPEG, at most MAX_FIELD_LENGTH bytes each. */
   readonly freeTexts: FreeText[] = [];
 
+  /** The free text of a PNG or a JPEG that could not be read, or was one too many. */
+  readonly skippedTexts: SkippedText[] = [];
+
   /** What the AIGC labels in PNG text say. Their text is not kept. */
   readonly aigcLabels: AigcLabel[] = [];
 
@@ -82,9 +86,14 @@ export class MetadataPayloads {
     return this.admit(await file.read(start, length));
   }
 
-  /** Whether one more free text may be read. They have a cap of their own, and more of them are no damage. */
-  admitFreeText(): boolean {
-    return ++this.#freeTextsRead <= MAX_FREE_TEXTS;
+  /** Whether one more free text may be read. They have a cap of their own, and more of them are skipped, no damage. */
+  admitFreeText(container: Container, field: string): boolean {
+    if (this.#freeTextsRead >= MAX_FREE_TEXTS) {
+      this.skippedTexts.push({ container, field });
+      return false;
+    }
+    this.#freeTextsRead++;
+    return true;
   }
 
   /** Whether one more AIGC label may be read from PNG text. Blank and damaged ones count, and more of them are no damage. */

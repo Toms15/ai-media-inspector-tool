@@ -3,14 +3,6 @@
  * one of them passes, so that it is taken off, and when any other case fails.
  */
 export const PENDING: readonly string[] = [
-  'jpeg/damage-payload-count-then-comment',
-  'jpeg/mention-beside-editor',
-  'jpeg/mention-beside-generator',
-  'jpeg/mention-comment',
-  'jpeg/mention-exif',
-  'jpeg/mention-false-offset',
-  'jpeg/mention-iptc',
-  'jpeg/mention-xmp',
   'png/c2pa-ai-disclosure',
   'png/c2pa-known-claim-generator',
   'png/c2pa-openai-claim-generator',
@@ -29,9 +21,6 @@ export const PENDING: readonly string[] = [
   'png/c2pa-watermark-trustmark',
   'png/c2pa-watermark-unbound',
   'png/c2pa-watermark-unlisted-cut',
-  'png/mention-past-cap',
-  'png/mention-text',
-  'png/mention-unreadable-text',
   'png/property-count-cap',
   'png/property-damaged',
   'png/property-fields',
@@ -48,5 +37,4 @@ export const PENDING: readonly string[] = [
   'png/software-latin1-long',
   'png/software-text-latin1',
   'png/software-ztxt-latin1',
-  'webp/mention-unreadable-exif',
 ];

@@ -1,4 +1,4 @@
-import { decodeUtf8, trimAscii } from '../domain/text.ts';
+import { decodeUtf8, trimAscii, trimBytes } from '../domain/text.ts';
 import { CheckedBytes, latin1Text } from './bytes.ts';
 import { Damage } from './damage.ts';
 
@@ -23,10 +23,26 @@ const DATASET_MARKER = 0x1c;
 const APPLICATION_RECORD = 2;
 const ORIGINATING_PROGRAM = 65;
 
+/** The datasets of free text in that record, by number. */
+const FREE_TEXT_FIELDS: ReadonlyMap<number, string> = new Map([
+  [5, 'ObjectName'],
+  [40, 'SpecialInstructions'],
+  [105, 'Headline'],
+  [110, 'Credit'],
+  [120, 'Caption'],
+]);
+
+/** A free text with the name of its dataset. */
+interface FreeText {
+  readonly field: string;
+  readonly text: Uint8Array;
+}
+
 /** The IPTC values the detector uses: untrusted text, trimmed and never blank. */
 export interface IptcFacts {
   /** Each once. */
   readonly programs: readonly string[];
+  readonly freeTexts: readonly FreeText[];
   /** The first damaged block, which gives nothing. The other ones are still read. */
   readonly damage: Damage | null;
 }
@@ -114,24 +130,28 @@ export function findProfileBlocks(profiles: readonly Uint8Array[]): { blocks: Ui
  */
 export function parseIim(blocks: readonly Uint8Array[]): IptcFacts {
   const programs = new Set<string>();
+  const freeTexts: FreeText[] = [];
   const datasets = new RecordCount(MAX_DATASETS);
   let damage: Damage | null = null;
 
   for (const block of blocks) {
     try {
-      for (const program of readPrograms(block, datasets)) programs.add(program);
+      const values = readDatasets(block, datasets);
+      for (const program of values.programs) programs.add(program);
+      freeTexts.push(...values.freeTexts);
     } catch (error) {
       if (!isPartDamage(error)) throw error;
       damage ??= error;
     }
   }
-  return { programs: [...programs], damage };
+  return { programs: [...programs], freeTexts, damage };
 }
 
-/** The Originating Programs of one IIM block. */
-function readPrograms(iim: Uint8Array, datasets: RecordCount): string[] {
+/** The Originating Programs and the free text of one IIM block. */
+function readDatasets(iim: Uint8Array, datasets: RecordCount): { programs: string[]; freeTexts: FreeText[] } {
   const bytes = new CheckedBytes(iim, 'damaged_iptc');
   const programs: string[] = [];
+  const freeTexts: FreeText[] = [];
   let offset = 0;
 
   while (offset + 5 <= bytes.length) {
@@ -146,14 +166,21 @@ function readPrograms(iim: Uint8Array, datasets: RecordCount): string[] {
     datasets.admit();
 
     const value = bytes.slice(offset + 5, size);
-    if (bytes.u8(offset + 1) === APPLICATION_RECORD && bytes.u8(offset + 2) === ORIGINATING_PROGRAM) {
-      const program = trimAscii(decodeUtf8(value));
-      if (program !== '') programs.push(program);
+    if (bytes.u8(offset + 1) === APPLICATION_RECORD) {
+      const number = bytes.u8(offset + 2);
+      const field = FREE_TEXT_FIELDS.get(number);
+      if (field !== undefined) {
+        const text = trimBytes(value);
+        if (text.length > 0) freeTexts.push({ field, text });
+      } else if (number === ORIGINATING_PROGRAM) {
+        const program = trimAscii(decodeUtf8(value));
+        if (program !== '') programs.push(program);
+      }
     }
 
     offset += 5 + size;
   }
-  return programs;
+  return { programs, freeTexts };
 }
 
 /** Whether an error spoils only the block or profile it was met in: a cap passed spoils the whole container. */

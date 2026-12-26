@@ -39,26 +39,53 @@ export interface XmpFacts {
   readonly aiSystems: string[];
   /** What the AIGC labels say, whose text is not kept. */
   readonly aigcLabels: AigcLabel[];
+  /** Free text a person may have typed, by the name of its field, in the order the fields are searched. */
+  readonly freeTexts: Readonly<Record<FreeTextField, string[]>>;
 }
 
 interface Property {
-  readonly key: keyof XmpFacts;
+  readonly key: Exclude<keyof XmpFacts, 'freeTexts'>;
   /** What is kept in place of the text, for a property whose text must not be. */
   readonly label?: string;
   /** Most characters of its element text collected, when they are not MAX_VALUE_LENGTH. */
   readonly maxText?: number;
 }
 
+interface FreeTextProperty {
+  readonly key: 'freeTexts';
+  readonly field: FreeTextField;
+  readonly label?: undefined;
+  readonly maxText: number;
+}
+
 const IPTC_EXTENSION = 'http://iptc.org/std/Iptc4xmpExt/2008-02-29/';
 const XMP = 'http://ns.adobe.com/xap/1.0/';
+
+const DUBLIN_CORE = 'http://purl.org/dc/elements/1.1/';
+const PHOTOSHOP = 'http://ns.adobe.com/photoshop/1.0/';
+const TIFF = 'http://ns.adobe.com/tiff/1.0/';
+
+/** The free-text properties, as namespace URI and local name, which is the name of the field too. */
+const FREE_TEXTS = [
+  [DUBLIN_CORE, 'description'],
+  [DUBLIN_CORE, 'title'],
+  [PHOTOSHOP, 'Headline'],
+  [PHOTOSHOP, 'Credit'],
+  [PHOTOSHOP, 'Instructions'],
+  [TIFF, 'ImageDescription'],
+  ['http://ns.adobe.com/exif/1.0/', 'UserComment'],
+] as const;
+
+type FreeTextField = (typeof FREE_TEXTS)[number][1];
+type AnyProperty = Property | FreeTextProperty;
 
 const isFilledIn = (label: string): Property => ({ key: 'iptcAiFields', label });
 
 /** What is read from each property, as "namespace URI local name". */
-const PROPERTIES: ReadonlyMap<string, readonly Property[]> = new Map<string, readonly Property[]>([
+const PROPERTIES: ReadonlyMap<string, readonly AnyProperty[]> = new Map<string, readonly AnyProperty[]>([
   [`${IPTC_EXTENSION} DigitalSourceType`, [{ key: 'digitalSourceTypes' }]],
   [`${XMP} CreatorTool`, [{ key: 'software' }]],
-  ['http://ns.adobe.com/tiff/1.0/ Software', [{ key: 'software' }]],
+  [`${TIFF} Software`, [{ key: 'software' }]],
   [`${XMP} CreateDate`, [{ key: 'createDates' }]],
   ['http://ns.adobe.com/xmp/note/ HasExtendedXMP', [{ key: 'extendedGuids' }]],
   ['http://purl.org/dc/terms/ provenance', [{ key: 'provenance' }]],
@@ -67,7 +94,10 @@ const PROPERTIES: ReadonlyMap<string, readonly Property[]> = new Map<string, rea
   // The IPTC 2025.1 AI fields: one holds the prompt, another a person's name.
   [`${IPTC_EXTENSION} AISystemUsed`, [isFilledIn('AISystemUsed'), { key: 'aiSystems' }]],
   ...['AIPromptInformation', 'AISystemVersionUsed', 'AIPromptWriterName'].map(
-    (label): [string, readonly Property[]] => [`${IPTC_EXTENSION} ${label}`, [isFilledIn(label)]],
+    (label): [string, readonly AnyProperty[]] => [`${IPTC_EXTENSION} ${label}`, [isFilledIn(label)]],
+  ),
+  ...FREE_TEXTS.map(
+    ([uri, field]): [string, readonly AnyProperty[]] => [`${uri} ${field}`, [{ key: 'freeTexts', field, maxText: MAX_FIELD_LENGTH }]],
   ),
 ]);
 
@@ -78,7 +108,7 @@ const PROPERTY_NAMESPACES: ReadonlySet<string> = new Set(
 
 /** What is being read from the property element that is open. */
 interface OpenProperty {
-  readonly property: Property;
+  readonly property: AnyProperty;
   /** Its own text, which counts only when it has no items. */
   text: string;
   /** The text of the current rdf:li, once there is one. */
@@ -112,6 +142,7 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
     iptcAiFields: [],
     aiSystems: [],
     aigcLabels: [],
+    freeTexts: { description: [], title: [], Headline: [], Credit: [], Instructions: [], ImageDescription: [], UserComment: [] },
   };
   const parser = new SaxesParser({ xmlns: false, position: false });
   const namespaces = new XmlNamespaces();
@@ -208,7 +239,7 @@ function decode(packet: Uint8Array): string {
 }
 
 /** What is read under that name, if anything. The namespace goes first, so that a long URI is not copied for every name. */
-function propertiesNamed({ uri, local }: ExpandedName): readonly Property[] {
+function propertiesNamed({ uri, local }: ExpandedName): readonly AnyProperty[] {
   return (PROPERTY_NAMESPACES.has(uri) && PROPERTIES.get(`${uri} ${local}`)) || [];
 }
 
@@ -231,17 +262,18 @@ function filledIn(text: string): string {
  * Keeps a value that is not blank, trimmed and cut, or what stands in its place:
  * the property's label, once, or what an AIGC label says.
  */
-function keep(facts: XmpFacts, { key, label }: Property, raw: string): void {
+function keep(facts: XmpFacts, property: AnyProperty, raw: string): void {
+  const { key, label, maxText = MAX_VALUE_LENGTH } = property;
   if (key === 'aigcLabels') {
     const says = facts.aigcLabels.length < MAX_LABELS ? readXmpLabel(raw) : null;
     if (says) facts.aigcLabels.push(says);
     return;
   }
-  const values = facts[key];
+  const values = property.key === 'freeTexts' ? facts.freeTexts[property.field] : facts[property.key];
   if (label !== undefined) {
     if (filledIn(raw) !== '' && !values.includes(label)) values.push(label);
     return;
   }
-  const value = trimAscii(cutUtf8(raw, MAX_VALUE_LENGTH));
+  const value = trimAscii(cutUtf8(raw, maxText));
   if (value !== '' && values.length < MAX_VALUES) values.push(value);
 }
