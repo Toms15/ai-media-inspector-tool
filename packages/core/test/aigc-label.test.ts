@@ -223,7 +223,12 @@ test('labels use up nothing that other text is counted against', async () => {
 
   expect(await detect(png(...labels, ...titles, ...novelAi, chunk('zTXt', 'parameters\0\0', deflateSync('SECRET'))))).toMatchObject({
     status: 'generated',
-    signals: [{ value: 'parameters' }, { value: 'Comment' }, { kind: 'aigc_label', value: 'uncertain', confidence: 'low' }],
+    signals: [
+      { value: 'parameters' },
+      { value: 'Comment' },
+      { kind: 'aigc_label', value: 'uncertain', confidence: 'low' },
+      { kind: 'known_generator', value: 'NovelAI' },
+    ],
     error: null,
   });
 });
