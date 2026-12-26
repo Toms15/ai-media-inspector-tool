@@ -39,8 +39,10 @@ const COMMENT_KEYWORD = 'Comment';
 /** The AIGC label's own keyword. */
 const AIGC_KEYWORD = 'AIGC';
 
-/** Keywords of free text, in lower case: tools write them in any. */
-const FREE_TEXT_KEYWORDS: readonly string[] = ['title', 'description', 'comment'];
+/** The names of the free-text fields by their keyword in lower case: tools write it in any. */
+const FREE_TEXT_FIELDS: ReadonlyMap<string, string> = new Map(
+  ['Title', 'Description', COMMENT_KEYWORD].map((field) => [field.toLowerCase(), field]),
+);
 
 /** Bytes of generation parameters inflated to recognise them: never the whole prompt. */
 const PARAMETERS_HEAD = 64;
@@ -208,11 +210,18 @@ async function readText(
     if (label) payloads.aigcLabels.push(label);
     return;
   }
-  if (FREE_TEXT_KEYWORDS.includes(keyword.toLowerCase())) {
-    // Every free text counts against the cap, but no rule reads the other ones yet.
-    if (!payloads.admitFreeText() || keyword !== COMMENT_KEYWORD) return;
+  const field = FREE_TEXT_FIELDS.get(keyword.toLowerCase());
+  if (field !== undefined) {
+    if (!payloads.admitFreeText('png_text', field)) return;
     const text = await readFieldText(file, chunk);
-    if (text && isNovelAiSettings(text.bytes, text.cut)) payloads.hasNovelAiComment = true;
+    if (text && keyword === COMMENT_KEYWORD && isNovelAiSettings(text.bytes, text.cut)) {
+      // Written by the tool, so it is no free text.
+      payloads.hasNovelAiComment = true;
+    } else if (text && !text.isTruncated) {
+      payloads.freeTexts.push({ container: 'png_text', field, text: text.bytes });
+    } else {
+      payloads.skippedTexts.push({ container: 'png_text', field });
+    }
     return;
   }
 

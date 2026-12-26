@@ -31,3 +31,8 @@ export function createSignal(
 ): Signal {
   return { kind, value: cutUtf8(value, MAX_VALUE_LENGTH), container, confidence, scope };
 }
+
+/** An AI mention: an entry of the built-in lists and the field it was found in, never the text around it. */
+export function createMention(entry: string, container: Container, field: string): Signal {
+  return { kind: 'ai_mention', value: entry, container, confidence: 'low', scope: 'active', field };
+}

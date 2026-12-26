@@ -35,6 +35,29 @@ export function cutUtf8(text: string, maxBytes: number): string {
   return text.slice(0, end);
 }
 
+/** The last characters of `text` before `end`, whole ones, that take at most `maxBytes` in UTF-8. */
+export function lastUtf8(text: string, end: number, maxBytes: number): string {
+  let bytes = 0;
+  let start = end;
+  while (start > 0) {
+    const isPair = start > 1 && (text.codePointAt(start - 2) ?? 0) > 0xffff;
+    const code = text.charCodeAt(start - 1);
+    bytes += isPair ? 4 : code < 0x80 ? 1 : code < 0x800 ? 2 : 3;
+    if (bytes > maxBytes) break;
+    start -= isPair ? 2 : 1;
+  }
+  return text.slice(start, end);
+}
+
+/** The bytes without the ASCII white space and NULs around them, as `trimAscii` does. */
+export function trimBytes(bytes: Uint8Array): Uint8Array {
+  let start = 0;
+  let end = bytes.length;
+  while (start < end && isBlank(bytes[start] ?? 0)) start++;
+  while (end > start && isBlank(bytes[end - 1] ?? 0)) end--;
+  return bytes.subarray(start, end);
+}
+
 /** The text of UTF-8 bytes, with a `?` for each byte that is not part of a valid character, as in the plugin. */
 export function decodeUtf8(bytes: Uint8Array): string {
   const valid = bytes.slice();
@@ -44,6 +67,32 @@ export function decodeUtf8(bytes: Uint8Array): string {
     index += length || 1;
   }
   return new TextDecoder('utf-8', { ignoreBOM: true }).decode(valid);
+}
+
+/** The apostrophe of Windows-1252, which text said to be Latin-1 often holds. */
+const WINDOWS_APOSTROPHE = 0x92;
+
+/** The text of UTF-8 bytes, where each byte that is not part of a valid character is one of Latin-1. */
+export function decodeUtf8OrLatin1(bytes: Uint8Array): string {
+  // A Latin-1 character takes 2 bytes in UTF-8, the apostrophe 3.
+  const valid = new Uint8Array(3 * bytes.length);
+  let end = 0;
+  for (let index = 0; index < bytes.length; ) {
+    const length = characterLength(bytes, index);
+    const byte = bytes[index] ?? 0;
+    if (length > 0) {
+      for (let part = 0; part < length; part++) valid[end++] = bytes[index + part] ?? 0;
+    } else if (byte === WINDOWS_APOSTROPHE) {
+      valid[end++] = 0xe2;
+      valid[end++] = 0x80;
+      valid[end++] = 0x99;
+    } else {
+      valid[end++] = 0xc0 | (byte >> 6);
+      valid[end++] = 0x80 | (byte & 0x3f);
+    }
+    index += length || 1;
+  }
+  return new TextDecoder('utf-8', { ignoreBOM: true }).decode(valid.subarray(0, end));
 }
 
 /** The length of the UTF-8 character at `index` (RFC 3629), or 0 when none is there. */

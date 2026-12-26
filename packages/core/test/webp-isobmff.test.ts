@@ -358,18 +358,13 @@ const located = (locations: string): string => box('meta', VERSION_0 + LISTED + 
 const FIRST = heic(XMP, LISTED, iloc([{ extents: WHOLE }]));
 const ONE_MORE = located(iloc([{ extents: WHOLE }]));
 
-// The corpus cases at the caps of a file also wait for the known generators (#24). Once they pass, what is
-// asserted here and below about exactly as many as a cap allows only repeats them.
-test('16384 extents are walked in a file, and past them later meta boxes with extents are damage', async () => {
+// The corpus covers exactly as many extents, child boxes and item entries as a file may have.
+test('past 16384 extents in a file, later meta boxes with extents are damage', async () => {
   const most = heic(XMP) + located(extentsOf(16383));
-  // An item with too many extents is skipped, and they are not counted.
-  const skipped = located(iloc([{ id: 3, extents: Array.from({ length: 65 }, () => [0, 0] as const) }], { sizes: [0, 0, 0, 0] }));
 
-  expect(await detect(file(most + ONE_MORE))).toMatchObject(CLEAN);
   // Without an EXIF or XMP item to find, the locations are not walked.
   const unwanted = box('meta', VERSION_0 + iinf(infe({ type: 'hvc1' })) + extentsOf(16384));
   expect(await detect(file(FTYP + box('mdat', XMP) + unwanted + ONE_MORE))).toMatchObject(CLEAN);
-  expect(await detect(file(heic(XMP) + skipped + located(extentsOf(16383)) + ONE_MORE))).toMatchObject({ status: 'generated', error: 'partial_read' });
   expect(await detect(file(`${most}${located(extentsOf(1))}${ONE_MORE}`))).toMatchObject({ status: 'error', signals: [], error_reason: 'over_limit' });
 });
 
@@ -388,10 +383,8 @@ const entriesOf = (count: number): string =>
     return box('meta', VERSION_0 + iinf(infe(), ...Array(half - 1).fill(box('free', '\0'))) + iloc(items, { sizes: [0, 0, 0, 0] }));
   }).join('');
 
-test('4096 child boxes of meta are walked in a file, and past them later meta boxes are damage', async () => {
-  // The last `meta` box has 2 child boxes.
-  expect(await detect(file(FTYP + box('mdat', XMP) + childrenOf(4094) + ONE_MORE))).toMatchObject(CLEAN);
-  // Of a box with too many, the one past its own cap is not counted.
+test('past 4096 child boxes of meta in a file, later meta boxes are damage', async () => {
+  // The last `meta` box has 2 child boxes. Of a box with too many, the one past its own cap is not counted.
   const tooMany = box('meta', VERSION_0 + box('free', '').repeat(1025));
   expect(await detect(file(FTYP + box('mdat', XMP) + tooMany + childrenOf(3070) + ONE_MORE))).toMatchObject({ status: 'generated' });
   for (const count of [4095, 4097]) {
@@ -408,7 +401,6 @@ test('16384 item entries are walked in a file, those of iinf and of iloc in one 
   const most = FTYP + box('mdat', XMP) + entriesOf(16382);
   const unlocated = box('meta', VERSION_0 + iinf(box('free', '\0')));
 
-  expect(await detect(file(most + ONE_MORE))).toMatchObject({ status: 'generated', error: 'partial_read' });
   // Without an `iloc` beside it an `iinf` is not walked.
   expect(await detect(file(most + unlocated + ONE_MORE))).toMatchObject({ status: 'generated', error: 'partial_read' });
   expect(await detect(file(most + located(iloc([])) + ONE_MORE))).toMatchObject({ status: 'error', signals: [] });

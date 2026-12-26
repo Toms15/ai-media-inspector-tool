@@ -5,6 +5,7 @@ import { createSignal, type Signal } from '../domain/signal.ts';
 import { cutUtf8, decodeUtf8, trimAscii } from '../domain/text.ts';
 import { deriveVerdict } from '../domain/verdict.ts';
 import type { AigcLabel, Container, ErrorReason } from '../domain/vocabulary.ts';
+import { mostSpecificTool, toolNamed } from './ai-tools.ts';
 import { BoundedReader } from './bounded-reader.ts';
 import { parseC2pa } from './c2pa.ts';
 import { firstCreationDate } from './creation-date.ts';
@@ -12,6 +13,8 @@ import { Damage } from './damage.ts';
 import { parseExif } from './exif.ts';
 import { findContainerReader } from './formats.ts';
 import { parseIim } from './iptc.ts';
+import { findKnownGenerators } from './known-generators.ts';
+import { MentionSearch } from './mention-search.ts';
 import { MetadataPayloads } from './payloads.ts';
 import { parseXmp, type XmpFacts } from './xmp.ts';
 
@@ -33,6 +36,10 @@ interface Findings {
   readonly dates: string[];
   /** Names of the IPTC AI fields filled in. */
   readonly iptcAiFields: Set<string>;
+  /** Names of the AI tools found. */
+  readonly aiTools: Set<string>;
+  /** Searches the free text as it is read, and keeps none of it. */
+  readonly mentions: MentionSearch;
   /** What the AIGC labels of each container say, each once. */
   readonly aigcLabels: Map<Container, Set<AigcLabel>>;
   /** Candidates for a Remote manifest reference, in document order. */
@@ -65,6 +72,8 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
       software: [],
       dates: [],
       iptcAiFields: new Set(),
+      aiTools: new Set(),
+      mentions: new MentionSearch(),
       aigcLabels: new Map(),
       provenance: [],
     };
@@ -78,6 +87,11 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
         return null;
       }
     };
+
+    const { mentions } = findings;
+    for (const { container, field } of payloads.skippedTexts) mentions.skip(container, field);
+    for (const { container, field, text } of payloads.freeTexts) mentions.read(container, field, text);
+    payloads.freeTexts.length = 0; // Searched: no text is held longer than needed.
 
     // The order decides which software is the tool and which date comes first:
     // C2PA, XMP, EXIF, IPTC, PNG text.
@@ -109,7 +123,7 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
     }
 
     for (const block of payloads.exif) {
-      const facts = parse(parseExif, block);
+      const facts = parse((tiff: Uint8Array) => parseExif(tiff, mentions), block);
       if (facts?.software) findings.software.push({ value: facts.software, container: 'exif' });
       if (facts?.dateTimeOriginal) findings.dates.push(facts.dateTimeOriginal);
       if (facts?.aigcLabel) addAigcLabels([facts.aigcLabel], 'exif', findings);
@@ -121,6 +135,7 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
     // All the blocks at once: what is counted in them is counted over the whole file.
     const iptc = parse(parseIim, payloads.iptc);
     for (const value of iptc?.programs ?? []) findings.software.push({ value, container: 'iptc' });
+    for (const { field, text } of iptc?.freeTexts ?? []) mentions.read('iptc', field, text);
     damage ??= iptc?.damage?.reason ?? null;
 
     for (const text of payloads.pngSoftware) {
@@ -139,6 +154,11 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
         findings.signals.push(createSignal('aigc_label', label, container, confidence));
       }
     }
+
+    addKnownGenerators(findings);
+
+    findings.signals.push(...mentions.signals);
+    for (const name of mentions.names) findings.aiTools.add(toolNamed(name));
 
     return conclude(findings, damage, payloads.hasC2pa ? (c2pa?.isReadable ?? false) : null);
   } catch (error) {
@@ -159,14 +179,36 @@ function addXmp(facts: XmpFacts, findings: Findings): void {
   for (const value of facts.software) findings.software.push({ value, container: 'xmp' });
   findings.dates.push(...facts.createDates.slice(0, 1));
   for (const field of facts.iptcAiFields) findings.iptcAiFields.add(field);
+  // This field may list several systems, so every name in it counts.
+  for (const system of facts.aiSystems) {
+    for (const entry of findKnownGenerators(system)) findings.aiTools.add(toolNamed(entry));
+  }
   findings.provenance.push(...facts.provenance);
   addAigcLabels(facts.aigcLabels, 'xmp', findings);
+  for (const [field, texts] of Object.entries(facts.freeTexts)) {
+    for (const text of texts) findings.mentions.read('xmp', field, new TextEncoder().encode(text));
+  }
 }
 
 function addAigcLabels(labels: readonly AigcLabel[], container: Container, { aigcLabels }: Findings): void {
   const said = aigcLabels.get(container) ?? new Set();
   for (const label of labels) said.add(label);
   aigcLabels.set(container, said);
+}
+
+/** Adds a Signal for each distinct software value that names a known generator, and the one AI tool it names. */
+function addKnownGenerators({ software, signals, aiTools }: Findings): void {
+  const seen = new Set<string>();
+  for (const { value, container } of software) {
+    // No claim generator is matched yet.
+    if (container === 'c2pa' || seen.has(`${container} ${value}`)) continue;
+    seen.add(`${container} ${value}`);
+
+    const tool = mostSpecificTool(findKnownGenerators(value));
+    if (tool === undefined) continue;
+    signals.push(createSignal('known_generator', value, container, 'low'));
+    aiTools.add(tool);
+  }
 }
 
 /**
@@ -180,7 +222,7 @@ function conclude(
   damage: ErrorReason | null,
   isStoreReadable: boolean | null,
 ): DetectionResult {
-  const { signals, software, dates, provenance } = findings;
+  const { signals, software, dates, provenance, aiTools, mentions } = findings;
   const { status } = deriveVerdict(signals, 'unsigned');
   const isFailure = damage !== null && status === 'no_marker';
 
@@ -191,7 +233,9 @@ function conclude(
     signals,
     // The first one, even when it is blank: a PNG `Software` text can be.
     tool: cutUtf8(software[0]?.value ?? '', MAX_TOOL_LENGTH) || null,
+    ai_tools: [...aiTools].sort(),
     creation_date: firstCreationDate(dates),
+    skipped_text: mentions.skipped,
     // The core checks no signature.
     ...(c2pa && { c2pa, signature_state: 'not_verified' }),
     error: damage === null ? null : isFailure ? 'failed' : 'partial_read',

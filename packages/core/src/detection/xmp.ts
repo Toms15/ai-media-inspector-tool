@@ -35,34 +35,69 @@ export interface XmpFacts {
   readonly provenance: string[];
   /** Names of the IPTC AI fields that are filled in, each once. */
   readonly iptcAiFields: string[];
+  /** The AI systems named as used, only to look for listed names in them. */
+  readonly aiSystems: string[];
   /** What the AIGC labels say, whose text is not kept. */
   readonly aigcLabels: AigcLabel[];
+  /** Free text a person may have typed, by the name of its field, in the order the fields are searched. */
+  readonly freeTexts: Readonly<Record<FreeTextField, string[]>>;
 }
 
 interface Property {
-  readonly key: keyof XmpFacts;
+  readonly key: Exclude<keyof XmpFacts, 'freeTexts'>;
   /** What is kept in place of the text, for a property whose text must not be. */
   readonly label?: string;
   /** Most characters of its element text collected, when they are not MAX_VALUE_LENGTH. */
   readonly maxText?: number;
 }
 
+interface FreeTextProperty {
+  readonly key: 'freeTexts';
+  readonly field: FreeTextField;
+  readonly label?: undefined;
+  readonly maxText: number;
+}
+
 const IPTC_EXTENSION = 'http://iptc.org/std/Iptc4xmpExt/2008-02-29/';
 const XMP = 'http://ns.adobe.com/xap/1.0/';
 
-/** The properties read, as "namespace URI local name". */
-const PROPERTIES: ReadonlyMap<string, Property> = new Map<string, Property>([
-  [`${IPTC_EXTENSION} DigitalSourceType`, { key: 'digitalSourceTypes' }],
-  [`${XMP} CreatorTool`, { key: 'software' }],
-  ['http://ns.adobe.com/tiff/1.0/ Software', { key: 'software' }],
-  [`${XMP} CreateDate`, { key: 'createDates' }],
-  ['http://ns.adobe.com/xmp/note/ HasExtendedXMP', { key: 'extendedGuids' }],
-  ['http://purl.org/dc/terms/ provenance', { key: 'provenance' }],
+const DUBLIN_CORE = 'http://purl.org/dc/elements/1.1/';
+const PHOTOSHOP = 'http://ns.adobe.com/photoshop/1.0/';
+const TIFF = 'http://ns.adobe.com/tiff/1.0/';
+
+/** The free-text properties, as namespace URI and local name, which is the name of the field too. */
+const FREE_TEXTS = [
+  [DUBLIN_CORE, 'description'],
+  [DUBLIN_CORE, 'title'],
+  [PHOTOSHOP, 'Headline'],
+  [PHOTOSHOP, 'Credit'],
+  [PHOTOSHOP, 'Instructions'],
+  [TIFF, 'ImageDescription'],
+  ['http://ns.adobe.com/exif/1.0/', 'UserComment'],
+] as const;
+
+type FreeTextField = (typeof FREE_TEXTS)[number][1];
+type AnyProperty = Property | FreeTextProperty;
+
+const isFilledIn = (label: string): Property => ({ key: 'iptcAiFields', label });
+
+/** What is read from each property, as "namespace URI local name". */
+const PROPERTIES: ReadonlyMap<string, readonly AnyProperty[]> = new Map<string, readonly AnyProperty[]>([
+  [`${IPTC_EXTENSION} DigitalSourceType`, [{ key: 'digitalSourceTypes' }]],
+  [`${XMP} CreatorTool`, [{ key: 'software' }]],
+  [`${TIFF} Software`, [{ key: 'software' }]],
+  [`${XMP} CreateDate`, [{ key: 'createDates' }]],
+  ['http://ns.adobe.com/xmp/note/ HasExtendedXMP', [{ key: 'extendedGuids' }]],
+  ['http://purl.org/dc/terms/ provenance', [{ key: 'provenance' }]],
   // The AIGC label. One character over its cap tells a cut text from a whole one.
-  ['http://www.tc260.org.cn/ns/AIGC/1.0/ AIGC', { key: 'aigcLabels', maxText: MAX_FIELD_LENGTH + 1 }],
+  ['http://www.tc260.org.cn/ns/AIGC/1.0/ AIGC', [{ key: 'aigcLabels', maxText: MAX_FIELD_LENGTH + 1 }]],
   // The IPTC 2025.1 AI fields: one holds the prompt, another a person's name.
-  ...['AISystemUsed', 'AIPromptInformation', 'AISystemVersionUsed', 'AIPromptWriterName'].map(
-    (label): [string, Property] => [`${IPTC_EXTENSION} ${label}`, { key: 'iptcAiFields', label }],
+  [`${IPTC_EXTENSION} AISystemUsed`, [isFilledIn('AISystemUsed'), { key: 'aiSystems' }]],
+  ...['AIPromptInformation', 'AISystemVersionUsed', 'AIPromptWriterName'].map(
+    (label): [string, readonly AnyProperty[]] => [`${IPTC_EXTENSION} ${label}`, [isFilledIn(label)]],
+  ),
+  ...FREE_TEXTS.map(
+    ([uri, field]): [string, readonly AnyProperty[]] => [`${uri} ${field}`, [{ key: 'freeTexts', field, maxText: MAX_FIELD_LENGTH }]],
   ),
 ]);
 
@@ -71,10 +106,9 @@ const PROPERTY_NAMESPACES: ReadonlySet<string> = new Set(
   Array.from(PROPERTIES.keys(), (name) => name.slice(0, name.indexOf(' '))),
 );
 
-/** The property element being read. */
+/** What is being read from the property element that is open. */
 interface OpenProperty {
-  readonly property: Property;
-  readonly depth: number;
+  readonly property: AnyProperty;
   /** Its own text, which counts only when it has no items. */
   text: string;
   /** The text of the current rdf:li, once there is one. */
@@ -106,12 +140,16 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
     extendedGuids: [],
     provenance: [],
     iptcAiFields: [],
+    aiSystems: [],
     aigcLabels: [],
+    freeTexts: { description: [], title: [], Headline: [], Credit: [], Instructions: [], ImageDescription: [], UserComment: [] },
   };
   const parser = new SaxesParser({ xmlns: false, position: false });
   const namespaces = new XmlNamespaces();
   let depth = 0;
-  let open: OpenProperty | null = null;
+  let open: OpenProperty[] = [];
+  /** The depth of the property element that is open. */
+  let openDepth = 0;
 
   parser.on('error', () => {
     throw new Damage('damaged_xmp');
@@ -132,32 +170,36 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
 
     const tag = namespaces.open(name, written);
 
-    if (open) {
+    if (open.length > 0) {
       if (tag.uri === RDF && tag.local === 'li') {
-        if (open.item !== null) keep(facts, open.property, open.item);
-        open.item = '';
+        for (const value of open) {
+          if (value.item !== null) keep(facts, value.property, value.item);
+          value.item = '';
+        }
       }
       return;
     }
 
     for (const attribute of tag.attributes) {
-      const property = propertyNamed(attribute);
-      if (property) keep(facts, property, attribute.value);
+      for (const property of propertiesNamed(attribute)) keep(facts, property, attribute.value);
     }
 
-    const property = propertyNamed(tag);
-    if (!property) return;
+    const properties = propertiesNamed(tag);
+    if (properties.length === 0) return;
     const resource = rdfResource(tag);
-    if (resource === null) open = { property, depth, text: '', item: null };
-    else keep(facts, property, resource);
+    if (resource === null) {
+      open = properties.map((property) => ({ property, text: '', item: null }));
+      openDepth = depth;
+    } else for (const property of properties) keep(facts, property, resource);
   });
 
   const addText = (written: string): void => {
-    if (!open) return;
-    const text = open.property.label === undefined ? written : filledIn(written.slice(0, MAX_VALUE_LENGTH));
-    const { maxText = MAX_VALUE_LENGTH } = open.property;
-    if (open.item === null) open.text = append(open.text, text, maxText);
-    else open.item = append(open.item, text, maxText);
+    for (const value of open) {
+      const { label, maxText = MAX_VALUE_LENGTH } = value.property;
+      const text = label === undefined ? written : filledIn(written.slice(0, MAX_VALUE_LENGTH));
+      if (value.item === null) value.text = append(value.text, text, maxText);
+      else value.item = append(value.item, text, maxText);
+    }
   };
   parser.on('text', (text) => {
     // White space alone between two nodes is layout, as for the plugin's parser.
@@ -166,9 +208,10 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
   parser.on('cdata', addText);
 
   parser.on('closetag', () => {
-    if (open?.depth === depth) {
-      keep(facts, open.property, open.item ?? open.text);
-      open = null;
+    if (openDepth === depth) {
+      for (const { property, item, text } of open) keep(facts, property, item ?? text);
+      open = [];
+      openDepth = 0;
     }
     namespaces.close();
     depth--;
@@ -195,9 +238,9 @@ function decode(packet: Uint8Array): string {
   return text.slice(0, end);
 }
 
-/** The property of that name. The namespace goes first, so that a long URI is not copied for every name. */
-function propertyNamed({ uri, local }: ExpandedName): Property | undefined {
-  return PROPERTY_NAMESPACES.has(uri) ? PROPERTIES.get(`${uri} ${local}`) : undefined;
+/** What is read under that name, if anything. The namespace goes first, so that a long URI is not copied for every name. */
+function propertiesNamed({ uri, local }: ExpandedName): readonly AnyProperty[] {
+  return (PROPERTY_NAMESPACES.has(uri) && PROPERTIES.get(`${uri} ${local}`)) || [];
 }
 
 function rdfResource(tag: Element): string | null {
@@ -219,17 +262,18 @@ function filledIn(text: string): string {
  * Keeps a value that is not blank, trimmed and cut, or what stands in its place:
  * the property's label, once, or what an AIGC label says.
  */
-function keep(facts: XmpFacts, { key, label }: Property, raw: string): void {
+function keep(facts: XmpFacts, property: AnyProperty, raw: string): void {
+  const { key, label, maxText = MAX_VALUE_LENGTH } = property;
   if (key === 'aigcLabels') {
     const says = facts.aigcLabels.length < MAX_LABELS ? readXmpLabel(raw) : null;
     if (says) facts.aigcLabels.push(says);
     return;
   }
-  const values = facts[key];
+  const values = property.key === 'freeTexts' ? facts.freeTexts[property.field] : facts[property.key];
   if (label !== undefined) {
     if (filledIn(raw) !== '' && !values.includes(label)) values.push(label);
     return;
   }
-  const value = trimAscii(cutUtf8(raw, MAX_VALUE_LENGTH));
+  const value = trimAscii(cutUtf8(raw, maxText));
   if (value !== '' && values.length < MAX_VALUES) values.push(value);
 }
