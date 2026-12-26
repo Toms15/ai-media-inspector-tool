@@ -21,8 +21,11 @@ export type SignalKind =
   | 'ai_disclosure'
   | 'declared_watermark';
 
-/** The metadata structure a Signal was read from, whatever the image format. */
-export type Container = 'xmp' | 'exif' | 'iptc' | 'c2pa' | 'png_text' | 'jpeg_comment';
+/**
+ * The metadata structure a Signal was read from, whatever the image format. A
+ * `png_property` is an XMP property in a PNG text chunk of its own.
+ */
+export type Container = 'xmp' | 'exif' | 'iptc' | 'c2pa' | 'png_text' | 'png_property' | 'jpeg_comment';
 
 /** What an AIGC label (GB 45438-2025) says. An unreadable one is uncertain too. */
 export type AigcLabel = 'generated' | 'uncertain';

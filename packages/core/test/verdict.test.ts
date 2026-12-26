@@ -15,6 +15,7 @@ const base = { confidence: 'high', scope: 'active' } as const;
 const ladder: { signal: Signal; status: string; confidence: string }[] = [
   { signal: { ...base, kind: 'digital_source_type', value: COMPOSITE, container: 'c2pa' }, status: 'edited', confidence: 'high' },
   { signal: { ...base, kind: 'digital_source_type', value: COMPOSITE, container: 'xmp' }, status: 'edited', confidence: 'high' },
+  { signal: { ...base, kind: 'digital_source_type', value: COMPOSITE, container: 'png_property' }, status: 'edited', confidence: 'medium' },
   { signal: { ...base, kind: 'aigc_label', value: 'generated', container: 'exif' }, status: 'generated', confidence: 'medium' },
   { signal: { ...base, kind: 'generation_parameters', value: 'parameters', container: 'png_text' }, status: 'generated', confidence: 'medium' },
   { signal: { ...base, kind: 'digital_source_type', value: GENERATED, container: 'c2pa', scope: 'component_of' }, status: 'edited', confidence: 'medium' },
