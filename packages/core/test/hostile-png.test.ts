@@ -227,9 +227,19 @@ test('the tool is the first software of XMP, then EXIF, then PNG text', async ()
   expect(await tool(software('PNG tool'), exif, xmp)).toBe('XMP tool');
   expect(await tool(software('PNG tool'), exif)).toBe('EXIF tool');
   expect(await tool(software(' PNG tool\n'), software('other'))).toBe('PNG tool');
-  // As in the plugin: a blank text still counts as the first one, and text is read as UTF-8.
-  expect(await tool(software(' '), software('other'))).toBeNull();
-  expect(await tool(software('caf\xe9'))).toBe('caf?');
+});
+
+test('a Software longer than what is decoded of it is still trimmed and compared whole', async () => {
+  const long = 'x'.repeat(1019);
+  const signals = async (...texts: string[]) => (await detect(png(...texts.map(software)))).signals;
+
+  expect(await signals(`Grok ${long}1`, `Grok ${long}2`, `Grok ${long}2`)).toHaveLength(2);
+  // The same text in Latin-1 and in UTF-8, where the last letter is past what is decoded.
+  expect(await signals(`Grok \xe9${long}\xe9`, `Grok \xc3\xa9${long}\xc3\xa9`)).toHaveLength(1);
+  // There, a byte that is not UTF-8 is not the letter it stands for.
+  expect(await signals(`Grok \xc3\xa9${long}\xe9`, `Grok \xe9${long}\xe9`)).toHaveLength(2);
+  // A no-break space is not blank, as in the plugin.
+  expect(await detect(png(software(`${' '.repeat(2000)}caf\xe9\xa0`)))).toMatchObject({ tool: 'caf\u00e9\u00a0' });
 });
 
 /** The fields a file's generation parameters were found in. */

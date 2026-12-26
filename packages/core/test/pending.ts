@@ -13,10 +13,4 @@ export const PENDING: readonly string[] = [
   'png/property-text-budget',
   'png/property-text-cap',
   'png/raw-profile-xmp',
-  'png/software-blank-then-editor',
-  'png/software-blank-then-known',
-  'png/software-itxt-latin1',
-  'png/software-latin1-long',
-  'png/software-text-latin1',
-  'png/software-ztxt-latin1',
 ];
