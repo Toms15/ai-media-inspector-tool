@@ -100,7 +100,7 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
     if (another) damage ??= 'several_c2pa_stores';
     const c2pa = store && !another ? parse(parseC2pa, store) : null;
     if (c2pa) findings.signals.push(...c2pa.signals);
-    if (c2pa?.generator) findings.software.push({ value: c2pa.generator, container: 'c2pa' });
+    for (const value of c2pa?.software ?? []) findings.software.push({ value, container: 'c2pa' });
 
     const { extendedXmp } = payloads;
     // Parsed here and not in the loop: many packets could name it.
@@ -160,6 +160,11 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
     findings.signals.push(...mentions.signals);
     for (const name of mentions.names) findings.aiTools.add(toolNamed(name));
 
+    // Last: information only.
+    for (const algorithm of c2pa?.watermarks ?? []) {
+      findings.signals.push(createSignal('declared_watermark', algorithm, 'c2pa', 'low'));
+    }
+
     return conclude(findings, damage, payloads.hasC2pa ? (c2pa?.isReadable ?? false) : null);
   } catch (error) {
     return failed(error instanceof Damage ? error.reason : 'unexpected');
@@ -200,8 +205,7 @@ function addAigcLabels(labels: readonly AigcLabel[], container: Container, { aig
 function addKnownGenerators({ software, signals, aiTools }: Findings): void {
   const seen = new Set<string>();
   for (const { value, container } of software) {
-    // No claim generator is matched yet.
-    if (container === 'c2pa' || seen.has(`${container} ${value}`)) continue;
+    if (seen.has(`${container} ${value}`)) continue;
     seen.add(`${container} ${value}`);
 
     const tool = mostSpecificTool(findKnownGenerators(value));
