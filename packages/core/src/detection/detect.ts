@@ -31,7 +31,12 @@ const IPTC_AI_CLAIMS: readonly string[] = ['AISystemUsed', 'AIPromptInformation'
 interface Findings {
   readonly signals: Signal[];
   /** Trimmed values of the fields that state the software used. The first one that is not blank is the result's tool. */
-  readonly software: { readonly value: string; readonly container: Container }[];
+  readonly software: {
+    readonly value: string;
+    readonly container: Container;
+    /** What tells the value from another one, when `value` is only its start. */
+    readonly key?: string;
+  }[];
   /** Raw creation dates, in order of preference. */
   readonly dates: string[];
   /** Names of the IPTC AI fields filled in. */
@@ -139,7 +144,7 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
     damage ??= iptc?.damage?.reason ?? null;
 
     for (const text of payloads.pngSoftware) {
-      findings.software.push({ value: decodeField(text), container: 'png_text' });
+      findings.software.push({ ...decodeField(text), container: 'png_text' });
     }
 
     // NovelAI writes under general keywords: its Comment counts only beside its Software.
@@ -199,13 +204,13 @@ function addAigcLabels(labels: readonly AigcLabel[], container: Container, { aig
 /** Adds a Signal for each distinct software value that names a known generator, and the one AI tool it names. */
 function addKnownGenerators({ software, signals, aiTools }: Findings): void {
   const seen = new Set<string>();
-  for (const { value, container } of software) {
+  for (const { value, container, key = value } of software) {
     // No claim generator is matched yet.
     if (container === 'c2pa') continue;
     const tool = mostSpecificTool(findKnownGenerators(value));
     // Looked up last: comparing long values that name nothing would only take time.
-    if (tool === undefined || seen.has(`${container} ${value}`)) continue;
-    seen.add(`${container} ${value}`);
+    if (tool === undefined || seen.has(`${container} ${key}`)) continue;
+    seen.add(`${container} ${key}`);
     signals.push(createSignal('known_generator', value, container, 'low'));
     aiTools.add(tool);
   }

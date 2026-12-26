@@ -230,10 +230,14 @@ test('the tool is the first software of XMP, then EXIF, then PNG text', async ()
 });
 
 test('a Software longer than what is decoded of it is still trimmed and compared whole', async () => {
-  const long = `Midjourney ${'x'.repeat(2000)}`;
-  const { signals } = await detect(png(software(`${long}1`), software(`${long}2`), software(`${long}2`)));
+  const long = 'x'.repeat(1019);
+  const signals = async (...texts: string[]) => (await detect(png(...texts.map(software)))).signals;
 
-  expect(signals).toHaveLength(2);
+  expect(await signals(`Grok ${long}1`, `Grok ${long}2`, `Grok ${long}2`)).toHaveLength(2);
+  // The same text in Latin-1 and in UTF-8, where the last letter is past what is decoded.
+  expect(await signals(`Grok \xe9${long}\xe9`, `Grok \xc3\xa9${long}\xc3\xa9`)).toHaveLength(1);
+  // There, a byte that is not UTF-8 is not the letter it stands for.
+  expect(await signals(`Grok \xc3\xa9${long}\xe9`, `Grok \xe9${long}\xe9`)).toHaveLength(2);
   expect(await detect(png(software(`${' '.repeat(2000)}caf\xe9`)))).toMatchObject({ tool: 'caf\u00e9' });
 });
 

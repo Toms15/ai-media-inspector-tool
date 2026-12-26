@@ -54,15 +54,19 @@ export function findKnownGenerators(field: string): string[] {
 
 /**
  * The trimmed value of a field that is whole and may be UTF-8 or Latin-1
- * (plugin ADR 0016). Only the start is decoded, as far as it is searched or
- * kept, since decoding every byte of a hostile file is slow. The rest has one
- * character per byte, enough to tell two values apart.
+ * (plugin ADR 0016). Only its start is decoded and given, as far as it is
+ * searched or kept, since decoding every byte of a hostile file is slow.
+ *
+ * `key` tells whether two whole values are the same, as the plugin compares
+ * them: the start in UTF-8, then the rest as it is in the file. It has one
+ * character per byte throughout, and is not for showing.
  */
-export function decodeField(bytes: Uint8Array): string {
-  const value = trimBytes(bytes);
+export function decodeField(bytes: Uint8Array): { value: string; key: string } {
+  const whole = trimBytes(bytes);
   // Decoding never shortens text. A character of 4 bytes with 2 of them within the length searched ends 2 bytes past
   // it, and cut there its first byte would be read as a letter, joined to a name before it. With 1 byte within, that
   // letter takes 2 bytes and falls outside too.
   const end = MAX_SEARCHED_LENGTH + 2;
-  return decodeUtf8OrLatin1(value.subarray(0, end)) + asciiView(value.subarray(end));
+  const value = decodeUtf8OrLatin1(whole.subarray(0, end));
+  return { value, key: asciiView(new TextEncoder().encode(value)) + asciiView(whole.subarray(end)) };
 }
