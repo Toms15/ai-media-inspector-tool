@@ -255,15 +255,15 @@ test.concurrent('--json gives the core\'s result for every file, the same in eve
   const folder = await folderWith({ ...images, 'photos/notes.txt': GIF });
 
   const [english, italian, nothing] = await Promise.all([
-    aimi(folder, ['scan', '--json', 'photos']),
-    aimi(folder, ['scan', '--json', 'photos'], { locale: { LC_ALL: 'it_IT.UTF-8' } }),
+    aimi(folder, ['scan', '--json', join(folder, 'photos')]),
+    aimi(folder, ['scan', '--json', join(folder, 'photos')], { locale: { LC_ALL: 'it_IT.UTF-8' } }),
     aimi(folder, ['scan', '--json', 'photos/notes.txt']),
   ]);
 
   const files = await Promise.all(
     Object.entries(images).map(async ([path, image]) => {
       const { error_reason, detector_version, rules_version, ...result } = await detect(await readFile(new URL(image, corpus)));
-      return { path, ...result };
+      return { path: join(folder, path), ...result }; // As named.
     }),
   );
   const report = { detector_version: expect.stringMatching(/^\d+\.\d+\.\d+/), rules_version: '1.1', unreadable_folders: [], partial: false };
@@ -275,16 +275,17 @@ test.concurrent('--json gives the core\'s result for every file, the same in eve
   expect(JSON.parse(nothing.stdout)).toStrictEqual({ ...report, files: [] });
 });
 
+// Together the names start with everything that can lead to a formula, but the NUL no name can hold.
 const CSV_IMAGES = {
   '\tplain.jpg': NO_MARKER,
+  '\nunreadable.webp': 'webp/c2pa-brotli-alone.webp',
+  '\ranimation.gif': GIF,
   ' =1+"1",\u001b.jpg': 'jpeg/iptc-ai-system-tool.jpg',
-  'animation.gif': GIF,
-  'cut.jpg': 'jpeg/partial-read-xmp-kept.jpg',
-  'damaged.jpg': DAMAGED,
+  '\u00a0\u0085\u180e\u200b\ufeff=damaged.jpg': DAMAGED,
+  '+skipped.png': 'png/mention-unreadable-text.png',
+  '-cut.heic': 'heic/damage-c2pa-truncated-then-xmp.heic',
+  '@remote.jpg': 'jpeg/remote-reference.jpg',
   'ingredient.png': 'png/c2pa-ingredient-parent-of.png',
-  'remote.jpg': 'jpeg/remote-reference.jpg',
-  'skipped.png': 'png/mention-unreadable-text.png',
-  'unreadable.webp': 'webp/c2pa-brotli-alone.webp',
 };
 
 test.concurrent('--csv has the words of the plugin, a line for every file, and no text of the files', async () => {
@@ -303,14 +304,14 @@ test.concurrent('--csv has the words of the plugin, a line for every file, and n
   expect(english.stdout.split('\r\n')).toEqual([
     '\uFEFF"File","Status","Status code","Error","IPTC","C2PA","Signature","AI tool","Deciding signal","Confidence","Rules version"',
     `"'\tplain.jpg","No marker found","no_marker","","None found","None found","No signature","None found","","","1.1"`,
+    `"'\nunreadable.webp","No marker found","no_marker","","None found","Present, not readable","Not verified","Not known","","","1.1"`,
+    `"'\ranimation.gif","Unsupported format","unsupported","","Not known","Not known","Not known","Not known","","","1.1"`,
     `"' =1+""1"",\u001b.jpg","Needs review","review","","None found","None found","No signature","ChatGPT, DALL-E, Google Gemini","IPTC AI field · XMP · This file","Low","1.1"`,
-    '"animation.gif","Unsupported format","unsupported","","Not known","Not known","Not known","Not known","","","1.1"',
-    '"cut.jpg","Generated with AI","generated","Partial read: The EXIF metadata is corrupt.","Present","Not known","Not known","Not known","Digital Source Type · XMP · This file","High","1.1"',
-    '"damaged.jpg","Analysis error","error","The XMP metadata is corrupt.","Not known","Not known","Not known","Not known","","","1.1"',
+    `"'+skipped.png","No marker found","no_marker","","None found","None found","No signature","Not known","","","1.1"`,
+    `"'-cut.heic","Generated with AI","generated","Partial read: The C2PA manifest store is corrupt.","Present","Present, not readable","Not verified","Not known","Digital Source Type · XMP · This file","High","1.1"`,
+    `"'@remote.jpg","No marker found","no_marker","","None found","${remote}","Not verified","None found","","","1.1"`,
     `"ingredient.png","Generated with AI","generated","","None found","${c2pa}","Not verified","None found","${parent}","Medium","1.1"`,
-    `"remote.jpg","No marker found","no_marker","","None found","${remote}","Not verified","None found","","","1.1"`,
-    '"skipped.png","No marker found","no_marker","","None found","None found","No signature","Not known","","","1.1"',
-    '"unreadable.webp","No marker found","no_marker","","None found","Present, not readable","Not verified","Not known","","","1.1"',
+    `"'\u00a0\u0085\u180e\u200b\ufeff=damaged.jpg","Analysis error","error","The XMP metadata is corrupt.","Not known","Not known","Not known","Not known","","","1.1"`,
     '',
   ]);
 
@@ -319,8 +320,8 @@ test.concurrent('--csv has the words of the plugin, a line for every file, and n
   expect(lines[0]).toBe(
     '\uFEFF"File","Stato","Codice stato","Errore","IPTC","C2PA","Firma","Strumento IA","Segnale decisivo","Affidabilità","Versione delle regole"',
   );
-  expect(lines[4]).toBe(
-    '"cut.jpg","Generata con IA","generated","Lettura parziale: I metadati EXIF sono danneggiati.","Presente","Non noto","Non noto","Non noto","Digital Source Type · XMP · Questo file","Alta","1.1"',
+  expect(lines[6]).toBe(
+    `"'-cut.heic","Generata con IA","generated","Lettura parziale: L’archivio di manifest C2PA è danneggiato.","Presente","Presente, non leggibile","Non verificata","Non noto","Digital Source Type · XMP · Questo file","Alta","1.1"`,
   );
 });
 
@@ -342,9 +343,9 @@ test.concurrent('a file name cannot drive the terminal or fake a line', async ()
 
 // Root can read everything.
 test.skipIf(process.getuid?.() === 0).concurrent('what cannot be read is reported and exits 1', async () => {
-  const folder = await folderWith({ 'file/a.jpg': NO_MARKER, 'folder/locked/a.jpg': NO_MARKER });
+  const folder = await folderWith({ 'file/a.jpg': NO_MARKER, 'folder/locked\u001b/a.jpg': NO_MARKER });
   await chmod(join(folder, 'file/a.jpg'), 0);
-  await chmod(join(folder, 'folder/locked'), 0);
+  await chmod(join(folder, 'folder/locked\u001b'), 0);
 
   try {
     const [file, subfolder, json, csv] = await Promise.all([
@@ -357,20 +358,20 @@ test.skipIf(process.getuid?.() === 0).concurrent('what cannot be read is reporte
     expect(file.code).toBe(1);
     expect(file.stdout).toContain('Analysis error      file/a.jpg\n                    The file could not be read.\n');
     expect(subfolder.code).toBe(1);
-    expect(subfolder.stdout).toContain('Folder not read     folder/locked\n');
+    expect(subfolder.stdout).toContain('Folder not read     folder/locked\uFFFD\n');
     expect(subfolder.stdout).toContain('Folders that could not be read, whose images are not counted: 1\n');
     expect(subfolder.stdout).toContain('No images were found in what was read.\n');
     // A program reads stdout, a person stderr.
-    const stderr = 'Folder not read: folder/locked\n';
+    const stderr = 'Folder not read: folder/locked\uFFFD\n';
     expect(json).toMatchObject({ code: 1, stderr });
     expect(JSON.parse(json.stdout)).toMatchObject({
       files: [{ path: 'file/a.jpg', status: 'error', signals: [], error: 'failed' }],
-      unreadable_folders: ['folder/locked'],
+      unreadable_folders: ['folder/locked\u001b'],
     });
     expect(csv).toMatchObject({ code: 1, stderr });
     expect(csv.stdout).toContain('\r\n"file/a.jpg","Analysis error","error","The file could not be read.",');
   } finally {
-    await chmod(join(folder, 'folder/locked'), 0o700);
+    await chmod(join(folder, 'folder/locked\u001b'), 0o700);
   }
 });
 
