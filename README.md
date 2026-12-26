@@ -12,7 +12,7 @@ A command-line tool (`aimi`) and a web page that find the AI-generation markers 
 ## Usage
 
 ```sh
-aimi scan photos            # the images that need a look, then the counts
+aimi scan photos            # the images that need a look or a second check, then the counts
 aimi scan photo.jpg         # one file: why it has its status
 aimi scan --all photos a.jpg
 aimi scan --csv photos > report.csv
@@ -22,11 +22,11 @@ aimi scan --help
 
 Folders are scanned with their subfolders. Hidden files and folders and symlinks inside them are skipped, and files that are not images are ignored. Texts are in Italian or English, following `LC_ALL`, `LC_MESSAGES` or `LANG`.
 
-**One file, named alone,** is shown in detail: what IPTC and C2PA each declare, the signal that decided the status, the other AI markers and information found, the state of the signature, and the text fields that could not be read. A folder always gives the list and the counts, even when it holds one image. Values that come from the file can be split over more lines, each further in than the first: `--json` has them whole.
+**One file, named alone,** is shown in detail: what IPTC and C2PA each declare, the signal that decided the status, the other AI markers and information found, the state of the signature, and the text fields that could not be read. A folder always gives the list and the counts, even when it holds one image. Long values from the file are split over more lines, each further in than the first, except the address of Content Credentials kept online: `--json` has them all whole.
 
 **The counts** are by status, by provenance metadata (IPTC, C2PA, both or neither) and by AI tool named. Metadata that is there does not declare AI by itself, an image not read in full is not counted under "neither", and a name does not prove that a tool was used. At most ten tools are listed, those named in most images first and equal ones by name.
 
-The tool makes no network request. When a file only has the address of Content Credentials kept online, it says so and shows the address, but does not read them: they may say more.
+The tool makes no network request. When a file only has the address of Content Credentials kept online, it says so and shows the address, but does not read them: they may say more. In a scan of many files these images are listed too, whatever their status, with a line under the name; they do not change the exit code. Check them with a tool that reads Content Credentials online.
 
 #### CSV and JSON
 

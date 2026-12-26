@@ -1,4 +1,5 @@
 import type {
+  AiSourceType,
   C2paProvenance,
   Confidence,
   Container,
@@ -68,6 +69,8 @@ export interface Texts {
     readonly combinations: Readonly<Record<ProvenanceCombination, string>>;
     readonly meaning: string;
     readonly online: (images: string) => string;
+    /** Said under the name of each file it is true of. */
+    readonly onlineFile: string;
   };
   /** The AI tools named in most images. */
   readonly toolCounts: {
@@ -90,6 +93,7 @@ export interface Texts {
       readonly aiTools: string;
       readonly skippedText: string;
       readonly value: string;
+      readonly means: string;
       readonly where: string;
       readonly note: string;
     };
@@ -110,6 +114,8 @@ export interface Texts {
     };
     /** What each kind of Signal is, for who does not know its name. */
     readonly signalMeanings: Readonly<Record<SignalKind, string>>;
+    /** What the Digital Source Types that are an AI Marker mean: IPTC's own definitions, in short. */
+    readonly sourceTypes: Readonly<Record<AiSourceType, string>>;
     readonly values: {
       readonly aigcGenerated: string;
       readonly aigcUncertain: string;
@@ -264,7 +270,8 @@ const en: Texts = {
     meaning:
       'It says the metadata is there, not that it declares AI: cameras and editing software write it too. “Neither” does not mean an image is not AI. Images not supported or not fully read are not counted there.',
     online: (images) =>
-      `C2PA online only: ${images}. The file only points to Content Credentials kept online, which were not retrieved. These images are already counted above.`,
+      `C2PA online only: ${images}. The file only points to Content Credentials kept online, which were not read and may say more: check them with a tool that reads Content Credentials online. These images are already counted above.`,
+    onlineFile: 'Content Credentials only online, not read.',
   },
   toolCounts: {
     title: 'AI tools mentioned in the metadata',
@@ -285,6 +292,7 @@ const en: Texts = {
       aiTools: 'AI tools named',
       skippedText: 'Text not read',
       value: 'Value',
+      means: 'Means',
       where: 'Where',
       note: 'Note',
     },
@@ -299,7 +307,7 @@ const en: Texts = {
     },
     explanations: {
       remote:
-        'The file says that it has Content Credentials kept online. This tool did not read them, because it makes no network request. They may say more, for example whether AI was used: check them with the program that exported the file.',
+        'The file says that it has Content Credentials kept online. This tool did not read them, because it makes no network request. They may say more, for example whether AI was used: check them with a tool that reads Content Credentials online.',
       unreadable:
         'The file holds Content Credentials that could not be read in full, because they are compressed or damaged. They may say more, for example whether AI was used.',
       notVerified: 'This tool does not check the signature: what the Content Credentials say could have been altered.',
@@ -327,6 +335,14 @@ const en: Texts = {
       declared_watermark:
         'The Content Credentials say that an invisible watermark was added. This tool does not look for it in the pixels, and it does not mean the image is AI: photos can carry one too.',
     },
+    sourceTypes: {
+      trainedAlgorithmicMedia: 'Created using generative AI',
+      compositeWithTrainedAlgorithmicMedia: 'Edited using generative AI',
+      compositeSynthetic: 'Made of several elements, at least one of them from generative AI',
+      composite: 'Made of several elements, which may or may not come from generative AI',
+      virtualRecording: 'Live recording of a virtual event, based on generative AI, on captured elements or on both',
+      trainedAlgorithmicData: 'Data created using generative AI',
+    },
     values: {
       aigcGenerated: 'States generated or synthesised content',
       aigcUncertain: 'Does not state generated content with certainty, or cannot be read',
@@ -351,7 +367,8 @@ const en: Texts = {
 Finds the AI-generation markers that image files declare in their metadata.
 
 Options:
-  --all   List every image, and not only those that need a look
+  --all   List every image, and not only those that need a look or have
+          Content Credentials only online
   --json  Print every image as JSON, for scripts: the same in every language
   --csv   Print every image as CSV, for a spreadsheet
   --help  Show this help
@@ -490,7 +507,8 @@ const it: Texts = {
     meaning:
       'Dice che i metadati ci sono, non che dichiarano IA: li scrivono anche fotocamere e programmi di fotoritocco. “Né IPTC né C2PA” non significa che un’immagine non sia IA. Le immagini non supportate o non lette per intero non sono contate in quella riga.',
     online: (images) =>
-      `C2PA solo online: ${images}. Il file rimanda soltanto a Content Credentials conservate online, che non sono state recuperate. Queste immagini sono già contate sopra.`,
+      `C2PA solo online: ${images}. Il file rimanda soltanto a Content Credentials conservate online, che non sono state lette e potrebbero dire altro: controllale con uno strumento che legge le Content Credentials online. Queste immagini sono già contate sopra.`,
+    onlineFile: 'Content Credentials solo online, non lette.',
   },
   toolCounts: {
     title: 'Strumenti IA menzionati nei metadati',
@@ -511,6 +529,7 @@ const it: Texts = {
       aiTools: 'Strumenti IA nominati',
       skippedText: 'Testo non letto',
       value: 'Valore',
+      means: 'Significa',
       where: 'Dove',
       note: 'Nota',
     },
@@ -527,7 +546,7 @@ const it: Texts = {
     },
     explanations: {
       remote:
-        'Il file dice di avere Content Credentials conservate online. Questo strumento non le ha lette, perché non fa richieste di rete. Potrebbero dire altro, per esempio se è stata usata l’IA: controllale con il programma che ha esportato il file.',
+        'Il file dice di avere Content Credentials conservate online. Questo strumento non le ha lette, perché non fa richieste di rete. Potrebbero dire altro, per esempio se è stata usata l’IA: controllale con uno strumento che legge le Content Credentials online.',
       unreadable:
         'Il file contiene Content Credentials che non è stato possibile leggere per intero, perché sono compresse o danneggiate. Potrebbero dire altro, per esempio se è stata usata l’IA.',
       notVerified:
@@ -558,6 +577,15 @@ const it: Texts = {
       declared_watermark:
         'Le Content Credentials dicono che è stato aggiunto un watermark invisibile. Questo strumento non lo cerca nei pixel e la sua presenza non significa che l’immagine sia IA: anche le fotografie possono averne uno.',
     },
+    sourceTypes: {
+      trainedAlgorithmicMedia: 'Creata da un’IA generativa',
+      compositeWithTrainedAlgorithmicMedia: 'Modificata con un’IA generativa',
+      compositeSynthetic: 'Composta da più elementi, di cui almeno uno creato da un’IA generativa',
+      composite: 'Composta da più elementi, che possono venire o no da un’IA generativa',
+      virtualRecording:
+        'Registrazione dal vivo di un evento virtuale, basato su IA generativa, su elementi ripresi dal vero o su entrambi',
+      trainedAlgorithmicData: 'Dati creati da un’IA generativa',
+    },
     values: {
       aigcGenerated: 'Dichiara un contenuto generato o sintetizzato',
       aigcUncertain: 'Non dichiara con certezza un contenuto generato, oppure è illeggibile',
@@ -582,7 +610,8 @@ const it: Texts = {
 Trova i marcatori di generazione con IA che i file immagine dichiarano nei metadati.
 
 Opzioni:
-  --all   Elenca tutte le immagini, non solo quelle da guardare
+  --all   Elenca tutte le immagini, non solo quelle da guardare o con
+          Content Credentials solo online
   --json  Scrive tutte le immagini in JSON, per gli script: uguale in ogni lingua
   --csv   Scrive tutte le immagini in CSV, per un foglio di calcolo
   --help  Mostra questo aiuto

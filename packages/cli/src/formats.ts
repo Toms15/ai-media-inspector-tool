@@ -6,6 +6,7 @@ import {
   DETECTED_STATUSES,
   errorText,
   imageDetails,
+  isC2paOnline,
   needsALook,
   printable,
   PROVENANCE_COMBINATIONS,
@@ -36,7 +37,10 @@ export interface Format {
   readonly warnings: (totals: ScanTotals) => readonly string[];
 }
 
-/** The Report for a person: the images that need a look, or all of them, then the counts. */
+/**
+ * The Report for a person: the images that need a look and those whose Content
+ * Credentials are only online, or all of them, then the counts.
+ */
 export function textFormat(texts: Texts, all: boolean): Format {
   const labels = [...Object.values(texts.statuses), texts.folderNotRead];
   const labelWidth = Math.max(...labels.map((label) => label.length));
@@ -45,10 +49,12 @@ export function textFormat(texts: Texts, all: boolean): Format {
   return {
     start: () => '',
     image: (path, result) => {
-      if (!all && !needsALook(result.status)) return '';
-      const problem = errorText(texts, result);
-      // Indented, so that no file name can pass for it: every file starts its own line.
-      return row(texts.statuses[result.status], path) + (problem === null ? '' : `${' '.repeat(labelWidth)}  ${problem}\n`);
+      const isOnline = isC2paOnline(result);
+      if (!all && !isOnline && !needsALook(result.status)) return '';
+      const notes = [errorText(texts, result), isOnline ? texts.provenanceCounts.onlineFile : null];
+      // Indented, so that no file name can pass for them: every file starts its own line.
+      const lines = notes.filter((note) => note !== null).map((note) => `${' '.repeat(labelWidth)}  ${note}\n`);
+      return row(texts.statuses[result.status], path) + lines.join('');
     },
     unreadableFolder: (path) => row(texts.folderNotRead, path),
     end: (totals) => summary(texts, totals),
@@ -68,14 +74,19 @@ export function detailsFormat(texts: Texts): Format {
     image: (path, result) => {
       hasImage = true;
       const { rows, groups } = imageDetails(texts, result);
+      const facts: DetailRow[] = [
+        { label: texts.details.labels.file, text: printable(path), source: 'file', explanations: [] },
+        ...rows,
+      ];
+      const signalWidth = labelWidth(groups.flatMap(({ signals }) => signals.flatMap(({ rows }) => rows)));
       const sections = [
-        table([{ label: texts.details.labels.file, text: printable(path), isFromFile: true, explanations: [] }, ...rows], ''),
+        table(facts, labelWidth(facts)),
         ...groups.map(({ title, signals }) => [
           ...wrap(title),
           ...signals.flatMap(({ kind, meaning, rows }) => [
             ...wrap(kind, '  '),
             ...(meaning === null ? [] : wrap(meaning, '    ')),
-            ...table(rows, '    '),
+            ...table(rows, signalWidth, '    '),
           ]),
         ]),
         [texts.rulesVersion(result.rules_version)],
@@ -88,17 +99,21 @@ export function detailsFormat(texts: Texts): Format {
   };
 }
 
+function labelWidth(rows: readonly DetailRow[]): number {
+  return Math.max(...rows.map(({ label }) => label.length));
+}
+
 /**
  * Rows of a label and its text, which has a column of its own. Text of the file
  * that takes more lines goes on two columns further in, where no line of ours starts.
  */
-function table(rows: readonly DetailRow[], indent: string): string[] {
-  const width = Math.max(...rows.map(({ label }) => label.length)) + 2;
-  const column = ' '.repeat(indent.length + width);
-  return rows.flatMap(({ label, text, isFromFile, explanations }) => {
-    const [first = '', ...rest] = wrap(text, column, isFromFile ? `${column}  ` : column);
+function table(rows: readonly DetailRow[], width: number, indent = ''): string[] {
+  const column = ' '.repeat(indent.length + width + 2);
+  return rows.flatMap(({ label, text, source, explanations }) => {
+    const lines = source === 'address' ? [column + text] : wrap(text, column, source === 'file' ? `${column}  ` : column);
+    const [first = '', ...rest] = lines;
     return [
-      indent + label.padEnd(width) + first.slice(column.length),
+      indent + label.padEnd(width + 2) + first.slice(column.length),
       ...rest,
       ...explanations.flatMap((explanation) => wrap(explanation, column)),
     ];

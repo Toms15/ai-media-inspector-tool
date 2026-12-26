@@ -1,4 +1,4 @@
-import type { DetectionResult, Signal, SignalKind } from '@ai-media-inspector/core';
+import { aiSourceType, type DetectionResult, type Signal, type SignalKind } from '@ai-media-inspector/core';
 import { printable } from './printable.ts';
 import { c2paDeclaration, decidingVerdict, iptcDeclaration } from './provenance.ts';
 import { groupSignals, type InformationReason } from './signal-groups.ts';
@@ -14,8 +14,12 @@ import { errorText, type Texts } from './texts.ts';
 export interface DetailRow {
   readonly label: string;
   readonly text: string;
-  /** Whether `text` holds text of the file, to be shown so that nobody takes it for ours. */
-  readonly isFromFile: boolean;
+  /**
+   * Whose `text` is. That of the file is shown so that nobody takes it for ours.
+   * An `address` is the file's too, but has no spaces and 255 characters at
+   * most: it stays whole, so that it can be copied.
+   */
+  readonly source: 'tool' | 'file' | 'address';
   /** What explains `text`, each a paragraph. */
   readonly explanations: readonly string[];
 }
@@ -53,7 +57,7 @@ function factRows(texts: Texts, result: DetectionResult): DetailRow[] {
       texts.declarations[c2paSays],
       c2pa.presence === 'remote_reference' ? explanations.remote : c2pa.readable ? null : explanations.unreadable,
     ),
-    ...(c2pa.presence === 'remote_reference' ? [fileRow(labels.remoteAddress, c2pa.remote_manifest_uri)] : []),
+    ...(c2pa.presence === 'remote_reference' ? [{ ...fileRow(labels.remoteAddress, c2pa.remote_manifest_uri), source: 'address' as const }] : []),
     row(
       labels.signature,
       c2paSays === 'unknown' ? texts.provenance.notKnown : texts.signatures[signature],
@@ -81,6 +85,7 @@ function signalGroups(texts: Texts, result: DetectionResult): ImageDetails['grou
   const reasonText = (reason: InformationReason) =>
     reason === 'conflict' ? reasons.conflict(texts.statuses[result.status]) : reasons[reason];
   const signalDetails = (signal: Signal, reason?: InformationReason): SignalDetails => {
+    const sourceType = signal.kind === 'digital_source_type' ? aiSourceType(signal.value) : null;
     const meaning = explained.has(signal.kind) ? null : signalMeanings[signal.kind];
     explained.add(signal.kind);
     return {
@@ -88,6 +93,7 @@ function signalGroups(texts: Texts, result: DetectionResult): ImageDetails['grou
       meaning,
       rows: [
         valueRow(texts, signal),
+        ...(sourceType ? [row(labels.means, texts.details.sourceTypes[sourceType])] : []),
         row(labels.where, `${texts.containers[signal.container]} · ${texts.scopes[signal.scope]}`),
         ...(reason ? [row(labels.note, reasonText(reason))] : []),
       ],
@@ -114,9 +120,9 @@ function valueRow(texts: Texts, signal: Signal): DetailRow {
 }
 
 function row(label: string, text: string, ...explanations: (string | null)[]): DetailRow {
-  return { label, text, isFromFile: false, explanations: explanations.filter((explanation) => explanation !== null) };
+  return { label, text, source: 'tool', explanations: explanations.filter((explanation) => explanation !== null) };
 }
 
 function fileRow(label: string, text: string, ...explanations: string[]): DetailRow {
-  return { label, text: printable(text), isFromFile: true, explanations };
+  return { label, text: printable(text), source: 'file', explanations };
 }

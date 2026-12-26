@@ -1,5 +1,5 @@
 import type { DetectedStatus, DetectionResult } from '@ai-media-inspector/core';
-import { combinationOf, type ProvenanceCombination } from './provenance.ts';
+import { combinationOf, isC2paOnline, type ProvenanceCombination } from './provenance.ts';
 
 /** Images per Detected status. */
 export type StatusCounts = Readonly<Record<DetectedStatus, number>>;
@@ -75,7 +75,7 @@ export function countImage(counts: Counts, result: DetectionResult): Counts {
   return {
     statuses: countStatus(counts.statuses, result.status),
     provenance: combination ? { ...provenance, [combination]: provenance[combination] + 1 } : provenance,
-    c2paOnline: counts.c2paOnline + (result.c2pa.presence === 'remote_reference' ? 1 : 0),
+    c2paOnline: counts.c2paOnline + (isC2paOnline(result) ? 1 : 0),
     tools,
   };
 }

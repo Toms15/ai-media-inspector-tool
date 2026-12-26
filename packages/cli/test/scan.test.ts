@@ -186,6 +186,8 @@ Errore di analisi         d.jpg
                           I metadati XMP sono danneggiati.
 Da verificare             e.jpg
 Da verificare             e2.jpg
+Nessun marcatore trovato  f.jpg
+                          Content Credentials solo online, non lette.
 Da verificare             g.jpg
 Da verificare             h.jpg
 Generata con IA           i.heic
@@ -211,7 +213,9 @@ e programmi di fotoritocco. “Né IPTC né C2PA” non significa che un’immag
 sia IA. Le immagini non supportate o non lette per intero non sono contate in
 quella riga.
 C2PA solo online: 1. Il file rimanda soltanto a Content Credentials conservate
-online, che non sono state recuperate. Queste immagini sono già contate sopra.
+online, che non sono state lette e potrebbero dire altro: controllale con uno
+strumento che legge le Content Credentials online. Queste immagini sono già
+contate sopra.
 
 Strumenti IA menzionati nei metadati
   DALL-E            2
@@ -287,6 +291,7 @@ Deciding signal (it gives the status)
     The standard field that says how an image was made.
     Value  http://cv.iptc.org/newscodes/digitalsourcetype/
              trainedAlgorithmicMedia
+    Means  Created using generative AI
     Where  C2PA manifest · This file
 
 Confirmations (other AI markers, not in conflict with the status)
@@ -314,21 +319,22 @@ Firma                       Non noto
 Segnale decisivo (determina lo stato)
   Digital Source Type
     Il campo standard che dice come è stata creata un’immagine.
-    Valore  http://cv.iptc.org/newscodes/digitalsourcetype/
-              compositeWithTrainedAlgorithmicMedia
-    Dove    XMP · Questo file
+    Valore     http://cv.iptc.org/newscodes/digitalsourcetype/
+                 compositeWithTrainedAlgorithmicMedia
+    Significa  Modificata con un’IA generativa
+    Dove       XMP · Questo file
 
 Altre informazioni (non contano per lo stato)
   Parametri di generazione
     Le impostazioni che un generatore di immagini IA salva nel file. Possono
     contenere il prompt, quindi viene mostrato solo il nome del loro campo.
-    Valore  parameters
-    Dove    Chunk di testo PNG · Questo file
-    Nota    In conflitto con lo stato: Modificata con IA
+    Valore     parameters
+    Dove       Chunk di testo PNG · Questo file
+    Nota       In conflitto con lo stato: Modificata con IA
   Parametri di generazione
-    Valore  prompt
-    Dove    Chunk di testo PNG · Questo file
-    Nota    In conflitto con lo stato: Modificata con IA
+    Valore     prompt
+    Dove       Chunk di testo PNG · Questo file
+    Nota       In conflitto con lo stato: Modificata con IA
 
 Versione delle regole: 1.1
 `);
@@ -338,16 +344,15 @@ Text not read               ImageDescription (EXIF)
                             in it would not be listed here.
 `);
   expect(mention.stdout).toContain('    Value  UserComment: ChatGPT\n');
-  // It was not read, may say more, and its address is only text.
+  // It was not read, may say more, and its address is on one line, to be copied.
   expect(online.stdout).toContain(`
 C2PA (Content Credentials)  Solo online, non letto: non è noto se dichiari IA
                             Il file dice di avere Content Credentials conservate
                             online. Questo strumento non le ha lette, perché non
                             fa richieste di rete. Potrebbero dire altro, per
-                            esempio se è stata usata l’IA: controllale con il
-                            programma che ha esportato il file.
-Indirizzo scritto nel file  https://cai-manifests.example.com/manifests/
-                              urn-c2pa-0b6d-adobe
+                            esempio se è stata usata l’IA: controllale con uno
+                            strumento che legge le Content Credentials online.
+Indirizzo scritto nel file  https://cai-manifests.example.com/manifests/urn-c2pa-0b6d-adobe
 `);
   expect(unreadable.stdout).toContain(`
 Status                      No marker found
@@ -374,7 +379,7 @@ Other information (it does not count towards the status)
     Note   Never used to set the status
 `);
   expect(disclosure.stdout).toContain('Present, with an AI disclosure (information only:');
-  expect(disclosure.stdout).toContain('    Note   This value is not an AI marker\n');
+  expect(disclosure.stdout).toMatch(/^ {4}Value {2}.*digitalCapture\n {4}Where .*\n {4}Note {3}This value is not an AI marker$/m);
   // Neither IPTC nor C2PA gives the status, so nothing confirms it.
   expect(traces.stdout).toMatch(/^Status {22}Generated with AI$.*^Other AI traces \(/ms);
   expect(composite.stdout).toMatch(/a person should check\.\n.*Present, does not clearly declare AI\n/s);
@@ -408,9 +413,14 @@ test.concurrent('no text of a file can pass for a line of the details, or drive 
 });
 
 test.concurrent('exits 0 when no image needs a look', async () => {
-  const folder = await folderWith({ 'a.jpg': NO_MARKER, 'b.gif': GIF });
+  const folder = await folderWith({ 'a.jpg': NO_MARKER, 'b.gif': GIF, 'c.jpg': 'jpeg/remote-reference.jpg' });
 
-  expect(await aimi(folder, ['scan', '.'])).toMatchObject({ code: 0, stdout: expect.stringMatching(/Total +2\n/) });
+  const { code, stdout } = await aimi(folder, ['scan', '.']);
+
+  expect(code).toBe(0);
+  // Listed all the same: what it has online was not read.
+  expect(stdout).toMatch(/^No marker found     c\.jpg\n {20}Content Credentials only online, not read\.\n\nImages by status\n/);
+  expect(stdout).toMatch(/Total +3\n/);
 });
 
 test.concurrent('says so when there is no image, and exits 0', async () => {

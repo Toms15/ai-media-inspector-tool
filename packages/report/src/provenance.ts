@@ -57,6 +57,11 @@ export function combinationOf(result: DetectionResult): ProvenanceCombination | 
   return isReadInFull(result) ? 'neither' : null;
 }
 
+/** Whether the only C2PA of a file is a Remote manifest reference: what it says was not read, and may be more. */
+export function isC2paOnline({ c2pa }: DetectionResult): boolean {
+  return c2pa.presence === 'remote_reference';
+}
+
 /** What the IPTC Digital Source Type of a file says. */
 export function iptcDeclaration(result: DetectionResult): Declaration {
   const sourceTypes = iptcSourceTypes(result);
@@ -68,7 +73,7 @@ export function iptcDeclaration(result: DetectionResult): Declaration {
 export function c2paDeclaration(result: DetectionResult): Declaration {
   const { signals, c2pa, signature_state, ingredient_failure } = result;
   if (c2pa.presence === 'none') return notFound(result);
-  if (c2pa.presence === 'remote_reference') return 'remote';
+  if (isC2paOnline(result)) return 'remote';
 
   const sourceTypes = signals.filter((signal) => isSourceType(signal) && signal.container === 'c2pa');
   const declaration = declared(sourceTypes, signature_state, ingredient_failure);
