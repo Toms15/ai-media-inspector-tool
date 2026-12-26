@@ -361,10 +361,11 @@ Status                      No marker found
 IPTC (Digital Source Type)  None found
 C2PA (Content Credentials)  Present, not readable: whether it declares AI is not
                             known
-                            The file holds Content Credentials that could not be
-                            read in full, because they are compressed or
-                            damaged. They may say more, for example whether AI
-                            was used.
+                            The file holds Content Credentials that this tool
+                            could not read in full. This can happen when they
+                            are compressed, damaged or in more than one store,
+                            or when the metadata is over a limit of this tool.
+                            They may say more, for example whether AI was used.
 Signature                   Not verified
 
 `);
@@ -382,8 +383,15 @@ Other information (it does not count towards the status)
   expect(disclosure.stdout).toMatch(/^ {4}Value {2}.*digitalCapture\n {4}Where .*\n {4}Note {3}This value is not an AI marker$/m);
   // Neither IPTC nor C2PA gives the status, so nothing confirms it.
   expect(traces.stdout).toMatch(/^Status {22}Generated with AI$.*^Other AI traces \(/ms);
-  expect(composite.stdout).toMatch(/a person should check\.\n.*Present, does not clearly declare AI\n/s);
-  expect(partly.stdout).toContain('  Declares AI\n                            The file holds Content Credentials that could');
+  // Said of the deciding Signal: another one, of a lower step, can declare AI.
+  expect(composite.stdout).toContain(`
+Status                      Needs review
+                            The deciding signal points to a possible use of AI,
+                            but does not clearly say that the image was
+                            generated or edited with it: a person should check.
+`);
+  expect(composite.stdout).toContain('Present, does not clearly declare AI\n');
+  expect(partly.stdout).toContain('  Declares AI\n                            The file holds Content Credentials that this');
   // What a folder holds does not change what is shown.
   expect(onlyOne.stdout).toMatch(/^Edited with AI      photos\/only\.jpg\n\nImages by status\n/);
 });

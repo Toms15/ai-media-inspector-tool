@@ -300,7 +300,7 @@ const en: Texts = {
       generated: null,
       edited: null,
       review:
-        'The metadata points to a possible use of AI, but does not clearly say that the image was generated or edited with it: a person should check.',
+        'The deciding signal points to a possible use of AI, but does not clearly say that the image was generated or edited with it: a person should check.',
       no_marker: 'This does not mean the image was made without AI: metadata is often missing or removed.',
       unsupported: 'This tool reads JPEG, PNG, WebP, AVIF and HEIC images. It did not look for markers in this file.',
       error: null,
@@ -309,7 +309,7 @@ const en: Texts = {
       remote:
         'The file says that it has Content Credentials kept online. This tool did not read them, because it makes no network request. They may say more, for example whether AI was used: check them with a tool that reads Content Credentials online.',
       unreadable:
-        'The file holds Content Credentials that could not be read in full, because they are compressed or damaged. They may say more, for example whether AI was used.',
+        'The file holds Content Credentials that this tool could not read in full. This can happen when they are compressed, damaged or in more than one store, or when the metadata is over a limit of this tool. They may say more, for example whether AI was used.',
       notVerified: 'This tool does not check the signature: what the Content Credentials say could have been altered.',
       aiTools: 'A name does not prove that the tool was used.',
       skippedText: 'It could not be read and was skipped. An AI marker in it would not be listed here.',
@@ -537,7 +537,7 @@ const it: Texts = {
       generated: null,
       edited: null,
       review:
-        'I metadati fanno pensare a un possibile uso dell’IA, ma non dicono chiaramente che l’immagine sia stata generata o modificata con l’IA: serve il controllo di una persona.',
+        'Il segnale decisivo fa pensare a un possibile uso dell’IA, ma non dice chiaramente che l’immagine sia stata generata o modificata con l’IA: serve il controllo di una persona.',
       no_marker:
         'Questo non significa che l’immagine sia stata creata senza IA: spesso i metadati mancano o sono stati rimossi.',
       unsupported:
@@ -548,7 +548,7 @@ const it: Texts = {
       remote:
         'Il file dice di avere Content Credentials conservate online. Questo strumento non le ha lette, perché non fa richieste di rete. Potrebbero dire altro, per esempio se è stata usata l’IA: controllale con uno strumento che legge le Content Credentials online.',
       unreadable:
-        'Il file contiene Content Credentials che non è stato possibile leggere per intero, perché sono compresse o danneggiate. Potrebbero dire altro, per esempio se è stata usata l’IA.',
+        'Il file contiene Content Credentials che questo strumento non ha potuto leggere per intero. Può succedere quando sono compresse, danneggiate o in più di un archivio, oppure quando i metadati superano un limite di questo strumento. Potrebbero dire altro, per esempio se è stata usata l’IA.',
       notVerified:
         'Questo strumento non controlla la firma: ciò che dicono le Content Credentials potrebbe essere stato alterato.',
       aiTools: 'Un nome non prova che lo strumento sia stato usato.',
