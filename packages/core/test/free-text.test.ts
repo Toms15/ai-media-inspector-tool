@@ -282,6 +282,15 @@ test('EXIF text of a type that is not text is skipped, and no error', async () =
   });
 });
 
+test('of two faults in an EXIF block, the one met first is reported', async () => {
+  // The document name points outside the block, and the Exif directory, read after it, has too many entries.
+  const block = join('MM\0\x2a', uint32(8), uint16(2), uint16(DOCUMENT_NAME), uint16(ASCII), uint32(9), uint32(0xffff));
+  const pointer = join(uint16(0x8769), uint16(4), uint32(1), uint32(38));
+  const exif = join(block, pointer, uint32(0), uint16(1025));
+
+  expect(await detect(jpeg(segment(0xe1, 'Exif\0\0', exif)))).toMatchObject({ status: 'error', error_reason: 'damaged_exif' });
+});
+
 test('texts past the 32nd are skipped, and their field is listed once', async () => {
   const { signals, skipped_text } = await detect(
     jpeg(...Array<Data>(31).fill(comment('x')), comment('ChatGPT'), ...Array<Data>(2).fill(comment('Midjourney'))),
