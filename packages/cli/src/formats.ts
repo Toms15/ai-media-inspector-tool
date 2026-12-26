@@ -5,15 +5,21 @@ import {
   csvRow,
   DETECTED_STATUSES,
   errorText,
+  imageDetails,
+  isC2paOnline,
   needsALook,
   printable,
-  type StatusCounts,
+  PROVENANCE_COMBINATIONS,
+  topTools,
+  type Counts,
+  type DetailRow,
   type Texts,
 } from '@ai-media-inspector/report';
+import { wrap } from './wrap.ts';
 
 /** What a Scan knows once it has ended. */
 export interface ScanTotals {
-  readonly counts: StatusCounts;
+  readonly counts: Counts;
   readonly unreadableFolders: number;
   readonly isPartial: boolean;
 }
@@ -31,7 +37,10 @@ export interface Format {
   readonly warnings: (totals: ScanTotals) => readonly string[];
 }
 
-/** The Report for a person: the images that need a look, or all of them, then the counts. */
+/**
+ * The Report for a person: the images that need a look and those whose Content
+ * Credentials are only online, or all of them, then the counts.
+ */
 export function textFormat(texts: Texts, all: boolean): Format {
   const labels = [...Object.values(texts.statuses), texts.folderNotRead];
   const labelWidth = Math.max(...labels.map((label) => label.length));
@@ -40,10 +49,13 @@ export function textFormat(texts: Texts, all: boolean): Format {
   return {
     start: () => '',
     image: (path, result) => {
-      if (!all && !needsALook(result.status)) return '';
-      const problem = errorText(texts, result);
-      // Indented, so that no file name can pass for it: every file starts its own line.
-      return row(texts.statuses[result.status], path) + (problem === null ? '' : `${' '.repeat(labelWidth)}  ${problem}\n`);
+      const isOnline = isC2paOnline(result);
+      if (!all && !isOnline && !needsALook(result.status)) return '';
+      const notes = [errorText(texts, result), isOnline ? texts.provenanceCounts.onlineFile : null];
+      // Indented, so that no file name can pass for them in a terminal wide enough: a name is not split, and a long one goes on
+      // from the first column.
+      const lines = notes.filter((note) => note !== null).map((note) => `${' '.repeat(labelWidth)}  ${note}\n`);
+      return row(texts.statuses[result.status], path) + lines.join('');
     },
     unreadableFolder: (path) => row(texts.folderNotRead, path),
     end: (totals) => summary(texts, totals),
@@ -51,28 +63,109 @@ export function textFormat(texts: Texts, all: boolean): Format {
   };
 }
 
+/**
+ * The Report on the one file a person named: why it has its status. A file that
+ * is not an image leaves the counts, all at 0.
+ */
+export function detailsFormat(texts: Texts): Format {
+  let hasImage = false;
+
+  return {
+    start: () => '',
+    image: (path, result) => {
+      hasImage = true;
+      const { rows, groups } = imageDetails(texts, result);
+      const facts: DetailRow[] = [
+        { label: texts.details.labels.file, text: printable(path), source: 'file', explanations: [] },
+        ...rows,
+      ];
+      const signalWidth = labelWidth(groups.flatMap(({ signals }) => signals.flatMap(({ rows }) => rows)));
+      const sections = [
+        table(facts, labelWidth(facts)),
+        ...groups.map(({ title, signals }) => [
+          ...wrap(title),
+          ...signals.flatMap(({ kind, meaning, rows }) => [
+            ...wrap(kind, '  '),
+            ...(meaning === null ? [] : wrap(meaning, '    ')),
+            ...table(rows, signalWidth, '    '),
+          ]),
+        ]),
+        [texts.rulesVersion(result.rules_version)],
+      ];
+      return `${sections.map((lines) => lines.join('\n')).join('\n\n')}\n`;
+    },
+    unreadableFolder: () => '',
+    end: (totals) => (hasImage ? '' : summary(texts, totals)),
+    warnings: () => [],
+  };
+}
+
+function labelWidth(rows: readonly DetailRow[]): number {
+  return Math.max(...rows.map(({ label }) => label.length));
+}
+
+/**
+ * Rows of a label and its text, which has a column of its own. Text of the file
+ * that takes more lines goes on two columns further in, where no line of ours starts.
+ */
+function table(rows: readonly DetailRow[], width: number, indent = ''): string[] {
+  const column = ' '.repeat(indent.length + width + 2);
+  return rows.flatMap(({ label, text, source, explanations }) => {
+    const lines = source === 'address' ? [column + text] : wrap(text, column, source === 'file' ? `${column}  ` : column);
+    const [first = '', ...rest] = lines;
+    return [
+      indent + label.padEnd(width + 2) + first.slice(column.length),
+      ...rest,
+      ...explanations.flatMap((explanation) => wrap(explanation, column)),
+    ];
+  });
+}
+
 /** What closes the Report, after the list of files. */
 function summary(texts: Texts, { counts, unreadableFolders, isPartial }: ScanTotals): string {
-  const total = DETECTED_STATUSES.reduce((sum, status) => sum + counts[status], 0);
-  const rows: [string, string][] = [
-    ...DETECTED_STATUSES.map((status): [string, string] => [texts.statuses[status], texts.number(counts[status])]),
-    [texts.total, texts.number(total)],
-  ];
-  const labelWidth = Math.max(...rows.map(([label]) => label.length));
-  const numberWidth = Math.max(...rows.map(([, number]) => number.length));
+  const { statuses, provenance, c2paOnline } = counts;
+  const { provenanceCounts, toolCounts } = texts;
+  const total = DETECTED_STATUSES.reduce((sum, status) => sum + statuses[status], 0);
+  const tools = topTools(counts);
 
   return [
     '',
     ...(isPartial ? [texts.partialReport, ''] : []),
     texts.imagesByStatus,
-    ...rows.map(([label, number]) => `  ${label.padEnd(labelWidth)}  ${number.padStart(numberWidth)}`),
+    ...countTable(texts, [
+      ...DETECTED_STATUSES.map((status) => [texts.statuses[status], statuses[status]] as const),
+      [texts.total, total],
+    ]),
     '',
-    ...(total === 0 ? [texts.noImages] : []),
+    ...(total === 0
+      ? [texts.noImages]
+      : [
+          provenanceCounts.title,
+          ...countTable(
+            texts,
+            PROVENANCE_COMBINATIONS.map((name) => [provenanceCounts.combinations[name], provenance[name]] as const),
+          ),
+          ...wrap(provenanceCounts.meaning),
+          ...(c2paOnline > 0 ? wrap(provenanceCounts.online(texts.number(c2paOnline))) : []),
+          '',
+          toolCounts.title,
+          ...countTable(texts, tools),
+          ...wrap(tools.length > 0 ? toolCounts.meaning : toolCounts.none),
+          '',
+        ]),
     ...(unreadableFolders > 0 ? [`${texts.foldersNotRead}: ${texts.number(unreadableFolders)}`] : []),
     texts.noMarkerWarning,
     texts.rulesVersion(RULES_VERSION),
     '',
   ].join('\n');
+}
+
+/** Lines of a name and its number of images. */
+function countTable(texts: Texts, counts: readonly (readonly [label: string, images: number])[]): string[] {
+  const rows = counts.map(([label, images]) => [label, texts.number(images)] as const);
+  const labelWidth = Math.max(...rows.map(([label]) => label.length));
+  const numberWidth = Math.max(...rows.map(([, number]) => number.length));
+  return rows.map(([label, number]) => `  ${label.padEnd(labelWidth)}  ${number.padStart(numberWidth)}`);
 }
 
 /**

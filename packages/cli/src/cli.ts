@@ -2,7 +2,7 @@
 import { parseArgs } from 'node:util';
 import { languageOf, printable, TEXTS } from '@ai-media-inspector/report';
 import { lookUp } from './files.ts';
-import { csvFormat, jsonFormat, textFormat } from './formats.ts';
+import { csvFormat, detailsFormat, jsonFormat, textFormat, type Format } from './formats.ts';
 import { scan } from './scan.ts';
 import { print } from './terminal.ts';
 
@@ -62,8 +62,13 @@ async function main(args: string[]): Promise<number> {
   });
   if (mistakes.length > 0) return usageError(...mistakes);
 
-  const format =
-    values.json === true ? jsonFormat(texts) : values.csv === true ? csvFormat(texts) : textFormat(texts, values.all === true);
+  let format: Format;
+  if (values.json === true) format = jsonFormat(texts);
+  else if (values.csv === true) format = csvFormat(texts);
+  // By what was named, never by what is found: a folder gives the same Report whatever it holds.
+  else if (named.length === 1 && named[0]?.kind === 'file') format = detailsFormat(texts);
+  else format = textFormat(texts, values.all === true);
+
   const outcome = await scan(named, format, interruption());
   if (outcome.isPartial) return EXIT.interrupted;
   return outcome.needsALook ? EXIT.needsALook : EXIT.nothingToLookAt;

@@ -1,8 +1,9 @@
 export { detect, DETECTOR_VERSION, RULES_VERSION, UNREADABLE } from './detection/detect.ts';
 export type { C2paProvenance, DetectionResult, SkippedText } from './domain/detection-result.ts';
+export { aiSourceType, type AiSourceType } from './domain/digital-source-type.ts';
 export type { Signal } from './domain/signal.ts';
 export { applySignatureOutcome, type SignatureOutcome } from './domain/signature.ts';
-export { deriveVerdict, type Verdict } from './domain/verdict.ts';
+export { deriveVerdict, indicatedStatus, type AiStatus, type Verdict } from './domain/verdict.ts';
 export type {
   Confidence,
   Container,

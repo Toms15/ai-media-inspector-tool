@@ -1,7 +1,7 @@
 import { openAsBlob } from 'node:fs';
 import { basename } from 'node:path';
 import { detect, UNREADABLE, type DetectionResult } from '@ai-media-inspector/core';
-import { countStatus, DETECTED_STATUSES, isIgnored, needsALook, NO_IMAGES } from '@ai-media-inspector/report';
+import { countImage, DETECTED_STATUSES, isIgnored, needsALook, NO_COUNTS } from '@ai-media-inspector/report';
 import { findFiles, type NamedPath } from './files.ts';
 import type { Format } from './formats.ts';
 import { print } from './terminal.ts';
@@ -17,7 +17,7 @@ export interface ScanOutcome {
  * the given format. `signal` ends the Scan early, with a partial Report.
  */
 export async function scan(named: readonly NamedPath[], format: Format, signal: AbortSignal): Promise<ScanOutcome> {
-  let counts = NO_IMAGES;
+  let counts = NO_COUNTS;
   let unreadableFolders = 0;
   let isPartial = false;
 
@@ -32,7 +32,7 @@ export async function scan(named: readonly NamedPath[], format: Format, signal: 
 
       const result = await read(path);
       if (isIgnored(basename(path), result)) continue;
-      counts = countStatus(counts, result.status);
+      counts = countImage(counts, result);
       await print(format.image(path, result));
     }
   } catch (error) {
@@ -45,7 +45,7 @@ export async function scan(named: readonly NamedPath[], format: Format, signal: 
   for (const warning of format.warnings(totals)) console.error(warning);
   return {
     isPartial,
-    needsALook: unreadableFolders > 0 || DETECTED_STATUSES.some((status) => needsALook(status) && counts[status] > 0),
+    needsALook: unreadableFolders > 0 || DETECTED_STATUSES.some((status) => needsALook(status) && counts.statuses[status] > 0),
   };
 }
 
