@@ -1,11 +1,5 @@
-import { detect, UNREADABLE } from '@ai-media-inspector/core';
-import {
-  countStatus,
-  isIgnored,
-  NO_IMAGES,
-  type Reading,
-  type StatusCounts,
-} from '@ai-media-inspector/report';
+import { detect, UNREADABLE, type DetectionResult } from '@ai-media-inspector/core';
+import { countImage, isIgnored, NO_COUNTS, type Counts } from '@ai-media-inspector/report';
 import type { FoundFile } from './files.ts';
 
 /** Shortest time between two updates of the page, in milliseconds. */
@@ -13,12 +7,12 @@ const UPDATE_INTERVAL = 100;
 
 export interface ScannedImage {
   readonly path: string;
-  readonly reading: Reading;
+  readonly result: DetectionResult;
 }
 
 export interface ScanOutcome {
   readonly images: readonly ScannedImage[];
-  readonly counts: StatusCounts;
+  readonly counts: Counts;
   /** Whether it was cancelled before the last file. */
   readonly isPartial: boolean;
 }
@@ -31,21 +25,21 @@ export interface ScanOutcome {
 export async function scan(
   files: readonly FoundFile[],
   signal: AbortSignal,
-  onProgress: (filesRead: number, counts: StatusCounts) => void,
+  onProgress: (filesRead: number, counts: Counts) => void,
 ): Promise<ScanOutcome> {
   const images: ScannedImage[] = [];
-  let counts = NO_IMAGES;
+  let counts = NO_COUNTS;
   let filesRead = 0;
   let lastUpdate = performance.now();
 
   for (const { path, open } of files) {
     if (signal.aborted) return { images, counts, isPartial: true };
 
-    const reading = await read(open);
+    const result = await read(open);
     filesRead++;
-    if (!isIgnored(path.slice(path.lastIndexOf('/') + 1), reading)) {
-      images.push({ path, reading });
-      counts = countStatus(counts, reading.status);
+    if (!isIgnored(path.slice(path.lastIndexOf('/') + 1), result)) {
+      images.push({ path, result });
+      counts = countImage(counts, result);
     }
 
     if (performance.now() - lastUpdate >= UPDATE_INTERVAL) {
@@ -57,7 +51,7 @@ export async function scan(
   return { images, counts, isPartial: false };
 }
 
-async function read(open: FoundFile['open']): Promise<Reading> {
+async function read(open: FoundFile['open']): Promise<DetectionResult> {
   let file: File;
   try {
     file = await open();

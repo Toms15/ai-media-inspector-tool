@@ -56,6 +56,14 @@
         <li id="result-lost"></li>
       </ul>
 
+      <details id="how">
+        <summary id="how-title"></summary>
+        <h2 id="how-read-title"></h2>
+        <ul id="how-read"></ul>
+        <h2 id="how-limits-title"></h2>
+        <ul id="how-limits"></ul>
+      </details>
+
       <p id="message" role="status"></p>
 
       <section id="report" aria-labelledby="report-heading" hidden>
@@ -63,11 +71,26 @@
         <p id="partial"></p>
         <p id="no-images"></p>
         <p id="folders-not-read"></p>
-        <fieldset id="filter">
-          <legend id="filter-label"></legend>
-          <div id="filter-options"></div>
+        <div id="download">
+          <button type="button" id="download-csv" aria-describedby="csv-holds"></button>
+          <p id="csv-holds" class="note"></p>
+        </div>
+        <fieldset id="status-filter">
+          <legend id="status-filter-label"></legend>
+          <div id="status-options" class="options"></div>
         </fieldset>
         <p id="no-marker-warning"></p>
+        <div id="provenance-and-tools">
+          <fieldset id="provenance-filter" aria-describedby="provenance-meaning">
+            <legend id="provenance-filter-label"></legend>
+            <div id="provenance-options" class="options"></div>
+          </fieldset>
+          <p id="provenance-meaning" class="note"></p>
+          <p id="provenance-online" class="note"></p>
+          <h3 id="tools-title"></h3>
+          <ul id="tools" role="list" aria-labelledby="tools-title" translate="no"></ul>
+          <p id="tools-meaning" class="note"></p>
+        </div>
         <div id="images">
           <div class="pages">
             <p id="range" role="status"></p>
@@ -76,6 +99,7 @@
               <button type="button" id="next"></button>
             </div>
           </div>
+          <p id="open-details" class="note"></p>
           <table id="table">
             <caption id="table-caption" class="visually-hidden"></caption>
             <thead>
@@ -90,6 +114,13 @@
         <p id="rules-version" class="note"></p>
       </section>
     </main>
+    <dialog id="details" aria-labelledby="details-title">
+      <div class="title">
+        <h2 id="details-title" tabindex="-1"></h2>
+        <button type="button" id="close-details"></button>
+      </div>
+      <div id="details-content"></div>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

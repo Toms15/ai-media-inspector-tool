@@ -1,14 +1,21 @@
 import { RULES_VERSION, type DetectedStatus } from '@ai-media-inspector/core';
 import {
+  combinationOf,
   DETECTED_STATUSES,
   errorText,
+  isC2paOnline,
   languageOf,
-  NO_IMAGES,
+  NO_COUNTS,
   printable,
+  PROVENANCE_COMBINATIONS,
   TEXTS,
-  type StatusCounts,
+  topTools,
+  type Counts,
+  type ProvenanceCombination,
   type Texts,
 } from '@ai-media-inspector/report';
+import { contentOf } from './details.ts';
+import { downloadCsv } from './download.ts';
 import { droppedItems, listDropped, listPicked, type Listing } from './files.ts';
 import { scan, type ScannedImage } from './scan.ts';
 
@@ -25,12 +32,15 @@ interface Running {
 
 /** What the page shows of a Scan, running or ended. */
 interface Report {
-  readonly counts: StatusCounts;
+  readonly counts: Counts;
   /** Empty until the Scan ends. */
   readonly images: readonly ScannedImage[];
   readonly unreadableFolders: number;
   readonly isPartial: boolean;
 }
+
+/** What the images can be filtered by beside the status. Those with C2PA only online are a part of those with C2PA. */
+type ProvenanceFilter = ProvenanceCombination | 'c2pa_online';
 
 const el = {
   language: element('language', HTMLSelectElement),
@@ -45,8 +55,12 @@ const el = {
   message: element('message', HTMLElement),
   report: element('report', HTMLElement),
   reportHeading: element('report-heading', HTMLElement),
-  filter: element('filter', HTMLFieldSetElement),
-  filterOptions: element('filter-options', HTMLElement),
+  download: element('download', HTMLElement),
+  downloadCsv: element('download-csv', HTMLButtonElement),
+  statusFilter: element('status-filter', HTMLFieldSetElement),
+  provenanceAndTools: element('provenance-and-tools', HTMLElement),
+  provenanceFilter: element('provenance-filter', HTMLFieldSetElement),
+  tools: element('tools', HTMLElement),
   images: element('images', HTMLElement),
   range: element('range', HTMLElement),
   pageButtons: element('page-buttons', HTMLElement),
@@ -54,46 +68,63 @@ const el = {
   next: element('next', HTMLButtonElement),
   table: element('table', HTMLTableElement),
   rows: element('rows', HTMLElement),
+  details: element('details', HTMLDialogElement),
+  detailsTitle: element('details-title', HTMLElement),
+  closeDetails: element('close-details', HTMLButtonElement),
+  detailsContent: element('details-content', HTMLElement),
 };
 
 let texts = TEXTS[languageOf(navigator.language)];
 let running: Running | null = null;
 let report: Report | null = null;
-/** The status whose images are listed; null for all of them. */
-let filter: DetectedStatus | null = null;
+/** The status and the provenance whose images are listed; null for any. */
+let status: DetectedStatus | null = null;
+let provenance: ProvenanceFilter | null = null;
 /** The page of the table, from 0. */
 let page = 0;
 /** What the live region says, in any language. */
 let message: (texts: Texts) => string = () => '';
 
-const filterOptions = [null, ...DETECTED_STATUSES].map((status) => {
-  const input = document.createElement('input');
-  input.type = 'radio';
-  input.name = 'status';
-  input.checked = status === filter;
-  input.addEventListener('change', () => {
-    filter = status;
-    page = 0;
-    renderImages();
+const statusOptions = filterOptions('status', DETECTED_STATUSES, (chosen) => (status = chosen));
+for (const { value, label } of statusOptions) label.dataset.status = value ?? 'all';
+const provenanceOptions = filterOptions(
+  'provenance',
+  [...PROVENANCE_COMBINATIONS, 'c2pa_online'] as const,
+  (chosen) => (provenance = chosen),
+);
+
+/** Adds the radio buttons of a filter to the page: one for all the images, whose value is null, then one per value. */
+function filterOptions<Value extends string>(filter: string, values: readonly Value[], choose: (value: Value | null) => void) {
+  return [null, ...values].map((value) => {
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = filter;
+    input.addEventListener('change', () => {
+      choose(value);
+      page = 0;
+      renderImages();
+    });
+    const name = document.createElement('span');
+    const count = document.createElement('strong');
+    const label = document.createElement('label');
+    label.append(input, name, count);
+    element(`${filter}-options`, HTMLElement).append(label);
+    return { value, label, input, name, count };
   });
-  const name = document.createElement('span');
-  const count = document.createElement('strong');
-  const label = document.createElement('label');
-  label.dataset.status = status ?? 'all';
-  label.append(input, name, count);
-  el.filterOptions.append(label);
-  return { status, input, name, count };
-});
+}
 
 /** Runs a Scan of what `list` gives, and shows its Report. */
 async function start(list: (signal: AbortSignal) => Listing | Promise<Listing>): Promise<void> {
   const controller = new AbortController();
   const { signal } = controller;
+  // Files can be dropped while it is open.
+  el.details.close();
   running = { controller, filesRead: 0, totalFiles: null };
-  report = { counts: NO_IMAGES, images: [], unreadableFolders: 0, isPartial: false };
-  filter = null;
+  report = { counts: NO_COUNTS, images: [], unreadableFolders: 0, isPartial: false };
+  status = null;
+  provenance = null;
   page = 0;
-  for (const { status, input } of filterOptions) input.checked = status === filter;
+  for (const { value, input } of [...statusOptions, ...provenanceOptions]) input.checked = value === null;
   message = (texts) => texts.page.listing;
   render();
 
@@ -128,14 +159,15 @@ function render(): void {
   renderProgress();
   renderReport();
   renderImages();
-  // Whoever used the control that has just been hidden goes on from the next one.
-  if (focused?.closest('[hidden]')) (running ? el.cancel : el.reportHeading).focus();
+  // Whoever used the control that has just been hidden, or taken away with its row, goes on from the next one.
+  if (focused?.isConnected === false || focused?.closest('[hidden]')) (running ? el.cancel : el.reportHeading).focus();
 }
 
 /** The texts that depend on the language alone. */
 function renderTexts(): void {
   document.documentElement.lang = el.language.value;
-  const { page } = texts;
+  const { page, provenanceCounts } = texts;
+  const { howItWorks } = page;
   const byId: Readonly<Record<string, string>> = {
     'language-label': page.language,
     intro: page.intro,
@@ -147,17 +179,36 @@ function renderTexts(): void {
     'result-lost': page.resultLost,
     cancel: page.cancel,
     'report-heading': page.report,
-    'filter-label': texts.imagesByStatus,
+    'how-title': howItWorks.title,
+    'how-read-title': howItWorks.readTitle,
+    'how-limits-title': howItWorks.limitsTitle,
+    'download-csv': page.downloadCsv,
+    'csv-holds': page.csvHolds,
+    'status-filter-label': texts.imagesByStatus,
     'no-marker-warning': texts.noMarkerWarning,
+    'provenance-filter-label': provenanceCounts.title,
+    'provenance-meaning': provenanceCounts.meaning,
+    'tools-title': texts.toolCounts.title,
+    'open-details': page.openDetails,
     previous: page.previous,
     next: page.next,
     'table-caption': page.images,
     'file-column': page.file,
     'status-column': page.status,
     'rules-version': texts.rulesVersion(RULES_VERSION),
+    'details-title': page.imageDetails,
+    'close-details': page.close,
   };
   for (const [id, text] of Object.entries(byId)) say(element(id, HTMLElement), text);
-  for (const { status, name } of filterOptions) say(name, status ? texts.statuses[status] : page.allImages);
+  for (const { value, name } of statusOptions) say(name, value ? texts.statuses[value] : page.allImages);
+  for (const { value, name } of provenanceOptions) {
+    if (value === null) say(name, page.allImages);
+    else say(name, value === 'c2pa_online' ? page.onlineOnly : provenanceCounts.combinations[value]);
+  }
+  const [onMetadata, onPixels, onLoss, onOnline, onCompliance] = howItWorks.limits;
+  const { notVerified } = texts.details.explanations;
+  list('how-read', howItWorks.read);
+  list('how-limits', [onMetadata, onPixels, onLoss, texts.noMarkerWarning, onOnline, notVerified, onCompliance]);
 }
 
 function renderProgress(): void {
@@ -181,36 +232,69 @@ function renderProgress(): void {
 function renderReport(): void {
   if (!report) return;
   const { counts, unreadableFolders, isPartial } = report;
-  const total = DETECTED_STATUSES.reduce((sum, status) => sum + counts[status], 0);
-  for (const { status, count } of filterOptions) say(count, texts.number(status ? counts[status] : total));
+  const { statuses, c2paOnline } = counts;
+  const total = DETECTED_STATUSES.reduce((sum, status) => sum + statuses[status], 0);
+  for (const { value, count } of statusOptions) say(count, texts.number(value ? statuses[value] : total));
+  for (const { value, label, count } of provenanceOptions) {
+    const images = value === null ? total : value === 'c2pa_online' ? c2paOnline : counts.provenance[value];
+    say(count, texts.number(images));
+    label.hidden = value === 'c2pa_online' && images === 0;
+  }
   // There is nothing to filter until the Scan ends.
-  el.filter.disabled = running !== null;
+  el.statusFilter.disabled = running !== null;
+  el.provenanceFilter.disabled = running !== null;
+  el.provenanceAndTools.hidden = total === 0;
+  el.download.hidden = running !== null || total === 0;
+  sayIf(c2paOnline > 0, 'provenance-online', texts.provenanceCounts.online(texts.number(c2paOnline)));
+
+  const tools = topTools(counts);
+  el.tools.hidden = tools.length === 0;
+  el.tools.replaceChildren(...tools.map(([tool, images]) => toolItem(tool, images)));
+  say(element('tools-meaning', HTMLElement), tools.length > 0 ? texts.toolCounts.meaning : texts.toolCounts.none);
+
   sayIf(isPartial, 'partial', texts.partialReport);
   sayIf(!running && total === 0, 'no-images', texts.noImages);
   sayIf(unreadableFolders > 0, 'folders-not-read', `${texts.foldersNotRead}: ${texts.number(unreadableFolders)}`);
 }
 
-/** The table: one page of the images with the chosen status. */
+function toolItem(tool: string, images: number): HTMLLIElement {
+  const item = document.createElement('li');
+  const count = document.createElement('strong');
+  count.textContent = texts.number(images);
+  item.append(`${tool} `, count);
+  return item;
+}
+
+/** Whether both filters let an image through. */
+function isChosen({ result }: ScannedImage): boolean {
+  if (status !== null && result.status !== status) return false;
+  if (provenance === null) return true;
+  return provenance === 'c2pa_online' ? isC2paOnline(result) : combinationOf(result) === provenance;
+}
+
+/** The table: one page of the images that both filters let through. */
 function renderImages(): void {
   const all = report?.images ?? [];
   el.images.hidden = all.length === 0;
-  const chosen = filter === null ? all : all.filter(({ reading }) => reading.status === filter);
+  const chosen = all.filter(isChosen);
   const first = page * PAGE_SIZE;
   const shown = chosen.slice(first, first + PAGE_SIZE);
   const isLastPage = first + PAGE_SIZE >= chosen.length;
 
   const { number, page: words } = texts;
   const range = words.range(number(first + 1), number(first + shown.length), number(chosen.length));
-  say(el.range, all.length === 0 ? '' : shown.length === 0 ? words.noneWithStatus : range);
+  say(el.range, all.length === 0 ? '' : shown.length === 0 ? words.noneWithFilters : range);
   el.pageButtons.hidden = chosen.length <= PAGE_SIZE;
   // Not `disabled`, which would drop the focus of whoever reaches the first or last page.
   el.previous.ariaDisabled = String(page === 0);
   el.next.ariaDisabled = String(isLastPage);
   el.table.hidden = shown.length === 0;
+  element('open-details', HTMLElement).hidden = shown.length === 0;
   el.rows.replaceChildren(...shown.map(rowFor));
 }
 
-function rowFor({ path, reading }: ScannedImage): HTMLTableRowElement {
+function rowFor(image: ScannedImage): HTMLTableRowElement {
+  const { path, result } = image;
   const row = document.createElement('tr');
 
   const file = document.createElement('th');
@@ -219,28 +303,52 @@ function rowFor({ path, reading }: ScannedImage): HTMLTableRowElement {
   // Isolated and only ever set as text: a file name is hostile input.
   const name = document.createElement('bdi');
   name.textContent = printable(path);
-  file.append(name);
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.ariaHasPopup = 'dialog';
+  open.append(name);
+  open.addEventListener('click', () => openDetails(image, open));
+  file.append(open);
 
-  const status = document.createElement('td');
+  const cell = document.createElement('td');
   const label = document.createElement('span');
   label.className = 'status';
-  label.dataset.status = reading.status;
-  label.textContent = texts.statuses[reading.status];
-  status.append(label);
-  const problem = errorText(texts, reading);
-  if (problem !== null) {
-    const reason = document.createElement('p');
-    reason.textContent = problem;
-    status.append(reason);
+  label.dataset.status = result.status;
+  label.textContent = texts.statuses[result.status];
+  cell.append(label);
+  for (const text of [errorText(texts, result), isC2paOnline(result) ? texts.provenanceCounts.onlineFile : null]) {
+    if (text === null) continue;
+    const note = document.createElement('p');
+    note.textContent = text;
+    cell.append(note);
   }
 
-  row.append(file, status);
+  row.append(file, cell);
   return row;
+}
+
+/** Shows why an image has its status. Closing it goes back to the button it was opened from. */
+function openDetails({ path, result }: ScannedImage, opener: HTMLButtonElement): void {
+  el.detailsContent.replaceChildren(contentOf(texts, path, result));
+  el.details.showModal();
+  // The start of what is to be read, and not the first button.
+  el.detailsTitle.focus();
+  // Not left to the browser: a click gives a button no focus in WebKit, so there it would have none to go back to.
+  el.details.addEventListener('close', () => opener.focus(), { once: true });
 }
 
 /** Sets a text only when it changes, so that a live region does not repeat itself. */
 function say(target: HTMLElement, text: string): void {
   if (target.textContent !== text) target.textContent = text;
+}
+
+function list(id: string, items: readonly string[]): void {
+  const lines = items.map((text) => {
+    const item = document.createElement('li');
+    item.textContent = text;
+    return item;
+  });
+  element(id, HTMLElement).replaceChildren(...lines);
 }
 
 function sayIf(condition: boolean, id: string, text: string): void {
@@ -303,6 +411,14 @@ for (const [button, step] of [
     renderImages();
   });
 }
+
+el.downloadCsv.addEventListener('click', () => {
+  if (!report) return;
+  const { csvFile, partialCsvFile } = texts.page;
+  downloadCsv(texts, report.images, report.isPartial ? partialCsvFile : csvFile);
+});
+
+el.closeDetails.addEventListener('click', () => el.details.close());
 
 // Anywhere on the page: a file dropped beside a smaller target would open in
 // the tab, and the result would be lost.

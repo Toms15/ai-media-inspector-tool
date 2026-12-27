@@ -2,7 +2,7 @@
 
 A command-line tool (`aimi`) and a web page that find the AI-generation markers image files declare in their metadata, on your own computer. It uses the same detection rules as the [AI Media Inspector plugin](https://github.com/Toms15/ai-media-inspector) for WordPress.
 
-**Under construction:** the tool reads JPEG, PNG, WebP, AVIF and HEIC files, and not yet every marker in them; it does not read any other image format. The page is not online yet, and shows only the status of each image.
+**Under construction:** the tool reads JPEG, PNG, WebP, AVIF and HEIC files, and not yet every marker in them; it does not read any other image format. The page is not online yet.
 
 > [!WARNING]
 > - **"No marker found" does not mean "not AI".** The tool reads only what a file declares, and metadata is often missing or removed.
@@ -56,7 +56,12 @@ The tool makes no network request. When a file only has the address of Content C
 
 ### Web page
 
-Choose a folder or files, or drop them on the page: it gives the same statuses and counts as the command, in Italian or English. Nothing is saved, so closing the tab loses the result.
+Choose a folder or files, or drop them on the page: it gives the same Report as the command, in Italian or English. Nothing is saved, so closing the tab loses the result.
+
+- **Filters:** by status and by provenance metadata, also together. "C2PA online only" finds the images whose Content Credentials are only online.
+- **Details:** choose a file name to see why the image has its status, in the same words as `aimi scan photo.jpg`.
+- **CSV:** the same as `aimi scan --csv`, always with every image, whatever the filters. A chosen or dropped folder gives the paths the command gives when run from the folder that holds it; files chosen or dropped one by one have their name only. After a cancelled scan the file is named `aimi-report-partial.csv` (`aimi-report-parziale.csv` in Italian), since nothing inside it says that it is partial.
+- **How it works:** what is read, and what the tool cannot tell.
 
 The files are read in the browser and never leave the computer: once loaded, the page makes no network request. As a second safeguard, a rule written in the page, its Content Security Policy, tells the browser to block the usual ways of sending data out: background requests, forms, embedded pages and images from the web. That rule has limits. It does not block opening another address, direct connections to other computers (WebRTC), connecting to a site in advance (`preconnect`, in some browsers) or loading scripts and styles from the page's own site. The page's code does none of these once loaded.
 
