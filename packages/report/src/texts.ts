@@ -5,6 +5,7 @@ import type {
   Container,
   DetectedStatus,
   ErrorReason,
+  RefusalReason,
   Scope,
   SignalKind,
   SignatureState,
@@ -142,6 +143,20 @@ export interface Texts {
     readonly unknownOption: (option: string) => string;
     readonly notFound: (path: string) => string;
     readonly notFileOrFolder: (path: string) => string;
+    readonly missingValue: (option: string) => string;
+    readonly noFolders: (path: string) => string;
+    readonly originNeeded: string;
+    readonly badAiSystem: string;
+  };
+  /** The outcomes of Marker writing. */
+  readonly marking: {
+    readonly outcomes: Readonly<Record<'marked' | 'unchanged' | 'refused', string>>;
+    readonly copy: (path: string) => string;
+    readonly inPlace: string;
+    readonly nothingToWrite: string;
+    /** Why a file was refused. `existing` is the value in the file that differs, or the path of the file in the way. */
+    readonly refusals: Readonly<Record<RefusalReason | 'copy_exists' | 'not_saved', (existing: string) => string>>;
+    readonly interrupted: string;
   };
   /** What only the web page says. Its numbers come already formatted. */
   readonly page: {
@@ -433,15 +448,27 @@ const en: Texts = {
     ...(['Signature', 'AI tool', 'Deciding signal', 'Confidence', 'Rules version'] as const),
   ],
   command: {
-    usage: 'Usage: imprinta scan [--all] [--json | --csv] <file or folder>...',
+    usage: `\
+Usage: imprinta scan [--all] [--json | --csv] <file or folder>...
+       imprinta mark --origin generated|edited [--ai-system <name>] [--in-place] <file>...`,
     help: `\
-Finds the AI-generation markers that image files declare in their metadata.
+scan finds the AI-generation markers that image files declare in their metadata.
+mark writes in JPEG, PNG and WebP files that they were generated or edited with
+AI. It records what you declare, and does not check it.
 
-Options:
+Options of scan:
   --all      List every image, and not only those that need a look or have
              Content Credentials only online
   --json     Print every image as JSON, for scripts: the same in every language
   --csv      Print every image as CSV, for a spreadsheet
+
+Options of mark:
+  --origin generated|edited  What to declare: made with AI, or edited with AI
+  --ai-system <name>         Also write the name of the AI system used
+  --in-place                 Change the files themselves, without a backup. By
+                             default each gets a marked copy: photo-ai.jpg
+
+Other options:
   --help     Show this help
   --version  Show the version
 
@@ -454,6 +481,35 @@ With --json and --csv, warnings go to standard error. To save the Report:
     unknownOption: (option) => `Unknown option: ${option}`,
     notFound: (path) => `Not found: ${path}`,
     notFileOrFolder: (path) => `Not a file or a folder: ${path}`,
+    missingValue: (option) => `${option} needs a value.`,
+    noFolders: (path) => `This is a folder: ${path}. Name the images one by one: each marking is a declaration about that image.`,
+    originNeeded: 'Say what to declare: --origin generated or --origin edited.',
+    badAiSystem: 'The name of the AI system must be plain text, not empty and at most 200 bytes long.',
+  },
+  marking: {
+    outcomes: { marked: 'Marked', unchanged: 'Already marked', refused: 'Not marked' },
+    copy: (path) => `Marked copy: ${path}`,
+    inPlace: 'The file itself was changed.',
+    nothingToWrite: 'The file already carries what you declare: nothing was written.',
+    refusals: {
+      unsupported_format: () => 'Writing is possible only on JPEG, PNG and WebP images.',
+      already_marked: () => 'This image is already detected as generated or edited with AI.',
+      c2pa: () =>
+        'This image has C2PA provenance (an embedded manifest or a remote manifest reference). Writing would invalidate its signature, so it is never written.',
+      different_source_type: (existing) =>
+        `The file already carries another Digital Source Type, which is never replaced: ${existing}`,
+      different_ai_system: (existing) => `The file already names another AI system, which is never replaced: ${existing}`,
+      extended_xmp: () => 'This image has Extended XMP, which this tool does not write to.',
+      multiple_packets: () => 'This image has more than one XMP packet, so it is unclear which one to change.',
+      malformed: () =>
+        'This image has a damaged structure or unreadable XMP metadata, so it cannot be written safely.',
+      too_large: () => 'This image or its XMP metadata is too large to be written safely.',
+      unreadable: () => 'The file could not be read, or it changed in the meantime.',
+      not_confirmed: () => 'Read again after writing, the image did not declare what you asked for, so it was not kept.',
+      copy_exists: (path) => `There is already a file with the name of the copy, and it is never overwritten: ${path}`,
+      not_saved: () => 'The result could not be saved. Check the permissions of the file and its folder, and the free space.',
+    },
+    interrupted: 'Interrupted. The files not listed above were not marked.',
   },
   page: {
     language: 'Language',
@@ -773,15 +829,28 @@ const it: Texts = {
     ...(['Firma', 'Strumento IA', 'Segnale decisivo', 'Affidabilità', 'Versione delle regole'] as const),
   ],
   command: {
-    usage: 'Uso: imprinta scan [--all] [--json | --csv] <file o cartella>...',
+    usage: `\
+Uso: imprinta scan [--all] [--json | --csv] <file o cartella>...
+     imprinta mark --origin generated|edited [--ai-system <nome>] [--in-place] <file>...`,
     help: `\
-Trova i marcatori di generazione con IA che i file immagine dichiarano nei metadati.
+scan trova i marcatori di generazione con IA che i file immagine dichiarano nei
+metadati. mark scrive in file JPEG, PNG e WebP che sono stati generati o
+modificati con IA. Registra ciò che dichiari tu, e non lo controlla.
 
-Opzioni:
+Opzioni di scan:
   --all      Elenca tutte le immagini, non solo quelle da guardare o con
              Content Credentials solo online
   --json     Scrive tutte le immagini in JSON, per gli script: uguale in ogni lingua
   --csv      Scrive tutte le immagini in CSV, per un foglio di calcolo
+
+Opzioni di mark:
+  --origin generated|edited  Che cosa dichiarare: generata con IA (generated) o
+                             modificata con IA (edited)
+  --ai-system <nome>         Scrive anche il nome del sistema IA usato
+  --in-place                 Modifica i file stessi, senza una copia di riserva.
+                             Altrimenti crea copie marcate: foto-ai.jpg
+
+Altre opzioni:
   --help     Mostra questo aiuto
   --version  Mostra la versione
 
@@ -794,6 +863,37 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     unknownOption: (option) => `Opzione sconosciuta: ${option}`,
     notFound: (path) => `Non trovato: ${path}`,
     notFileOrFolder: (path) => `Non è un file né una cartella: ${path}`,
+    missingValue: (option) => `${option} richiede un valore.`,
+    noFolders: (path) => `Questa è una cartella: ${path}. Indica le immagini una per una: ogni marcatura è una dichiarazione su quell’immagine.`,
+    originNeeded: 'Indica che cosa dichiarare: --origin generated (generata) oppure --origin edited (modificata).',
+    badAiSystem: 'Il nome del sistema IA deve essere testo semplice, non vuoto e lungo al massimo 200 byte.',
+  },
+  marking: {
+    outcomes: { marked: 'Marcata', unchanged: 'Già marcata', refused: 'Non marcata' },
+    copy: (path) => `Copia marcata: ${path}`,
+    inPlace: 'È stato modificato il file stesso.',
+    nothingToWrite: 'Il file contiene già ciò che dichiari: non è stato scritto nulla.',
+    refusals: {
+      unsupported_format: () => 'La scrittura è possibile solo sulle immagini JPEG, PNG e WebP.',
+      already_marked: () => 'Questa immagine risulta già generata o modificata con IA.',
+      c2pa: () =>
+        'Questa immagine ha una provenienza C2PA (un manifest incorporato o un riferimento a un manifest remoto). La scrittura ne invaliderebbe la firma, quindi non viene mai scritta.',
+      different_source_type: (existing) =>
+        `Il file contiene già un altro Digital Source Type, che non viene mai sostituito: ${existing}`,
+      different_ai_system: (existing) => `Il file indica già un altro sistema IA, che non viene mai sostituito: ${existing}`,
+      extended_xmp: () => 'Questa immagine ha Extended XMP, su cui questo strumento non scrive.',
+      multiple_packets: () => 'Questa immagine ha più di un pacchetto XMP, quindi non è chiaro quale modificare.',
+      malformed: () =>
+        'Questa immagine ha una struttura danneggiata o metadati XMP illeggibili, quindi non si può scrivere in sicurezza.',
+      too_large: () => 'Questa immagine o i suoi metadati XMP sono troppo grandi per scriverla in sicurezza.',
+      unreadable: () => 'Non è stato possibile leggere il file, oppure è cambiato nel frattempo.',
+      not_confirmed: () =>
+        'Riletta dopo la scrittura, l’immagine non dichiarava ciò che hai chiesto, quindi il risultato non è stato conservato.',
+      copy_exists: (path) => `Esiste già un file con il nome della copia, che non viene mai sovrascritto: ${path}`,
+      not_saved: () =>
+        'Non è stato possibile salvare il risultato. Controlla i permessi del file e della cartella e lo spazio libero.',
+    },
+    interrupted: 'Interrotto. I file non elencati sopra non sono stati marcati.',
   },
   page: {
     language: 'Lingua',
