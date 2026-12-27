@@ -60,7 +60,7 @@ In [the repository's settings](https://github.com/Toms15/imprinta-tool/settings/
    ```
 
 3. Follow the run in the [**Actions** tab](https://github.com/Toms15/imprinta-tool/actions/workflows/release.yml).
-4. When **Stage on npm** is green, go to npmjs.com, click your picture, and open **Staged Packages**. Check the name `imprinta`, the version and the tag `latest`, and that the shasum is the one in the log of the step **Stage the package**. Click **Approve** and give your second factor.
+4. When **Stage on npm** is green, go to npmjs.com, click your picture, and open **Staged Packages**. Check the name `imprinta`, the version and the tag `latest`, and that the shasum is the one in the log of the step **Stage the package**. Click **Approve** and give your second factor. **Approve** may stay disabled while npm validates the package: refresh the page after a while.
 
    Do it soon for 1.0.0: until then npm shows an empty placeholder, version `0.0.0-stage`, which is what `npx imprinta` would get.
 
@@ -73,8 +73,8 @@ In [the repository's settings](https://github.com/Toms15/imprinta-tool/settings/
 ### After 1.0.0: no more tokens
 
 1. On npmjs.com delete the token (**Access Tokens**), and on GitHub delete the secret `NPM_TOKEN` from the `npm` environment.
-2. **Right before the next release**, not today, let npm trust the workflow. npm drops this setting if no release uses it within 2 days. On the package's page: **Settings**, **Trusted Publisher**, **GitHub Actions**, then user `Toms15`, repository `imprinta-tool`, workflow `release.yml`, environment `npm`. Leave `npm publish` not allowed: staging is enough.
-3. In the same settings, **Publishing access**: choose **Require two-factor authentication and disallow tokens**.
+2. **Right before the next release**, not today, let npm trust the workflow. npm drops this setting if there is no successful publication within 2 days, and does not say whether a version waiting for approval counts: approve it within those 2 days too. On the package's page: **Settings**, **Trusted Publisher**, **GitHub Actions**, then user `Toms15`, repository `imprinta-tool`, workflow `release.yml`, environment `npm`. Leave `npm publish` not allowed: staging is enough.
+3. In the same settings, **Publishing access**: choose **Require two-factor authentication and disallow tokens**, then click **Update Package Settings** to save.
 
 The workflow needs no change: npm tries this way first, and the token only if it fails. Every version still waits for your approval.
 
@@ -84,7 +84,8 @@ The workflow needs no change: npm tries this way first, and the token only if it
 | --- | --- |
 | The checks or the build failed | Nothing was published. If the cause is outside the code, such as the network, use **Re-run failed jobs**. Otherwise delete the tag (`git push origin --delete v1.0.0`, `git tag -d v1.0.0`), fix through a PR, and tag again |
 | **Stage on npm** or **Publish the page** failed | Fix the cause (an expired token, a missing tag rule), then **Re-run failed jobs** within 30 days. The job that went well is not repeated, and what is published is still what was built the first time |
-| You chose **Re-run all jobs** by mistake | No harm. If the version is already public with the same contents, npm is skipped. If it is waiting for approval, npm refuses the second copy and that job fails: approve or reject the first one |
+| You chose **Re-run all jobs** by mistake | On the latest release, no harm. On an older one it puts the old page back: open the run of the latest release and re-run its **Publish the page** job. For npm, if the version is already public with the same contents, npm is skipped. If it is waiting for approval, npm refuses the second copy and that job fails: approve or reject the first one |
 | The version waiting on npm is wrong | **Reject** it under **Staged Packages**. Nobody has received it |
 | A bad version is public on npm | Release a fixed one with a higher number: a number can never be used again. Then warn who has the bad one: `npm login`, `npm deprecate imprinta@1.0.0 "Use 1.0.1 or later"`. Within 72 hours, if no other package depends on it, `npm unpublish imprinta@1.0.0` removes it; after removing every version you must wait 24 hours to publish the name again |
+| The tag is on the wrong commit | If the version is not public and not waiting on npm, delete the tag and tag again, as in the first row. **Never move the tag of a version that is public:** npm would keep the old contents while the page changed. Release a higher number |
 | The page is bad | Open the run of the last good release (at most 30 days old), and re-run its **Publish the page** job. Otherwise release a fix. To take the page offline: **Settings**, **Pages**, the **…** menu, **Unpublish site** |

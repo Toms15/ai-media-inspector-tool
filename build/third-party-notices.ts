@@ -1,14 +1,17 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Rolldown } from 'vite';
 
 const NOTICES = new URL('../THIRD-PARTY-NOTICES.txt', import.meta.url);
 const NODE_MODULES = '/node_modules/';
 
+/** Packages published without a licence file: their text is checked by hand when the version changes. */
+const WITHOUT_LICENCE_FILE: readonly string[] = ['saxes'];
+
 /**
  * Stops the build when a library that ends up in it is missing from
- * THIRD-PARTY-NOTICES.txt: its name and version on a line, and its licence file
- * word for word. So an update cannot leave the notices behind.
+ * THIRD-PARTY-NOTICES.txt: its name and version on a line, and its licence
+ * files word for word. So an update cannot leave the notices behind.
  */
 export function thirdPartyNotices({ alsoUsed = [], publish = false }: {
   /** Packages whose code is in the result but is not a module of it, such as CSS. */
@@ -36,9 +39,13 @@ export function thirdPartyNotices({ alsoUsed = [], publish = false }: {
       }
       for (const folder of folders) {
         const { name, version } = JSON.parse(readFileSync(`${folder}/package.json`, 'utf8'));
-        const file = `${folder}/LICENSE`;
-        // A package without the file, as saxes, has its text checked by hand when its version changes.
-        const isListed = lines.has(`${name} ${version}`) && (!existsSync(file) || notices.includes(readFileSync(file, 'utf8').trim()));
+        const files = readdirSync(folder).filter((file) => /^licen[cs]e/i.test(file));
+        if (files.length === 0 && !WITHOUT_LICENCE_FILE.includes(name)) {
+          this.error(`${name} ${version} has no licence file: find its licence, then name it in build/third-party-notices.ts.`);
+        }
+        const isListed =
+          lines.has(`${name} ${version}`) &&
+          files.every((file) => notices.includes(readFileSync(`${folder}/${file}`, 'utf8').trim()));
         if (!isListed) this.error(`THIRD-PARTY-NOTICES.txt needs a line "${name} ${version}" and the text of its licence.`);
       }
       if (publish) this.emitFile({ type: 'asset', fileName: 'THIRD-PARTY-NOTICES.txt', source: notices });
