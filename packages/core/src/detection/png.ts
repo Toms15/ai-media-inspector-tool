@@ -1,3 +1,4 @@
+import type { Dimensions } from '../domain/dimensions.ts';
 import { readPngLabel } from './aigc-label.ts';
 import { type BoundedReader, MAX_READ_LENGTH } from './bounded-reader.ts';
 import { CheckedBytes, latin1Bytes } from './bytes.ts';
@@ -23,6 +24,9 @@ const MAX_CHUNK_LENGTH = 0x7fffffff;
 /** The length and the type before a chunk's data. */
 const HEADER_LENGTH = 8;
 const CRC_LENGTH = 4;
+
+/** The length of the data of `IHDR`, always the first chunk. */
+const IHDR_LENGTH = 13;
 
 /** Largest `eXIf` chunk read, in bytes. */
 const MAX_EXIF_LENGTH = 1024 * 1024;
@@ -95,6 +99,13 @@ interface Walk {
   /** Whether a C2PA store was refused: any other is then not the only one. */
   isStoreRefused: boolean;
   readonly damage: FirstDamage;
+}
+
+/** The dimensions in `IHDR`, which only counts as the first chunk. */
+export async function readPngDimensions(file: BoundedReader): Promise<Dimensions | null> {
+  const chunk = new CheckedBytes(await file.read(PNG_SIGNATURE.length, HEADER_LENGTH + 8), 'damaged_structure');
+  if (chunk.u32(0) !== IHDR_LENGTH || chunk.text(4, 4) !== 'IHDR') return null;
+  return { width: chunk.u32(HEADER_LENGTH), height: chunk.u32(HEADER_LENGTH + 4) };
 }
 
 /**

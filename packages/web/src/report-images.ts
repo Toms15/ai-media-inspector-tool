@@ -20,11 +20,11 @@ export type ShownGroup = ImageGroup<ListedImage> & {
 };
 
 export function listedImages(images: readonly ScannedImage[]): readonly ListedImage[] {
-  return images.map(({ path, result }, index) => {
+  return images.map(({ path, open, result }, index) => {
     const slash = path.lastIndexOf('/');
     const name = printable(path.slice(slash + 1));
     const folder = printable(path.slice(0, Math.max(slash, 0)));
-    return { path, result, index, name, folder, searched: searchable(`${folder}/${name}`) };
+    return { path, open, result, index, name, folder, searched: searchable(`${folder}/${name}`) };
   });
 }
 

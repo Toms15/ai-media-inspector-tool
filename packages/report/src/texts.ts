@@ -212,6 +212,8 @@ export interface Texts {
     readonly removeFilter: (name: string) => string;
     readonly clearFilters: string;
     readonly showMore: (images: string) => string;
+    /** Over the sections, whose rows have the thumbnails. */
+    readonly thumbnailsNote: string;
     readonly previousImage: string;
     readonly nextImage: string;
     /** The filter for the images that `provenanceCounts.online` counts. */
@@ -546,6 +548,7 @@ With --json and --csv, warnings go to standard error. To save the Report:
     removeFilter: (name) => `Remove the filter: ${name}`,
     clearFilters: 'Clear filters',
     showMore: (images) => `Show more (${images})`,
+    thumbnailsNote: 'Thumbnails only help you recognise the images. The status comes from the metadata: this tool does not look at what they show.',
     previousImage: 'Previous image',
     nextImage: 'Next image',
     onlineOnly: 'C2PA online only',
@@ -886,6 +889,7 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     removeFilter: (name) => `Rimuovi il filtro: ${name}`,
     clearFilters: 'Rimuovi i filtri',
     showMore: (images) => `Mostra altre (${images})`,
+    thumbnailsNote: 'Le miniature servono solo a riconoscere le immagini. Lo stato viene dai metadati: lo strumento non guarda che cosa mostrano.',
     previousImage: 'Immagine precedente',
     nextImage: 'Immagine successiva',
     onlineOnly: 'C2PA solo online',

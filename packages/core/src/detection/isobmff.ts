@@ -1,3 +1,4 @@
+import type { Dimensions } from '../domain/dimensions.ts';
 import { trimAscii } from '../domain/text.ts';
 import type { BoundedReader } from './bounded-reader.ts';
 import { CheckedBytes, latin1Bytes, startsWith } from './bytes.ts';
@@ -137,6 +138,48 @@ export async function readIsobmff(file: BoundedReader, payloads: MetadataPayload
     walk.damage.note(error);
   }
   walk.damage.throwIfAny();
+}
+
+/**
+ * The dimensions in the `ispe` properties, found by walking the boxes to them:
+ * `meta`, `iprp`, `ipco`. A file has one for each kind of picture in it, such
+ * as the tiles, the whole and a preview, and the largest is given, since what
+ * is asked is how much a decoder may have to hold. None is given for a file
+ * with a `moov` box: it is a sequence, whose frames have their size elsewhere.
+ */
+export async function readIsobmffDimensions(file: BoundedReader): Promise<Dimensions | null> {
+  let largest: Dimensions | null = null;
+  let children = 0;
+  const count = () => {
+    if (++children > MAX_FILE_CHILDREN) throw new Damage('over_limit');
+  };
+
+  let offset = 0;
+  for (let boxes = 0; offset + BOX_HEADER_LENGTH <= file.size; boxes++) {
+    if (boxes === MAX_BOXES) throw new Damage('over_limit');
+    const available = file.size - offset;
+    const header = checked(await file.read(offset, Math.min(LARGE_BOX_HEADER_LENGTH, available)));
+    const box = readBoxHeader(header, 0, available);
+    if (box.type === 'moov') return null;
+    if (box.type === 'meta') {
+      if (box.length > MAX_META_LENGTH) throw new Damage('over_limit');
+      const meta = checked(await file.read(offset + box.headerLength, box.length - box.headerLength));
+      for (const iprp of childBoxes(meta, VERSION_LENGTH, MAX_BOXES, count)) {
+        if (iprp.type !== 'iprp') continue;
+        for (const ipco of childBoxes(checked(iprp.content), 0, MAX_BOXES, count)) {
+          if (ipco.type !== 'ipco') continue;
+          for (const { type, content } of childBoxes(checked(ipco.content), 0, MAX_FILE_CHILDREN, count)) {
+            if (type !== 'ispe') continue;
+            const ispe = checked(content);
+            const [width, height] = [ispe.u32(VERSION_LENGTH), ispe.u32(VERSION_LENGTH + 4)];
+            if (!largest || width * height > largest.width * largest.height) largest = { width, height };
+          }
+        }
+      }
+    }
+    offset += box.length;
+  }
+  return largest;
 }
 
 /** Walks the boxes at the top of the file, reads its `meta` boxes and gives back where its C2PA manifest stores are. */
