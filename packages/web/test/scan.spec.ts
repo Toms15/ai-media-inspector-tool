@@ -2,11 +2,27 @@ import { spawnSync } from 'node:child_process';
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { crc32, deflateSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
 import { preview } from 'vite';
 
 const corpus = new URL('../../../vendor/ai-media-inspector/tests/corpus/', import.meta.url);
 const cli = fileURLToPath(new URL('../../cli/src/cli.ts', import.meta.url));
+
+/** An image that a browser can decode: those of the corpus have no pixels. */
+function onePixelPng(): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const [length, crc] = [Buffer.alloc(4), Buffer.alloc(4)];
+    length.writeUInt32BE(data.length);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, crc]);
+  };
+  // 1 by 1, 8 bits of grey.
+  const header = Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 0, 0, 0]);
+  const signature = Buffer.from('\x89PNG\r\n\x1a\n', 'latin1');
+  return Buffer.concat([signature, chunk('IHDR', header), chunk('IDAT', deflateSync(Buffer.from([0, 128]))), chunk('IEND', Buffer.alloc(0))]);
+}
 
 test('scans a chosen folder without any network request', async ({ page }, testInfo) => {
   const folder = testInfo.outputPath('photos');
@@ -14,7 +30,6 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     'generated.jpg': 'jpeg/xmp-generated.jpg',
     // A character that reorders text in the name, and compressed metadata, inflated in the browser.
     'deep/<i>edited\u202E<i>.png': 'png/itxt-xmp-compressed-edited.png',
-    'plain.jpg': 'jpeg/no-metadata.jpg',
     'online.jpg': 'jpeg/remote-reference.jpg',
     'animation.gif': 'other/gif.gif',
     '.hidden/generated.jpg': 'jpeg/xmp-generated.jpg',
@@ -24,6 +39,7 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     await copyFile(new URL(image, corpus), join(folder, name));
   }
   await writeFile(join(folder, 'notes.txt'), 'Not an image');
+  await writeFile(join(folder, 'plain.png'), onePixelPng());
 
   // The built page, on any free port.
   const server = await preview({
@@ -57,6 +73,8 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     // Where the others are is said only of those that the filters let through.
     await page.getByRole('searchbox').fill('plain');
     await expect(page.getByRole('button', { name: 'No marker found (1 of 1)' })).toHaveAccessibleDescription(/ask where they come from\.$/);
+    // Decoded by the browser and drawn, all within the page's policy.
+    await expect(rows.locator('canvas')).toHaveAttribute('width', '128');
 
     // A figure and a search hold at once: the numbers follow them, the panel does not.
     await panel.click();

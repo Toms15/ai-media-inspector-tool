@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DetectionResult } from '@imprinta/core';
 import { groupImages, isC2paOnline, type Counts, type GroupId, type SectionId } from '@imprinta/report';
 import { activeFilters, isChosen, NO_FILTERS, type Filters } from './filters.ts';
@@ -8,6 +8,7 @@ import { useTexts } from './language.ts';
 import { Overview } from './overview.tsx';
 import { isFound, listedImages, wordsOf, type ShownGroup } from './report-images.ts';
 import type { ScannedImage } from './scan.ts';
+import { createThumbnails } from './thumbnail.tsx';
 import { Button } from './ui/button.tsx';
 import { classNames } from './ui/class-names.ts';
 import { CloseIcon } from './ui/icons.tsx';
@@ -43,6 +44,8 @@ export function ReportView({ images, counts }: ReportViewProps) {
   const [opened, setOpened] = useState<{ readonly group: string; readonly index: number } | null>(null);
   const searchBox = useRef<HTMLInputElement>(null);
   const { filters, search } = view;
+  const [thumbnails] = useState(createThumbnails);
+  useEffect(() => () => thumbnails.close(), [thumbnails]);
 
   const all = useMemo(() => groupImages(listedImages(images)), [images]);
   const groups = useMemo(() => {
@@ -191,6 +194,8 @@ export function ReportView({ images, counts }: ReportViewProps) {
         </div>
       </div>
 
+      {shown > 0 && <p className="text-sm text-muted-foreground">{page.thumbnailsNote}</p>}
+
       {visible.map(({ section, groups, images, total }) => (
         <Section key={section} section={section} count={count(images, total)} lead={leadOf(section, groups)}>
           {groups.length > 0 && (
@@ -204,7 +209,7 @@ export function ReportView({ images, counts }: ReportViewProps) {
                   isOpen={isOpen(group.key)}
                   onToggle={(isNowOpen) => toggle([group.key], isNowOpen)}
                 >
-                  <Rows group={group} rows={view.rows[group.key] ?? FIRST_ROWS} onMore={showRows} onOpen={open} />
+                  <Rows group={group} rows={view.rows[group.key] ?? FIRST_ROWS} thumbnails={thumbnails} onMore={showRows} onOpen={open} />
                 </Group>
               ))}
             </div>
