@@ -31,7 +31,7 @@ export function App() {
       <div className="mx-auto grid max-w-6xl gap-4 px-4 pt-3 pb-12 sm:px-6">
         <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b pb-3">
           <h1 className="text-lg font-semibold tracking-tight">AI Media Inspector</h1>
-          <div className="flex items-center gap-2 max-sm:-ml-3 max-sm:w-[calc(100%+0.75rem)] max-sm:justify-between">
+          <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between">
             {/* Another Scan, from files dropped over it, closes it. The id stays to the end of a Scan, and so does what is being read. */}
             <HowItWorks key={report?.id} />
             <label className="flex items-center gap-2 text-sm">

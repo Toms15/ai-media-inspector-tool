@@ -162,6 +162,7 @@ export interface Texts {
     readonly images: string;
     readonly range: (first: string, last: string, total: string) => string;
     readonly noneWithFilters: string;
+    readonly clearFilters: string;
     readonly previous: string;
     readonly next: string;
     readonly file: string;
@@ -427,6 +428,7 @@ With --json and --csv, warnings go to standard error. To save the Report:
     images: 'Images',
     range: (first, last, total) => `Images ${first}–${last} of ${total}`,
     noneWithFilters: 'No images match these filters.',
+    clearFilters: 'Clear filters',
     previous: 'Previous',
     next: 'Next',
     file: 'File',
@@ -698,6 +700,7 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     images: 'Immagini',
     range: (first, last, total) => `Immagini ${first}–${last} su ${total}`,
     noneWithFilters: 'Nessuna immagine corrisponde a questi filtri.',
+    clearFilters: 'Rimuovi i filtri',
     previous: 'Precedenti',
     next: 'Successive',
     file: 'File',

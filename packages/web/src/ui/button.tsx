@@ -4,7 +4,6 @@ import { classNames } from './class-names.ts';
 const VARIANTS = {
   default: 'border-transparent bg-primary text-primary-foreground hover:bg-primary/85',
   outline: 'border-input bg-background hover:bg-muted',
-  ghost: 'border-transparent hover:bg-muted',
 } as const;
 
 const SIZES = {

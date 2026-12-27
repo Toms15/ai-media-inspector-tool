@@ -5,15 +5,16 @@ import { Dialog, DialogContent, DialogTrigger } from './ui/dialog.tsx';
 /** What is read, and what the tool cannot tell. */
 export function HowItWorks() {
   const texts = useTexts();
-  const { intro, uploadPrompt, howItWorks } = texts.page;
+  const { intro, privacy, uploadPrompt, howItWorks } = texts.page;
   const [onMetadata, onPixels, onLoss, onOnline, onCompliance] = howItWorks.limits;
   const { notVerified } = texts.details.explanations;
   return (
     <Dialog>
-      <DialogTrigger render={<Button variant="ghost" size="sm" />}>{howItWorks.title}</DialogTrigger>
+      <DialogTrigger render={<Button variant="outline" size="sm" />}>{howItWorks.title}</DialogTrigger>
       <DialogContent title={howItWorks.title}>
         {/* What the page says before the first Scan, for who comes back to it after. */}
         <p>{intro}</p>
+        <p className="mt-2">{privacy}</p>
         <p className="mt-2">{uploadPrompt}</p>
         <Points title={howItWorks.readTitle} points={howItWorks.read} />
         <Points

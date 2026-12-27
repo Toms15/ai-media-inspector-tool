@@ -56,7 +56,7 @@ export function ImageList({ images, filters, onClear, page, onPage }: ImageListP
             }}
           >
             <CloseIcon />
-            {words.allImages}
+            {words.clearFilters}
           </Button>
         </div>
       )}
