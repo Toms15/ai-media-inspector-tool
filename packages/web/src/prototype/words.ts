@@ -102,8 +102,8 @@ const en = {
     openAll: 'Open all',
     closeAll: 'Close all',
     removeFilter: (name: string) => `Remove the filter: ${name}`,
+    picturesNote: 'The small pictures only help you to recognise the images. The status comes from the metadata: this tool does not look at what the pictures show.',
     restLead: 'Nothing was found in the metadata that was read, or the format is not supported.',
-    previews: (isOn: boolean) => `Previews: ${isOn ? 'yes' : 'no'}`,
   },
 };
 
@@ -209,8 +209,8 @@ const it: Words = {
     openAll: 'Apri tutto',
     closeAll: 'Chiudi tutto',
     removeFilter: (name) => `Rimuovi il filtro: ${name}`,
+    picturesNote: 'Le miniature servono solo a riconoscere le immagini. Lo stato viene dai metadati: lo strumento non guarda che cosa mostrano.',
     restLead: 'Nei metadati letti non è stato trovato nulla, oppure il formato non è supportato.',
-    previews: (isOn) => `Anteprime: ${isOn ? 'sì' : 'no'}`,
   },
 };
 

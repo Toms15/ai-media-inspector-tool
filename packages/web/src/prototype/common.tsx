@@ -19,8 +19,6 @@ export interface VariantProps {
   readonly entries: readonly Entry[];
   readonly isRunning: boolean;
   readonly heading: RefObject<HTMLHeadingElement | null>;
-  /** Only F can do without the pictures. */
-  readonly hasPreviews?: boolean;
 }
 
 /** The title, the CSV and what is wrong with the whole Report; `children` once there are images to show. */

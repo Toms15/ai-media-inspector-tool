@@ -163,12 +163,12 @@ function Overview({ counts, total, filters: { status, provenance, tool }, onTogg
   );
 }
 
-export function Figure({ title, note, children }: { readonly title: string; readonly note: string; readonly children: ReactNode }) {
+export function Figure({ title, note, children }: { readonly title: string; readonly note: string | null; readonly children: ReactNode }) {
   return (
     <section className="min-w-0">
       <h3 className="mb-2 text-sm font-semibold">{title}</h3>
       {children}
-      <p className="mt-2 text-xs text-muted-foreground">{note}</p>
+      {note !== null && <p className="mt-2 text-xs text-muted-foreground">{note}</p>}
     </section>
   );
 }

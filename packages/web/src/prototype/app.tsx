@@ -59,7 +59,6 @@ export function PrototypeApp() {
   const entries = useMemo(() => entriesOf(report?.images ?? [], files.current), [report?.images]);
 
   const [variant, setVariant] = useState(variantOfUrl);
-  const [hasPreviews, setHasPreviews] = useState(false);
   useEffect(() => {
     const write = () => {
       const url = new URL(location.href);
@@ -113,7 +112,7 @@ export function PrototypeApp() {
             ) : (
               <ChooseFiles start={start} isCompact={report !== null} isDropping={isDropping} />
             )}
-            {!running && <SampleButtons start={start} previews={variant === 'F' ? { isOn: hasPreviews, onChange: setHasPreviews } : null} />}
+            {!running && <SampleButtons start={start} />}
             {!report && <p className="text-sm text-muted-foreground">{page.resultLost}</p>}
           </div>
           <p role="status" aria-live="polite" className="min-h-5 text-sm font-medium">
@@ -124,7 +123,7 @@ export function PrototypeApp() {
               <ReportSection key={report.id} report={report} isRunning={running !== null} heading={reportHeading} />
             )}
             {report && variant !== 'A' && (
-              <Layout key={`${report.id}${variant}`} variant={variant} report={report} entries={entries} isRunning={running !== null} heading={reportHeading} hasPreviews={hasPreviews} />
+              <Layout key={`${report.id}${variant}`} variant={variant} report={report} entries={entries} isRunning={running !== null} heading={reportHeading} />
             )}
           </div>
         </main>
@@ -148,13 +147,7 @@ function Layout({ variant, ...props }: VariantProps & { readonly variant: keyof 
   return <Chosen {...props} />;
 }
 
-interface SampleButtonsProps {
-  readonly start: (list: () => Promise<Listing>) => Promise<void>;
-  /** Null in the variants that always have them, or never. */
-  readonly previews: { readonly isOn: boolean; readonly onChange: (isOn: boolean) => void } | null;
-}
-
-function SampleButtons({ start, previews }: SampleButtonsProps) {
+function SampleButtons({ start }: { readonly start: (list: () => Promise<Listing>) => Promise<void> }) {
   const words = useWords();
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-amber-500 px-2 py-1 text-xs">
@@ -168,11 +161,6 @@ function SampleButtons({ start, previews }: SampleButtonsProps) {
       <Button size="sm" variant="outline" onClick={() => void start(() => listManyTools())}>
         {words.loadManyTools}
       </Button>
-      {previews && (
-        <Button size="sm" variant="outline" aria-pressed={previews.isOn} onClick={() => previews.onChange(!previews.isOn)}>
-          {words.mix.previews(previews.isOn)}
-        </Button>
-      )}
     </div>
   );
 }
