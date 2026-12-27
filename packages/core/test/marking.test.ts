@@ -21,6 +21,8 @@ const littleEndian = (value: number, length = 4): string => [...integer(value, l
 const segment = (type: number, body: string): string => `\xff${String.fromCharCode(type)}${integer(body.length + 2, 2)}${body}`;
 const xmpSegment = (xml: string): string => segment(0xe1, `http://ns.adobe.com/xap/1.0/\0${xml}`);
 const JFIF = segment(0xe0, 'JFIF\0\x01\x02');
+/** Its offsets count from its own place, so what is after it must not move away from it. */
+const PICTURE_INDEX = segment(0xe2, 'MPF\0MM\0\x2a\0\0\0\x08\0\0\0\0\0\0');
 const EXIF = segment(0xe1, 'Exif\0\0MM\0\x2a\0\0\0\x08\0\0\0\0\0\0');
 const SCAN = `${segment(0xdb, '\x01'.repeat(65))}\xff\xda\0\x02scan \xff\xe1 data\xff\xd9after`;
 const jpeg = (...segments: string[]): string => `\xff\xd8${segments.join('')}${SCAN}`;
@@ -83,6 +85,16 @@ test('a JPEG without XMP gets a segment after APP0 and Exif, and a name is escap
   expect(await marked(jpeg(JFIF, EXIF, comment), declare('edited', ' A <&"\'> ✓ '))).toBe(jpeg(JFIF, EXIF, xmpSegment(written), comment));
 });
 
+test('a JPEG with an index of pictures keeps them at the same distance from it', async () => {
+  const added = xmpSegment(newPacket(GENERATED));
+  expect(await marked(jpeg(EXIF, PICTURE_INDEX, EXIF))).toBe(jpeg(EXIF, added, PICTURE_INDEX, EXIF));
+  expect(await marked(jpeg(PICTURE_INDEX, EXIF))).toBe(jpeg(added, PICTURE_INDEX, EXIF));
+  const [before, after] = [packet(), packet().replace('<rdf:Description', `$&${NS} ${TYPE}="${GENERATED}"`)];
+  expect(await marked(jpeg(xmpSegment(before), PICTURE_INDEX))).toBe(jpeg(xmpSegment(after), PICTURE_INDEX));
+  // Nothing to write, so nothing moves.
+  expect(await refusal(jpeg(PICTURE_INDEX, xmpSegment(after)), declare())).toBe('unchanged');
+});
+
 test('a PNG without XMP gets a chunk before the image data', async () => {
   const time = pngChunk('tIME', '1234567');
   expect(await marked(png(time, time))).toBe(png(time + itxt(newPacket(GENERATED)), time));
@@ -118,8 +130,8 @@ test.each([
   ['an empty rdf:RDF', `<rdf:RDF xmlns:rdf="${RDF}" />`, `<rdf:RDF xmlns:rdf="${RDF}" >${NEW_DESCRIPTION}</rdf:RDF>`],
   [
     'blank properties, which are filled in',
-    packet(`${NS} ${SYSTEM}=' '`, `<${TYPE} /><${TYPE}></${TYPE}>`),
-    packet(`${NS} ${SYSTEM}='Tool'`, `<${TYPE} >${GENERATED}</${TYPE}><${TYPE}></${TYPE}>`),
+    packet(`${NS} ${SYSTEM}=' '`, `<${TYPE} xml:lang="en" xmlns:q="urn:q" /><${TYPE}></${TYPE}>`),
+    packet(`${NS} ${SYSTEM}='Tool'`, `<${TYPE} xml:lang="en" xmlns:q="urn:q" >${GENERATED}</${TYPE}><${TYPE}></${TYPE}>`),
   ],
 ])('an existing packet keeps every character: %s', async (_case, before, after) => {
   const declaration = declare('generated', 'Tool');
@@ -193,7 +205,7 @@ const JUMBF = segment(0xeb, `JP\x02\x11${'\0'.repeat(8)}`);
 const withBadCrc = (chunk: string): string => chunk.slice(0, -1) + String.fromCharCode(chunk.charCodeAt(chunk.length - 1) ^ 1);
 const MIB = 1024 * 1024;
 
-test.each([
+test.each<[name: string, bytes: string, reason: string]>([
   ['a GIF', 'GIF89a\0\0\0\0\0\0', 'unsupported_format'],
   ['an empty file', '', 'unsupported_format'],
   ['HEIC', `${integer(16, 4)}ftypheic\0\0\0\0`, 'unsupported_format'],
@@ -219,7 +231,13 @@ test.each([
   ['XMP with an entity', jpeg(xmpSegment(`<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]>${packet()}`)), 'malformed'],
   ['XMP that is not XML', jpeg(xmpSegment('<x:xmpmeta><rdf:RDF')), 'malformed'],
   ['XMP without rdf:RDF', jpeg(xmpSegment('<x:xmpmeta xmlns:x="adobe:ns:meta/"/>')), 'malformed'],
-  ['a blank property with structure', jpeg(xmpSegment(packet(NS, `<${SYSTEM}><rdf:Seq/></${SYSTEM}>`))), 'malformed'],
+  ['a blank property with structure', jpeg(xmpSegment(packet(NS, `<${SYSTEM}><rdf:Seq/></${SYSTEM}>`))), 'unfillable'],
+  // RDF allows no text in these: our detector would read it, a strict reader would not.
+  ...['rdf:parseType="Resource"', 'rdf:nodeID="a"', 'rdf:value=""', 'rdf:resource=""', `${TYPE}=""`, 'plain="x"'].map(
+    (attribute): [string, string, string] =>
+      [`a blank property with ${attribute}`, jpeg(xmpSegment(packet(NS, `<${TYPE} ${attribute}/>`))), 'unfillable'],
+  ),
+  ['JPEG whose index of pictures is before its XMP', jpeg(EXIF, PICTURE_INDEX, XMP), 'picture_index'],
   ['PNG chunk length past the end', '\x89PNG\r\n\x1a\n\0\0\xff\xffIHDR', 'malformed'],
   ['PNG without IEND', png().slice(0, -17), 'malformed'],
   ['PNG without IDAT', `\x89PNG\r\n\x1a\n${pngChunk('IEND', '')}`, 'malformed'],

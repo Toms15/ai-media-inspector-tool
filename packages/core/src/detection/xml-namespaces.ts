@@ -10,7 +10,7 @@ const MAX_URI_LENGTH = 1024;
  */
 const MAX_NAME_LENGTH = 50_000;
 
-const XML = 'http://www.w3.org/XML/1998/namespace';
+export const XML = 'http://www.w3.org/XML/1998/namespace';
 const XMLNS = 'http://www.w3.org/2000/xmlns/';
 
 /**

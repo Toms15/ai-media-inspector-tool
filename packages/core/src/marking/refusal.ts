@@ -12,6 +12,10 @@ export type RefusalReason =
   | 'extended_xmp'
   /** Several XMP packets: which one counts is ambiguous. */
   | 'multiple_packets'
+  /** A property is there, blank, in a form that has no place for text. */
+  | 'unfillable'
+  /** A JPEG whose index of other pictures comes before the XMP: they would no longer be where it says. */
+  | 'picture_index'
   /** The structure or the XMP is damaged. */
   | 'malformed'
   /** Something is over a cap, or would be once written. */

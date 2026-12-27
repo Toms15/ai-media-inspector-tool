@@ -501,6 +501,10 @@ With --json and --csv, warnings go to standard error. To save the Report:
       different_ai_system: (existing) => `The file already names another AI system, which is never replaced: ${existing}`,
       extended_xmp: () => 'This image has Extended XMP, which this tool does not write to.',
       multiple_packets: () => 'This image has more than one XMP packet, so it is unclear which one to change.',
+      unfillable: () =>
+        'This image already has one of the fields to write, blank and in a form that cannot be filled in safely.',
+      picture_index: () =>
+        'This JPEG holds other pictures, such as a preview, with their index before the XMP metadata. Writing would make the index wrong, and other programs could no longer find them.',
       malformed: () =>
         'This image has a damaged structure or unreadable XMP metadata, so it cannot be written safely.',
       too_large: () => 'This image or its XMP metadata is too large to be written safely.',
@@ -883,6 +887,10 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
       different_ai_system: (existing) => `Il file indica già un altro sistema IA, che non viene mai sostituito: ${existing}`,
       extended_xmp: () => 'Questa immagine ha Extended XMP, su cui questo strumento non scrive.',
       multiple_packets: () => 'Questa immagine ha più di un pacchetto XMP, quindi non è chiaro quale modificare.',
+      unfillable: () =>
+        'Questa immagine ha già uno dei campi da scrivere, vuoto e in una forma che non si può compilare in sicurezza.',
+      picture_index: () =>
+        'Questo JPEG contiene altre immagini, per esempio un’anteprima, con il loro indice prima dei metadati XMP. La scrittura renderebbe sbagliato l’indice e altri programmi potrebbero non trovarle più.',
       malformed: () =>
         'Questa immagine ha una struttura danneggiata o metadati XMP illeggibili, quindi non si può scrivere in sicurezza.',
       too_large: () => 'Questa immagine o i suoi metadati XMP sono troppo grandi per scriverla in sicurezza.',

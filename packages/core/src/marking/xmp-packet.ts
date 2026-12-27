@@ -1,6 +1,6 @@
 import { SaxesParser } from 'saxes';
 import { Damage } from '../detection/damage.ts';
-import { XmlNamespaces, type Element, type ExpandedName } from '../detection/xml-namespaces.ts';
+import { XML, XmlNamespaces, type Element, type ExpandedName } from '../detection/xml-namespaces.ts';
 import { decodePacket, IPTC_EXTENSION, parseXmp, RDF, XMP_NOTE } from '../detection/xmp.ts';
 import { aiSourceType, type AiSourceType } from '../domain/digital-source-type.ts';
 import { trimAscii } from '../domain/text.ts';
@@ -70,7 +70,7 @@ export function markPacket(packet: Uint8Array, declaration: Declaration): Uint8A
   for (const [property, value] of missing) {
     const fill = blanks.get(property);
     if (fill === undefined) continue;
-    if (fill === null) throw new Damage('damaged_xmp');
+    if (fill === null) throw new Refusal('unfillable');
     edits.push(fill(escapeXml(value)));
     missing.delete(property);
   }
@@ -137,6 +137,8 @@ interface OpenElement {
   readonly property: Property | null;
   readonly isOfImage: boolean;
   readonly tag: StartTag;
+  /** Whether RDF allows text in it, by its attributes: with others, strict readers skip the property or the packet. */
+  readonly takesText: boolean;
   /** Its `rdf:resource`, which is its value instead of its text. */
   readonly resource: string | null;
   hasChildren: boolean;
@@ -194,6 +196,8 @@ function readPacket(packet: Uint8Array): PacketFacts {
       property,
       isOfImage: parent?.kind === 'description',
       tag,
+      // Those that only declare a namespace are not in the list.
+      takesText: element.attributes.every(({ uri, local }) => uri === XML && local === 'lang'),
       resource: element.attributes.find(({ uri, local }) => uri === RDF && local === 'resource')?.value ?? null,
       hasChildren: false,
       text: '',
@@ -214,9 +218,9 @@ function readPacket(packet: Uint8Array): PacketFacts {
     const element = open.pop();
     if (!element?.property) return;
     openProperties.pop();
-    const { property, resource, tag, isOfImage, hasChildren } = element;
+    const { property, resource, tag, isOfImage, hasChildren, takesText } = element;
     const value = resource === null ? valueOf(element) : shorten(resource);
-    found(property, value, isOfImage, resource === null && !hasChildren ? tag.fillElement : null);
+    found(property, value, isOfImage, takesText && !hasChildren ? tag.fillElement : null);
   });
 
   parser.write(xml).close();
