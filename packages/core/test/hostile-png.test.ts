@@ -1,6 +1,6 @@
 import { constants, crc32, deflateSync, gzipSync } from 'node:zlib';
 import { expect, test } from 'vitest';
-import { detect } from '@ai-media-inspector/core';
+import { detect } from '@imprinta/core';
 
 /* Limits and hostile bytes in PNG files that the corpus does not cover. Every file is generated here. */
 

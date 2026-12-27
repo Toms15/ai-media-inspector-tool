@@ -52,4 +52,4 @@ If your output contradicts an existing ADR, surface it explicitly rather than si
 
 ## Shared terms live in the plugin
 
-The detection vocabulary and the decisions behind it come from the plugin, `Toms15/ai-media-inspector`: read its `GLOSSARY.md` and `docs/adr/` (ADR 0014 covers this tool). This repo's `GLOSSARY.md` lists only what the tool adds or leaves out. Write "plugin ADR 0014" for the plugin's ADRs; a bare number means this repo's.
+The detection vocabulary and the decisions behind it come from the plugin, `Toms15/imprinta-ai-image-provenance`: read its `GLOSSARY.md` and `docs/adr/` (ADR 0014 covers this tool). This repo's `GLOSSARY.md` lists only what the tool adds or leaves out. Write "plugin ADR 0014" for the plugin's ADRs; a bare number means this repo's.

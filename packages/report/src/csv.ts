@@ -1,4 +1,4 @@
-import type { DetectionResult } from '@ai-media-inspector/core';
+import type { DetectionResult } from '@imprinta/core';
 import { decidingVerdict, iptcDeclaration, isReadInFull } from './provenance.ts';
 import { errorText, type CsvColumns, type Texts } from './texts.ts';
 

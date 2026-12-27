@@ -1,5 +1,5 @@
 import { relative } from 'node:path';
-import { DETECTOR_VERSION, RULES_VERSION, type DetectionResult } from '@ai-media-inspector/core';
+import { DETECTOR_VERSION, RULES_VERSION, type DetectionResult } from '@imprinta/core';
 import {
   csvHeader,
   csvRow,
@@ -14,7 +14,7 @@ import {
   type Counts,
   type DetailRow,
   type Texts,
-} from '@ai-media-inspector/report';
+} from '@imprinta/report';
 import { wrap } from './wrap.ts';
 
 /** What a Scan knows once it has ended. */

@@ -1,8 +1,8 @@
-# AI Media Inspector standalone tool
+# Imprinta – AI Image Provenance, the command and the web page
 
 A command-line tool and a web page that look for AI-generation markers in image files on the user's own computer, without WordPress.
 
-The detection vocabulary (Marker, Signal, Detected status, Detection result, Rules version and so on) is defined in the plugin's `GLOSSARY.md`, in `Toms15/ai-media-inspector`, and means the same here. This file holds only what the tool adds, changes or leaves out.
+The detection vocabulary (Marker, Signal, Detected status, Detection result, Rules version and so on) is defined in the plugin's `GLOSSARY.md`, in `Toms15/imprinta-ai-image-provenance`, and means the same here. This file holds only what the tool adds, changes or leaves out.
 
 ## Language
 

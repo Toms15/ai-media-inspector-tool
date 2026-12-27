@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { deriveVerdict, type Signal } from '@ai-media-inspector/core';
+import { deriveVerdict, type Signal } from '@imprinta/core';
 
 /*
  * What the corpus cannot show: it gives the status, not which Signal decided it

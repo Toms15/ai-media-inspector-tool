@@ -1,17 +1,19 @@
 {
-  "name": "ai-media-inspector",
+  "name": "imprinta",
   "version": "0.0.0",
   "private": true,
-  "description": "Finds the AI-generation markers that image files declare in their metadata.",
+  "description": "Imprinta – AI Image Provenance: finds the AI-generation markers that image files declare in their metadata.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Toms15/ai-media-inspector-tool.git",
+    "url": "git+https://github.com/Toms15/imprinta-tool.git",
     "directory": "packages/cli"
   },
+  "homepage": "https://github.com/Toms15/imprinta-tool#readme",
+  "bugs": "https://github.com/Toms15/imprinta-tool/issues",
   "type": "module",
   "bin": {
-    "aimi": "dist/cli.js"
+    "imprinta": "dist/cli.js"
   },
   "files": [
     "dist"
@@ -23,7 +25,7 @@
     "build": "tsdown"
   },
   "devDependencies": {
-    "@ai-media-inspector/core": "0.0.0",
-    "@ai-media-inspector/report": "0.0.0"
+    "@imprinta/core": "0.0.0",
+    "@imprinta/report": "0.0.0"
   }
 }

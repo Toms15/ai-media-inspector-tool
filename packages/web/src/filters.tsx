@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import type { DetectedStatus } from '@ai-media-inspector/core';
+import type { DetectedStatus } from '@imprinta/core';
 import {
   combinationOf,
   DETECTED_STATUSES,
@@ -8,7 +8,7 @@ import {
   type Counts,
   type ProvenanceCombination,
   type Texts,
-} from '@ai-media-inspector/report';
+} from '@imprinta/report';
 import { useTexts } from './language.ts';
 import type { ScannedImage } from './scan.ts';
 import { StatusLabel } from './status-label.tsx';

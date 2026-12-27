@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { NO_COUNTS, type Counts, type Texts } from '@ai-media-inspector/report';
+import { NO_COUNTS, type Counts, type Texts } from '@imprinta/report';
 import type { Listing } from './files.ts';
 import { scan, type ScannedImage } from './scan.ts';
 

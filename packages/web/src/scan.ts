@@ -1,5 +1,5 @@
-import { detect, UNREADABLE, type DetectionResult } from '@ai-media-inspector/core';
-import { countImage, isIgnored, NO_COUNTS, type Counts } from '@ai-media-inspector/report';
+import { detect, UNREADABLE, type DetectionResult } from '@imprinta/core';
+import { countImage, isIgnored, NO_COUNTS, type Counts } from '@imprinta/report';
 import type { FoundFile } from './files.ts';
 
 /** Shortest time between two updates of the page, in milliseconds. */

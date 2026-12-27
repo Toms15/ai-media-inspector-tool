@@ -1,5 +1,5 @@
-import type { DetectionResult } from '@ai-media-inspector/core';
-import { imageDetails, printable, type DetailRow } from '@ai-media-inspector/report';
+import type { DetectionResult } from '@imprinta/core';
+import { imageDetails, printable, type DetailRow } from '@imprinta/report';
 import { useTexts } from './language.ts';
 import { classNames } from './ui/class-names.ts';
 

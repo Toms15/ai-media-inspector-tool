@@ -11,7 +11,7 @@ A good test checks behaviour from the outside and survives a rewrite of the insi
 | Seam | Runs | For |
 | --- | --- | --- |
 | The core's public interface | Vitest, bytes in and Detection result out | Most tests. Reading: every case of the shared corpus. Hostile input and limits the corpus does not cover: bytes generated in the test. Marker writing: the written file read back by the detector |
-| The `aimi` command | Vitest, the command run on a temporary folder | Output, JSON, CSV, exit codes, language, hidden files and symlinks. Also covers the module shared with the page |
+| The `imprinta` command | Vitest, the command run on a temporary folder | Output, JSON, CSV, exit codes, language, hidden files and symlinks. Also covers the module shared with the page |
 | The web page | Playwright, Chromium | Only what needs a browser. One test per user flow, not per variation |
 
 - **No tests of inner modules** such as a parser: reach them through a seam.

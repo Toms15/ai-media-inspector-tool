@@ -1,6 +1,6 @@
 import { crc32 } from 'node:zlib';
 import { expect, test } from 'vitest';
-import { applySignatureOutcome, detect } from '@ai-media-inspector/core';
+import { applySignatureOutcome, detect } from '@imprinta/core';
 
 /* C2PA manifest stores the corpus does not cover. Every file is generated here, as text with one character per byte. */
 

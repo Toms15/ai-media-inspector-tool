@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { detect } from '@ai-media-inspector/core';
+import { detect } from '@imprinta/core';
 
 /* WebP, AVIF and HEIC bytes the corpus does not cover. Every file is generated here. */
 
