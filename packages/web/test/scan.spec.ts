@@ -54,6 +54,10 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     await sections.nth(1).press('Enter');
     await expect(page.getByRole('heading', { name: 'Declare AI (2)' })).toBeFocused();
 
+    // Where the others are is said only of those that the filters let through.
+    await page.getByRole('searchbox').fill('plain');
+    await expect(page.getByRole('button', { name: 'No marker found (1 of 1)' })).toHaveAccessibleDescription(/ask where they come from\.$/);
+
     // A figure and a search hold at once: the numbers follow them, the panel does not.
     await panel.click();
     await page.getByRole('button', { name: 'IPTC only' }).click();

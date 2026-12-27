@@ -38,7 +38,7 @@ export function DialogContent({ title, bar, contentKey, finalFocus, onKeyDown, c
           bar ? 'top-2' : 'top-1/2 -translate-y-1/2',
         )}
       >
-        <div className="sticky top-0 grid gap-2 border-b bg-popover px-4 py-3 sm:px-6">
+        <div className="sticky top-0 grid grid-cols-[minmax(0,1fr)] gap-2 border-b bg-popover px-4 py-3 sm:px-6">
           <div className="flex items-center justify-between gap-4">
             <DialogPrimitive.Title id={TITLE_ID} tabIndex={-1} className="text-base font-semibold">
               {title}

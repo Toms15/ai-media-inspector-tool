@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { groupImages, isC2paOnline, type Counts, type SectionId } from '@imprinta/report';
+import type { DetectionResult } from '@imprinta/core';
+import { groupImages, isC2paOnline, type Counts, type GroupId, type SectionId } from '@imprinta/report';
 import { activeFilters, isChosen, NO_FILTERS, type Filters } from './filters.ts';
 import { ImageDialog } from './image-dialog.tsx';
 import { FIRST_ROWS, Group, Rows, Section, sectionId } from './image-groups.tsx';
@@ -92,9 +93,11 @@ export function ReportView({ images, counts }: ReportViewProps) {
     if (openedGroup && position >= (view.rows[openedGroup.key] ?? FIRST_ROWS)) showRows(openedGroup.key, position + 1);
   };
 
-  // Images counted by a figure of the page that has the name of a group, and that are in another one.
-  const noMarkerElsewhere = counts.statuses.no_marker - sizeOf(all, 'no_marker');
-  const onlineElsewhere = counts.c2paOnline - sizeOf(all, 'online');
+  // Images that a figure of the page counts under the name of a group, and that are in another one: of those shown, as all the numbers of the groups.
+  const elsewhere = (id: GroupId, isCounted: (result: DetectionResult) => boolean) =>
+    sum(groups.filter((group) => group.id !== id).map((group) => group.images.filter(({ result }) => isCounted(result)).length));
+  const noMarkerElsewhere = elsewhere('no_marker', ({ status }) => status === 'no_marker');
+  const onlineElsewhere = elsewhere('online', isC2paOnline);
   const adviceOf = ({ id }: ShownGroup): readonly string[] => {
     // Said once, under the title of the section.
     if (id === 'tools') return [];
@@ -229,8 +232,4 @@ export function ReportView({ images, counts }: ReportViewProps) {
 
 function sum(numbers: readonly number[]): number {
   return numbers.reduce((total, number) => total + number, 0);
-}
-
-function sizeOf(groups: readonly { readonly id: string; readonly images: readonly unknown[] }[], id: string): number {
-  return groups.find((group) => group.id === id)?.images.length ?? 0;
 }
