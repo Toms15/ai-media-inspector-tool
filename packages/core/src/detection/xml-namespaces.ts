@@ -10,7 +10,7 @@ const MAX_URI_LENGTH = 1024;
  */
 const MAX_NAME_LENGTH = 50_000;
 
-const XML = 'http://www.w3.org/XML/1998/namespace';
+export const XML = 'http://www.w3.org/XML/1998/namespace';
 const XMLNS = 'http://www.w3.org/2000/xmlns/';
 
 /**
@@ -90,6 +90,11 @@ export class XmlNamespaces {
 
     const { prefix, local } = split(tagName);
     return { uri: this.#resolve(prefix).uri, local, attributes };
+  }
+
+  /** What a prefix is bound to where the innermost open element is, or null when it is not bound. */
+  uriOf(prefix: string): string | null {
+    return this.#bindings.get(prefix)?.at(-1)?.uri ?? null;
   }
 
   /** Ends the scope of the innermost open element. */

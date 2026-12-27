@@ -16,14 +16,14 @@ import { MAX_XMP_LENGTH } from './xmp.ts';
 export const PNG_SIGNATURE = latin1Bytes('\x89PNG\r\n\x1a\n');
 
 /** Most chunks walked. A large image splits its data into many. */
-const MAX_CHUNKS = 100_000;
+export const MAX_CHUNKS = 100_000;
 
 /** Largest chunk length the PNG specification allows. */
-const MAX_CHUNK_LENGTH = 0x7fffffff;
+export const MAX_CHUNK_LENGTH = 0x7fffffff;
 
 /** The length and the type before a chunk's data. */
-const HEADER_LENGTH = 8;
-const CRC_LENGTH = 4;
+export const HEADER_LENGTH = 8;
+export const CRC_LENGTH = 4;
 
 /** The length of the data of `IHDR`, always the first chunk. */
 const IHDR_LENGTH = 13;
@@ -35,9 +35,9 @@ const MAX_EXIF_LENGTH = 1024 * 1024;
 const MAX_SOFTWARE_LENGTH = 64 * 1024;
 
 /** Bytes read to find a text chunk's keyword: at most 79 characters and its NUL. */
-const KEYWORD_PROBE = 80;
+export const KEYWORD_PROBE = 80;
 
-const XMP_KEYWORD = 'XML:com.adobe.xmp';
+export const XMP_KEYWORD = 'XML:com.adobe.xmp';
 const SOFTWARE_KEYWORD = 'Software';
 /** A general keyword, which NovelAI writes its settings under. */
 const COMMENT_KEYWORD = 'Comment';
@@ -336,7 +336,7 @@ async function readFieldText(
 }
 
 /** What follows the keyword and the header fields in a text chunk's data, or in the start of it. */
-function textBody(type: TextChunkType, data: Uint8Array): { body: Uint8Array; isCompressed: boolean } {
+export function textBody(type: TextChunkType, data: Uint8Array): { body: Uint8Array; isCompressed: boolean } {
   const fields = new CheckedBytes(data, 'damaged_structure');
   let position = fields.indexOfNul(0) + 1;
   let isCompressed = false;
@@ -387,7 +387,7 @@ const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, byte) => {
   return crc;
 });
 
-function crc32(...parts: Uint8Array[]): number {
+export function crc32(...parts: Uint8Array[]): number {
   let crc = 0xffffffff;
   for (const part of parts) {
     // The index is always below 256.

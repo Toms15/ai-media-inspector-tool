@@ -6,16 +6,16 @@ import { MAX_STORE_LENGTH } from './jumbf.ts';
 import type { MetadataPayloads } from './payloads.ts';
 
 /** Most chunks walked. */
-const MAX_CHUNKS = 16384;
+export const MAX_CHUNKS = 16384;
 
 /** `RIFF`, its size and `WEBP`. */
-const FILE_HEADER_LENGTH = 12;
+export const FILE_HEADER_LENGTH = 12;
 
 /** A chunk's type and size, 4 bytes each. */
-const CHUNK_HEADER_LENGTH = 8;
+export const CHUNK_HEADER_LENGTH = 8;
 
 /** Bytes of a chunk's data that hold the dimensions, whichever of the three chunks it is. */
-const DIMENSIONS_PROBE = 10;
+export const DIMENSIONS_PROBE = 10;
 
 /** After the 3 bytes that open a lossy frame, and at the start of a lossless one. */
 const VP8_START_CODE = latin1Bytes('\x9d\x01\x2a');
@@ -35,21 +35,40 @@ interface Walk {
 export async function readWebpDimensions(file: BoundedReader): Promise<Dimensions | null> {
   const header = littleEndian(await file.read(FILE_HEADER_LENGTH, CHUNK_HEADER_LENGTH));
   const probe = await file.read(FILE_HEADER_LENGTH + CHUNK_HEADER_LENGTH, Math.min(DIMENSIONS_PROBE, header.u32(4)));
-  const data = littleEndian(probe);
   switch (header.text(0, 4)) {
-    case 'VP8X': // Two numbers of 24 bits after the flags, each less by one.
-      return { width: 1 + data.u16(4) + data.u8(6) * 0x10000, height: 1 + data.u16(7) + data.u8(9) * 0x10000 };
-    case 'VP8L': { // Two numbers of 14 bits, each less by one.
-      if (!startsWith(probe, VP8L_SIGNATURE)) return null;
-      const bits = data.u32(1);
-      return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >>> 14) & 0x3fff) };
-    }
-    case 'VP8 ': // Two numbers of 14 bits, each under 2 bits of scale.
-      if (!startsWith(probe.subarray(3), VP8_START_CODE)) return null;
-      return { width: data.u16(6) & 0x3fff, height: data.u16(8) & 0x3fff };
+    case 'VP8X':
+      return canvasDimensions(probe);
+    case 'VP8L':
+      return losslessDimensions(probe);
+    case 'VP8 ':
+      return lossyDimensions(probe);
     default:
       return null;
   }
+}
+
+/** From the data of a `VP8X` chunk: two numbers of 24 bits after the flags, each less by one. */
+export function canvasDimensions(data: Uint8Array): Dimensions {
+  return { width: 1 + uint24(data, 4), height: 1 + uint24(data, 7) };
+}
+
+/** From the start of a `VP8L` chunk: two numbers of 14 bits, each less by one. Null without its signature. */
+export function losslessDimensions(data: Uint8Array): Dimensions | null {
+  if (!startsWith(data, VP8L_SIGNATURE)) return null;
+  const bits = littleEndian(data).u32(1);
+  return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >>> 14) & 0x3fff) };
+}
+
+/** From the start of a `VP8 ` chunk: two numbers of 14 bits, each under 2 bits of scale. Null without its start code. */
+export function lossyDimensions(data: Uint8Array): Dimensions | null {
+  if (!startsWith(data.subarray(3), VP8_START_CODE)) return null;
+  const fields = littleEndian(data);
+  return { width: fields.u16(6) & 0x3fff, height: fields.u16(8) & 0x3fff };
+}
+
+export function uint24(data: Uint8Array, offset: number): number {
+  const fields = littleEndian(data);
+  return fields.u16(offset) + fields.u8(offset + 2) * 0x10000;
 }
 
 /**
@@ -120,6 +139,6 @@ async function readStore(
   }
 }
 
-function littleEndian(bytes: Uint8Array): CheckedBytes {
+export function littleEndian(bytes: Uint8Array): CheckedBytes {
   return new CheckedBytes(bytes, 'damaged_structure', true);
 }

@@ -22,7 +22,7 @@ const MAX_VALUES = 32;
 /** Longest value kept, in UTF-8 bytes. */
 const MAX_VALUE_LENGTH = 4096;
 
-const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
+export const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
 
 /** The XMP values the detector uses: raw, untrusted text, except the AI fields and labels. */
 export interface XmpFacts {
@@ -58,7 +58,9 @@ interface FreeTextProperty {
   readonly maxText: number;
 }
 
-const IPTC_EXTENSION = 'http://iptc.org/std/Iptc4xmpExt/2008-02-29/';
+export const IPTC_EXTENSION = 'http://iptc.org/std/Iptc4xmpExt/2008-02-29/';
+/** Namespace of the note that names an Extended XMP. */
+export const XMP_NOTE = 'http://ns.adobe.com/xmp/note/';
 const XMP = 'http://ns.adobe.com/xap/1.0/';
 
 const DUBLIN_CORE = 'http://purl.org/dc/elements/1.1/';
@@ -87,7 +89,7 @@ const PROPERTIES: ReadonlyMap<string, readonly AnyProperty[]> = new Map<string, 
   [`${XMP} CreatorTool`, [{ key: 'software' }]],
   [`${TIFF} Software`, [{ key: 'software' }]],
   [`${XMP} CreateDate`, [{ key: 'createDates' }]],
-  ['http://ns.adobe.com/xmp/note/ HasExtendedXMP', [{ key: 'extendedGuids' }]],
+  [`${XMP_NOTE} HasExtendedXMP`, [{ key: 'extendedGuids' }]],
   ['http://purl.org/dc/terms/ provenance', [{ key: 'provenance' }]],
   // The AIGC label. One character over its cap tells a cut text from a whole one.
   ['http://www.tc260.org.cn/ns/AIGC/1.0/ AIGC', [{ key: 'aigcLabels', maxText: MAX_FIELD_LENGTH + 1 }]],
@@ -129,7 +131,7 @@ interface OpenProperty {
 export function parseXmp(packet: Uint8Array): XmpFacts {
   if (packet.length > MAX_XMP_LENGTH) throw new Damage('over_limit');
 
-  const xml = decode(packet);
+  const xml = decodePacket(packet);
   if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Damage('damaged_xmp');
   checkMarkup(xml);
 
@@ -222,7 +224,7 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
 }
 
 /** The packet as text, without the NULs and white space that may pad it. */
-function decode(packet: Uint8Array): string {
+export function decodePacket(packet: Uint8Array): string {
   let text: string;
   try {
     // The parser drops one byte order mark. Dropping one here too would let a second one through.

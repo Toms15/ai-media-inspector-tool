@@ -1,15 +1,11 @@
 import { execFile } from 'node:child_process';
-import { chmod, copyFile, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { chmod, readFile, realpath, symlink } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import { promisify } from 'node:util';
 import { crc32 } from 'node:zlib';
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { detect } from '@imprinta/core';
-
-const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
-const corpus = new URL('../../../vendor/ai-media-inspector/tests/corpus/', import.meta.url);
+import { corpus, folderWith, imprinta, root } from './command.ts';
 
 const GENERATED = 'jpeg/xmp-generated.jpg';
 const EDITED = 'jpeg/xmp-edited.jpg';
@@ -65,62 +61,6 @@ const SOURCE_TYPE = 'Iptc4xmpExt:DigitalSourceType';
 const NAMES_TOOLS = jpegWithXmp(
   'iptc:AISystemUsed="Midjourney, Kling, InvokeAI, Grok, Gemini, FLUX, ComfyUI, ChatGPT, Firefly, Stable Diffusion, DALL-E"',
 );
-
-let root: string;
-
-beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), 'imprinta-'));
-});
-
-afterAll(() => rm(root, { recursive: true }));
-
-/** A new folder with the given files: the path of a corpus image, or bytes. */
-async function folderWith(files: Record<string, string | Uint8Array>): Promise<string> {
-  const folder = await mkdtemp(join(root, 'test-'));
-  for (const [name, content] of Object.entries(files)) {
-    await mkdir(dirname(join(folder, name)), { recursive: true });
-    if (typeof content === 'string') await copyFile(new URL(content, corpus), join(folder, name));
-    else await writeFile(join(folder, name), content);
-  }
-  return folder;
-}
-
-interface Run {
-  readonly code: number | null;
-  readonly stdout: string;
-  readonly stderr: string;
-}
-
-function imprinta(
-  cwd: string,
-  args: string[],
-  { locale = { LC_ALL: 'en_US.UTF-8' } as Record<string, string>, atFirstLine = '', preload = '' } = {},
-): Promise<Run> {
-  return new Promise((resolve) => {
-    const options = { cwd, env: { ...process.env, ...locale } };
-    const code = atFirstLine === '' ? preload : runAtFirstLine(atFirstLine);
-    const nodeArgs = code === '' ? [] : ['--import', `data:text/javascript,${encodeURIComponent(code)}`];
-    const child = execFile(process.execPath, [...nodeArgs, cli, ...args], options, (_error, stdout, stderr) =>
-      resolve({ code: child.exitCode, stdout, stderr }),
-    );
-  });
-}
-
-/**
- * Code to load before the command, which runs `code` inside the command the moment it prints its first
- * line. From the test, the same act could come after the Scan has ended.
- */
-function runAtFirstLine(code: string): string {
-  return `
-    import fs from 'node:fs';
-    const write = process.stdout.write;
-    process.stdout.write = function (...args) {
-      process.stdout.write = write;
-      ${code}
-      return write.apply(this, args);
-    };
-  `;
-}
 
 test.concurrent('scans a folder and its subfolders, and --all lists every image', async () => {
   const generated = await readFile(new URL(GENERATED, corpus));
@@ -542,12 +482,19 @@ test.concurrent('a usage error exits 2 before anything is read', async () => {
     imprinta(folder, ['scan', '--json', '--csv', 'a.jpg']),
   ]);
 
-  const usage = 'Usage: imprinta scan [--all] [--json | --csv] <file or folder>...\n';
+  const usage = `\
+Usage: imprinta scan [--all] [--json | --csv] <file or folder>...
+       imprinta mark --origin generated|edited [--ai-system <name>] [--in-place] <file>...
+`;
   expect(missing).toEqual({ code: 2, stdout: '', stderr: `Not found: missing\uFFFD[2J.jpg\n${usage}` });
   expect(pipe).toEqual({
     code: 2,
     stdout: '',
-    stderr: 'Non è un file né una cartella: /dev/null\nUso: imprinta scan [--all] [--json | --csv] <file o cartella>...\n',
+    stderr: `\
+Non è un file né una cartella: /dev/null
+Uso: imprinta scan [--all] [--json | --csv] <file o cartella>...
+     imprinta mark --origin generated|edited [--ai-system <nome>] [--in-place] <file>...
+`,
   });
   expect(option).toEqual({ code: 2, stdout: '', stderr: `Unknown option: --al\uFFFDl\n${usage}` });
   expect(noPath).toEqual({ code: 2, stdout: '', stderr: usage });

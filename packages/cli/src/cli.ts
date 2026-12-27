@@ -1,16 +1,21 @@
 #!/usr/bin/env node
+import { constants } from 'node:os';
+import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { DETECTOR_VERSION } from '@imprinta/core';
+import { DETECTOR_VERSION, isAiSystemName } from '@imprinta/core';
 import { languageOf, printable, TEXTS, TOOL_NAME } from '@imprinta/report';
-import { lookUp } from './files.ts';
+import { lookUp, type NamedPath } from './files.ts';
 import { csvFormat, detailsFormat, jsonFormat, textFormat, type Format } from './formats.ts';
+import { markFiles } from './mark.ts';
 import { scan } from './scan.ts';
 import { print } from './terminal.ts';
 
 /** The exit codes. 0 never means "no AI". */
 const EXIT = {
-  nothingToLookAt: 0,
-  needsALook: 1,
+  /** Of a Scan, nothing to look at. Of Marker writing, every file marked or already so. */
+  done: 0,
+  /** Of a Scan, something needs a look. Of Marker writing, a file was refused. */
+  notDone: 1,
   usageError: 2,
   /** As a shell reports a command ended by SIGINT. */
   interrupted: 130,
@@ -26,14 +31,14 @@ const { LC_ALL, LC_MESSAGES, LANG } = process.env;
 const locale = LC_ALL || LC_MESSAGES || LANG || Intl.DateTimeFormat().resolvedOptions().locale;
 const texts = TEXTS[languageOf(locale)];
 
-/** The options, none of which takes a value. */
-const OPTIONS = {
-  all: { type: 'boolean' },
-  json: { type: 'boolean' },
-  csv: { type: 'boolean' },
-  help: { type: 'boolean' },
-  version: { type: 'boolean' },
+const COMMON_OPTIONS = { help: { type: 'boolean' }, version: { type: 'boolean' } } as const;
+const SCAN_OPTIONS = { all: { type: 'boolean' }, json: { type: 'boolean' }, csv: { type: 'boolean' } } as const;
+const MARK_OPTIONS = {
+  origin: { type: 'string' },
+  'ai-system': { type: 'string' },
+  'in-place': { type: 'boolean' },
 } as const;
+const OPTIONS = { ...COMMON_OPTIONS, ...SCAN_OPTIONS, ...MARK_OPTIONS } as const;
 
 /** Runs the command and gives its exit code. */
 async function main(args: string[]): Promise<number> {
@@ -45,33 +50,47 @@ async function main(args: string[]): Promise<number> {
     strict: false,
     tokens: true,
   });
+  const [command, ...paths] = positionals;
+  // Without a command, only what no command has is unknown.
+  const known = command === 'scan' ? { ...COMMON_OPTIONS, ...SCAN_OPTIONS } : command === 'mark' ? { ...COMMON_OPTIONS, ...MARK_OPTIONS } : OPTIONS;
   for (const token of tokens) {
-    if (token.kind !== 'option' || (Object.hasOwn(OPTIONS, token.name) && token.value === undefined)) continue;
-    const value = token.value === undefined ? '' : `=${token.value}`;
-    return usageError(texts.command.unknownOption(token.rawName + value));
+    if (token.kind !== 'option') continue;
+    const { name, rawName, value, inlineValue } = token;
+    const takesValue = Object.hasOwn(MARK_OPTIONS, name) && MARK_OPTIONS[name as keyof typeof MARK_OPTIONS].type === 'string'; // Just checked.
+    if (!Object.hasOwn(known, name) || (!takesValue && value !== undefined)) {
+      return usageError(texts.command.unknownOption(rawName + (inlineValue ? `=${value}` : '')));
+    }
+    // An option after it is not its value: `--ai-system --in-place` would write that name in the file.
+    if (takesValue && (value === undefined || (!inlineValue && value.startsWith('-')))) {
+      return usageError(texts.command.missingValue(rawName));
+    }
   }
 
   if (values.help === true) {
     await print(`${TOOL_NAME}\n\n${texts.command.usage}\n\n${texts.command.help}\n\n${texts.noMarkerWarning}\n`);
-    return EXIT.nothingToLookAt;
+    return EXIT.done;
   }
   if (values.version === true) {
     await print(`${DETECTOR_VERSION}\n`);
-    return EXIT.nothingToLookAt;
+    return EXIT.done;
   }
   if (values.json === true && values.csv === true) return usageError(texts.command.jsonOrCsv);
 
-  const [command, ...paths] = positionals;
-  if (command !== 'scan' || paths.length === 0) return usageError();
+  if ((command !== 'scan' && command !== 'mark') || paths.length === 0) return usageError();
 
   // Every path is checked before any file is read, so that a mistyped one is
-  // not missed at the end of a long Scan.
+  // not missed at the end of a long Scan, and before any is written.
   const named = await Promise.all(paths.map(lookUp));
   const mistakes = named.flatMap(({ path, kind }) => {
     if (kind === 'missing') return [texts.command.notFound(path)];
     return kind === 'other' ? [texts.command.notFileOrFolder(path)] : [];
   });
   if (mistakes.length > 0) return usageError(...mistakes);
+
+  if (command === 'mark') {
+    // Without strict, an option that takes a value may have none: refused above.
+    return runMark(named, String(values.origin ?? ''), values['ai-system']?.toString(), values['in-place'] === true);
+  }
 
   let format: Format;
   if (values.json === true) format = jsonFormat(texts);
@@ -82,7 +101,34 @@ async function main(args: string[]): Promise<number> {
 
   const outcome = await scan(named, format, interruption());
   if (outcome.isPartial) return EXIT.interrupted;
-  return outcome.needsALook ? EXIT.needsALook : EXIT.nothingToLookAt;
+  return outcome.needsALook ? EXIT.notDone : EXIT.done;
+}
+
+/** Marks the named files. Nothing is written unless the whole command makes sense. */
+async function runMark(
+  named: readonly NamedPath[],
+  origin: string,
+  aiSystem: string | undefined,
+  inPlace: boolean,
+): Promise<number> {
+  const folders = named.filter(({ kind }) => kind === 'folder');
+  if (folders.length > 0) return usageError(...folders.map(({ path }) => texts.command.noFolders(path)));
+  if (origin !== 'generated' && origin !== 'edited') return usageError(texts.command.originNeeded);
+  if (aiSystem !== undefined && !isAiSystemName(aiSystem)) return usageError(texts.command.badAiSystem);
+
+  // Stops at once: what was being written is removed on exit, and each file changes in one step.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+    process.on(signal, () => {
+      console.error(texts.marking.interrupted);
+      process.exit(128 + constants.signals[signal]);
+    });
+  }
+
+  // A file named twice is marked once.
+  const paths = new Map<string, string>();
+  for (const { path } of named) if (!paths.has(resolve(path))) paths.set(resolve(path), path);
+  const isDone = await markFiles(paths.values(), { origin, aiSystem: aiSystem ?? null }, inPlace, texts);
+  return isDone ? EXIT.done : EXIT.notDone;
 }
 
 /**
