@@ -1,0 +1,140 @@
+name: Release
+
+# How to release, and what the owner sets up first: docs/releasing.md.
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+# One release at a time, and none is stopped halfway.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+# Each job asks for what it needs.
+permissions: {}
+
+# Third-party actions are pinned to commit SHAs (tag in the trailing comment).
+
+jobs:
+  # Runs the code of the libraries, so it has no secret and can publish nothing.
+  build:
+    name: Check and build
+    if: github.repository == 'Toms15/imprinta-tool'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      # With the attempt in the name, so that a full re-run does not leave two artifacts of one name.
+      package: package-${{ github.run_attempt }}
+      page: page-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # All the history, to look for the tagged commit on main.
+          fetch-depth: 0
+          submodules: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          # No cache: pull requests can write to it.
+          package-manager-cache: false
+      - name: Refuse a tag that is not the version of the package, or not on main
+        run: |
+          version="$(node -p 'require("./packages/cli/package.json").version')"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but the version of the package is $version."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::The tagged commit is not on main."
+            exit 1
+          fi
+      - run: npm ci
+      # Builds the command and the page too: the page published is the one its test has opened.
+      - run: npm run check
+      - name: Pack the command, install the package and ask its version
+        run: |
+          mkdir release
+          npm pack --workspace packages/cli --pack-destination release
+          npm install --prefix "$RUNNER_TEMP/try" --ignore-scripts "./release/imprinta-${GITHUB_REF_NAME#v}.tgz"
+          version="$("$RUNNER_TEMP/try/node_modules/.bin/imprinta" --version)"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::imprinta --version says $version."
+            exit 1
+          fi
+      # Kept for as long as GitHub lets a run be started again.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-${{ github.run_attempt }}
+          path: release/*.tgz
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          name: page-${{ github.run_attempt }}
+          path: packages/web/dist
+          retention-days: 30
+
+  # Sends the package to npm, where it waits for the owner's approval. The two
+  # jobs below do not wait for each other, so each can be run again alone.
+  npm:
+    name: Stage on npm
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/imprinta
+    permissions:
+      id-token: write # Signs the provenance.
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.package }}
+      - name: Look for this version on npm
+        id: registry
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          published="$(npm view "imprinta@$version" dist.integrity 2>/dev/null || true)"
+          built="sha512-$(openssl dgst -sha512 -binary "imprinta-$version.tgz" | openssl base64 -A)"
+          echo "Built: $built"
+          if [ -n "$published" ] && [ "$published" != "$built" ]; then
+            echo "::error::npm already has imprinta $version, with other contents: $published"
+            exit 1
+          fi
+          if [ -n "$published" ]; then echo "Already published: nothing to do."; fi
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.registry.outputs.published == ''
+        with:
+          node-version: 24
+          # `npm stage` needs npm 11.15 or later.
+          check-latest: true
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Stage the package
+        if: steps.registry.outputs.published == ''
+        run: npm stage publish "./imprinta-${GITHUB_REF_NAME#v}.tgz" --provenance --access public --ignore-scripts
+        env:
+          # Not needed once npm trusts this workflow: see docs/releasing.md.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  page:
+    name: Publish the page
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write # Proves to Pages which workflow is publishing.
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deployment
+        with:
+          artifact_name: ${{ needs.build.outputs.page }}
