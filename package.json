@@ -17,6 +17,7 @@
     "build": "npm run build --workspaces --if-present",
     "build:cli": "npm run build -w packages/cli",
     "check": "run-p --continue-on-error --print-label typecheck test test:web build:cli",
+    "prototype": "vite --config packages/web/src/prototype/vite.config.mjs",
     "test": "vitest run",
     "typecheck": "tsc -b packages/core packages/core/test packages/report packages/cli packages/cli/test packages/web packages/web/test",
     "pretest:web": "playwright install --only-shell chromium",

@@ -1,5 +1,6 @@
 /* Only the classes named in this folder, and not words found elsewhere in the repo. */
 @import 'tailwindcss' source('./');
+@source not './prototype';
 
 /* The neutral theme of shadcn/ui. Where it is too faint for WCAG 2.1 AA, on borders of controls and soft text, it is darker. */
 :root {
