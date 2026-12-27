@@ -15,7 +15,11 @@ export interface Listing {
 
 /** The files of a file or folder picker. */
 export function listPicked(picked: FileList): Listing {
-  const files = Array.from(picked, (file) => ({ path: file.webkitRelativePath || file.name, open: () => file }));
+  const files = Array.from(picked, (file) => {
+    // Empty for a file picker. Chromium turns a backslash of a name into a slash there, and keeps it in `name`.
+    const folder = file.webkitRelativePath.slice(0, -file.name.length);
+    return { path: folder + file.name, open: () => file };
+  });
   return { files: inOrder(files.filter(({ path }) => !isHidden(path))), unreadableFolders: 0, isPartial: false };
 }
 

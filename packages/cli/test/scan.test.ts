@@ -229,7 +229,7 @@ Immagini per metadati di provenienza
 Questi conteggi dicono che i metadati ci sono, non che dichiarano IA: li
 scrivono anche fotocamere e programmi di fotoritocco. “Né IPTC né C2PA” non
 significa che un’immagine non sia IA. Le immagini non supportate o non lette per
-intero non sono contate in quella riga.
+intero non sono contate in quella voce.
 C2PA solo online: 1. Il file rimanda soltanto a Content Credentials conservate
 online, che non sono state lette e potrebbero dire altro: controllale con uno
 strumento che legge le Content Credentials online. Queste immagini sono già

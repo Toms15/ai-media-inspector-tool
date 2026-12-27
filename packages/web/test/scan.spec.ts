@@ -12,8 +12,8 @@ test('scans a chosen folder without any network request', async ({ page }, testI
   const folder = testInfo.outputPath('photos');
   const files = {
     'generated.jpg': 'jpeg/xmp-generated.jpg',
-    // Compressed metadata, inflated in the browser.
-    'deep/<i>edited<i>.png': 'png/itxt-xmp-compressed-edited.png',
+    // A character that reorders text in the name, and compressed metadata, inflated in the browser.
+    'deep/<i>edited\u202E<i>.png': 'png/itxt-xmp-compressed-edited.png',
     'plain.jpg': 'jpeg/no-metadata.jpg',
     'animation.gif': 'other/gif.gif',
     '.hidden/generated.jpg': 'jpeg/xmp-generated.jpg',
@@ -51,7 +51,7 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     ]);
 
     await page.getByRole('radio', { name: 'Edited with AI' }).check();
-    await expect(page.locator('tbody tr')).toHaveText(['photos/deep/<i>edited<i>.pngEdited with AI']);
+    await expect(page.locator('tbody tr')).toHaveText(['photos/deep/<i>edited\uFFFD<i>.pngEdited with AI']);
 
     await page.getByLabel('Language').selectOption('it');
     await expect(page.locator('html')).toHaveAttribute('lang', 'it');
@@ -62,9 +62,9 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     await expect(page.locator('tbody tr')).toHaveCount(0);
     await page.getByRole('radio', { name: 'Solo IPTC' }).check();
 
-    const opener = page.getByRole('button', { name: 'photos/deep/<i>edited<i>.png' });
+    const opener = page.getByRole('button', { name: 'photos/deep/<i>edited\uFFFD<i>.png' });
     await opener.press('Enter');
-    await expect(page.getByRole('dialog', { name: 'Dettagli dell’immagine' })).toContainText('Segnale decisivo');
+    await expect(page.getByRole('dialog', { name: 'Dettagli dell’immagine' })).toContainText(/<i>edited\uFFFD<i>\.png.*Segnale decisivo/s);
     await page.keyboard.press('Escape');
     await expect(opener).toBeFocused();
 
