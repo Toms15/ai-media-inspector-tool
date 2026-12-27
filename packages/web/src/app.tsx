@@ -79,7 +79,15 @@ export function App() {
             )}
           </div>
         </main>
-        {report && <footer className="border-t pt-4 text-sm text-muted-foreground">{page.privacy}</footer>}
+        <footer className="grid gap-1.5 border-t pt-4 text-sm text-muted-foreground">
+          {report && <p>{page.privacy}</p>}
+          <p>
+            {/* In a new tab, because leaving this one loses the Report. */}
+            <a href="THIRD-PARTY-NOTICES.txt" target="_blank" rel="noopener" className="underline underline-offset-3 hover:text-foreground">
+              {page.thirdPartyLicences}
+            </a>
+          </p>
+        </footer>
       </div>
     </TextsContext>
   );
