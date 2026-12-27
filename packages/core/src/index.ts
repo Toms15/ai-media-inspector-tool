@@ -1,5 +1,7 @@
 export { detect, DETECTOR_VERSION, RULES_VERSION, UNREADABLE } from './detection/detect.ts';
+export { readDimensions } from './detection/dimensions.ts';
 export type { C2paProvenance, DetectionResult, SkippedText } from './domain/detection-result.ts';
+export type { Dimensions } from './domain/dimensions.ts';
 export { aiSourceType, type AiSourceType } from './domain/digital-source-type.ts';
 export { isAiSystemName, mark, type Declaration, type MarkOutcome } from './marking/mark.ts';
 export type { RefusalReason } from './marking/refusal.ts';

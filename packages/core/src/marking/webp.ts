@@ -1,7 +1,18 @@
 import type { BoundedReader } from '../detection/bounded-reader.ts';
 import { concatBytes, latin1Bytes } from '../detection/bytes.ts';
 import { Damage } from '../detection/damage.ts';
-import { CHUNK_HEADER_LENGTH, FILE_HEADER_LENGTH, littleEndian, MAX_CHUNKS } from '../detection/webp.ts';
+import {
+  canvasDimensions,
+  CHUNK_HEADER_LENGTH,
+  DIMENSIONS_PROBE,
+  FILE_HEADER_LENGTH,
+  littleEndian,
+  losslessDimensions,
+  lossyDimensions,
+  MAX_CHUNKS,
+  uint24,
+} from '../detection/webp.ts';
+import type { Dimensions } from '../domain/dimensions.ts';
 import type { Declaration, Part } from './mark.ts';
 import { Refusal } from './refusal.ts';
 import { markPacket, MAX_PACKET_LENGTH } from './xmp-packet.ts';
@@ -13,9 +24,6 @@ const ANIMATION = 0x02;
 
 const VP8X_LENGTH = 10;
 
-/** Bytes that give the size of an image, at the start of its data. */
-const IMAGE_PROBE = 10;
-
 /** The start of an `ANMF` chunk: the place and size of the frame, 3 bytes each, and other fields up to its data. */
 const FRAME_PROBE = 12;
 const FRAME_HEADER_LENGTH = 16;
@@ -23,9 +31,9 @@ const FRAME_HEADER_LENGTH = 16;
 /** Largest size a RIFF header may give: the specification stops at 2^32 - 10. */
 const MAX_RIFF_LENGTH = 0xfffffff6;
 
-interface Size {
-  readonly width: number;
-  readonly height: number;
+/** The still image of a file, as its own data says. */
+interface Image extends Dimensions {
+  readonly hasAlpha: boolean;
 }
 
 interface Layout {
@@ -73,8 +81,8 @@ export async function markWebp(file: BoundedReader, declaration: Declaration): P
  */
 async function readLayout(file: BoundedReader): Promise<Layout> {
   const riffLength = littleEndian(await file.read(4, 4)).u32(0);
-  let canvas: (Size & { readonly data: Uint8Array }) | null = null;
-  let image: (Size & { readonly hasAlpha: boolean }) | null = null;
+  let canvas: (Dimensions & { readonly data: Uint8Array }) | null = null;
+  let image: Image | null = null;
   let hasAnimation = false;
   let frames = 0;
   let xmp: Layout['xmp'] = null;
@@ -99,10 +107,10 @@ async function readLayout(file: BoundedReader): Promise<Layout> {
     } else if (type === 'VP8X') {
       if (offset !== FILE_HEADER_LENGTH || length !== VP8X_LENGTH) throw new Damage('damaged_structure');
       const data = await file.read(start, length);
-      canvas = { width: 1 + uint24(data, 4), height: 1 + uint24(data, 7), data };
+      canvas = { ...canvasDimensions(data), data };
     } else if (type === 'VP8 ' || type === 'VP8L') {
       if (image) throw new Damage('damaged_structure');
-      const data = await file.read(start, Math.min(length, IMAGE_PROBE));
+      const data = await file.read(start, Math.min(length, DIMENSIONS_PROBE));
       image = type === 'VP8L' ? losslessImage(data) : lossyImage(data);
       insertAt = end;
     } else if (type === 'ANIM') {
@@ -144,41 +152,35 @@ async function readLayout(file: BoundedReader): Promise<Layout> {
 }
 
 /** Whether a frame is inside the canvas. Its place is in units of two pixels, its size is less one. */
-function isInside(frame: Uint8Array, { width, height }: Size): boolean {
+function isInside(frame: Uint8Array, { width, height }: Dimensions): boolean {
   return (
     2 * uint24(frame, 0) + 1 + uint24(frame, 6) <= width && 2 * uint24(frame, 3) + 1 + uint24(frame, 9) <= height
   );
 }
 
-/** From the start of a `VP8L` chunk: a signature byte, 14 bits each of width and height less one, 1 of alpha, 3 of version. */
-function losslessImage(data: Uint8Array): Size & { hasAlpha: boolean } {
-  const fields = littleEndian(data);
-  const bits = fields.u32(1);
-  if (fields.u8(0) !== 0x2f || bits >>> 29 !== 0) throw new Damage('damaged_structure');
-  return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >>> 14) & 0x3fff), hasAlpha: ((bits >>> 28) & 1) === 1 };
+/** The image of a `VP8L` chunk. After the two dimensions come 1 bit of alpha and 3 of version, which must be 0. */
+function losslessImage(data: Uint8Array): Image {
+  const dimensions = losslessDimensions(data);
+  const bits = littleEndian(data).u32(1);
+  if (!dimensions || bits >>> 29 !== 0) throw new Damage('damaged_structure');
+  return { ...dimensions, hasAlpha: ((bits >>> 28) & 1) === 1 };
 }
 
 /**
- * From the start of a `VP8 ` chunk: 3 bytes whose lowest bit is 0 in a key
- * frame, the start code, then width and height, 14 bits each with 2 of scaling.
- * Transparency is in another chunk, which only the extended format has.
+ * The image of a `VP8 ` chunk, a key frame: the lowest bit of its first byte is
+ * 0. Transparency is in another chunk, which only the extended format has.
  */
-function lossyImage(data: Uint8Array): Size & { hasAlpha: boolean } {
-  const fields = littleEndian(data);
-  const width = fields.u16(6) & 0x3fff;
-  const height = fields.u16(8) & 0x3fff;
-  const isKeyFrame = (fields.u8(0) & 1) === 0 && fields.text(3, 3) === '\x9d\x01\x2a';
-  if (!isKeyFrame || width === 0 || height === 0) throw new Damage('damaged_structure');
-  return { width, height, hasAlpha: false };
+function lossyImage(data: Uint8Array): Image {
+  const dimensions = lossyDimensions(data);
+  const isKeyFrame = (littleEndian(data).u8(0) & 1) === 0;
+  if (!dimensions || !isKeyFrame || dimensions.width === 0 || dimensions.height === 0) {
+    throw new Damage('damaged_structure');
+  }
+  return { ...dimensions, hasAlpha: false };
 }
 
 function chunk(type: string, data: Uint8Array): Uint8Array<ArrayBuffer> {
   return concatBytes([latin1Bytes(type), uint32(data.length), data, new Uint8Array(data.length % 2)]);
-}
-
-function uint24(bytes: Uint8Array, offset: number): number {
-  const fields = littleEndian(bytes);
-  return fields.u16(offset) + fields.u8(offset + 2) * 0x10000;
 }
 
 function uint32(value: number): Uint8Array {

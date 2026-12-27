@@ -1,3 +1,4 @@
+import type { Dimensions } from '../domain/dimensions.ts';
 import type { BoundedReader } from './bounded-reader.ts';
 import { CheckedBytes, concatBytes, latin1Bytes, startsWith } from './bytes.ts';
 import { Damage, FirstDamage } from './damage.ts';
@@ -13,13 +14,23 @@ export const MAX_SEGMENTS = 1024;
 const MAX_FILL = 64;
 
 export const TEM = 0x01;
+/** The frame headers go from here to SOF15, but for three other markers among them: DHT, JPG and DAC. */
+const SOF0 = 0xc0;
+const DHT = 0xc4;
+const JPG = 0xc8;
+const DAC = 0xcc;
+const SOF15 = 0xcf;
 export const RST0 = 0xd0;
 export const RST7 = 0xd7;
 export const EOI = 0xd9;
 export const SOS = 0xda;
+const DQT = 0xdb;
+const DRI = 0xdd;
+export const APP0 = 0xe0;
 export const APP1 = 0xe1;
 export const APP11 = 0xeb;
 const APP13 = 0xed;
+const APP15 = 0xef;
 const COM = 0xfe;
 
 /** Bytes read to identify a segment before its body is read. Enough for the longest header, with its GUID. */
@@ -145,6 +156,44 @@ async function walkSegments(
   }
 
   throw new Damage('over_limit');
+}
+
+/**
+ * The dimensions in the frame header, read by walking every segment up to the
+ * first scan. Null for a second frame header, or for a marker that has no place
+ * there: browsers do not agree on whether bytes are to be skipped after it, so
+ * one of them could find another frame than ours, with other dimensions.
+ */
+export async function readJpegDimensions(file: BoundedReader): Promise<Dimensions | null> {
+  let dimensions: Dimensions | null = null;
+  let offset = 2;
+  for (let segments = 0; segments < MAX_SEGMENTS; segments++) {
+    const { type, end } = await nextMarker(file, offset);
+    offset = end;
+    if (type === SOS) return dimensions;
+    const isFrame = type >= SOF0 && type <= SOF15 && type !== DHT && type !== JPG && type !== DAC;
+    if (!isFrame && !isBeforeScan(type)) return null;
+
+    const length = segmentBytes(await file.read(offset, 2)).u16(0);
+    if (length < 2) throw new Damage('damaged_structure');
+    if (isFrame) {
+      if (dimensions) return null;
+      // After the length and the bits of a sample. A height of 0 is given only after the scan: not found, for us.
+      const frame = segmentBytes(await file.read(offset, Math.min(7, length)));
+      dimensions = { height: frame.u16(3), width: frame.u16(5) };
+    }
+    offset += length;
+  }
+  throw new Damage('over_limit');
+}
+
+/** Whether a marker is one of those, besides the frame headers, that a JPEG may have before a scan: tables, APP0 to APP15 and comments. */
+function isBeforeScan(type: number): boolean {
+  return type === DHT || type === DAC || type === DQT || type === DRI || (type >= APP0 && type <= APP15) || type === COM;
+}
+
+function segmentBytes(bytes: Uint8Array): CheckedBytes {
+  return new CheckedBytes(bytes, 'damaged_structure');
 }
 
 /** The type of the marker at `offset`, past any fill bytes, and the offset after it. */

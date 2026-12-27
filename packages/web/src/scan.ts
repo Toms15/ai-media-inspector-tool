@@ -7,6 +7,8 @@ const UPDATE_INTERVAL = 100;
 
 export interface ScannedImage {
   readonly path: string;
+  /** The file itself, for its thumbnail: it is held as long as the Report. */
+  readonly open: FoundFile['open'];
   readonly result: DetectionResult;
 }
 
@@ -38,7 +40,7 @@ export async function scan(
     const result = await read(open);
     filesRead++;
     if (!isIgnored(path.slice(path.lastIndexOf('/') + 1), result)) {
-      images.push({ path, result });
+      images.push({ path, open, result });
       counts = countImage(counts, result);
     }
 

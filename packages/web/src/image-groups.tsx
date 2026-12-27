@@ -4,6 +4,7 @@ import { imageReasons, type SectionId, type Texts } from '@imprinta/report';
 import { useTexts } from './language.ts';
 import type { ListedImage, ShownGroup } from './report-images.ts';
 import { StatusLabel } from './status-label.tsx';
+import { Thumbnail } from './thumbnail.tsx';
 import { Button } from './ui/button.tsx';
 import { classNames } from './ui/class-names.ts';
 import { ChevronIcon } from './ui/icons.tsx';
@@ -128,7 +129,12 @@ export const Rows = memo(function Rows({ group, rows, onMore, onOpen }: RowsProp
       {/* Without a marker, WebKit calls it a list only if told so. */}
       <ul role="list" className="divide-y">
         {images.slice(0, shown).map((image) => (
-          <Row key={image.index} image={image} hasStatus={group.section === 'declared' || group.id === 'online' || group.id === 'partly_read'} onOpen={() => onOpen(key, image.index)} />
+          <Row
+            key={image.index}
+            image={image}
+            hasStatus={group.section === 'declared' || group.id === 'online' || group.id === 'partly_read'}
+            onOpen={() => onOpen(key, image.index)}
+          />
         ))}
       </ul>
       {next && (
@@ -157,7 +163,8 @@ interface RowProps {
   readonly onOpen: () => void;
 }
 
-function Row({ image: { index, name, folder, result }, hasStatus, onOpen }: RowProps) {
+function Row({ image, hasStatus, onOpen }: RowProps) {
+  const { index, name, folder, result } = image;
   const texts = useTexts();
   return (
     <li>
@@ -167,26 +174,29 @@ function Row({ image: { index, name, folder, result }, hasStatus, onOpen }: RowP
         aria-haspopup="dialog"
         onClick={onOpen}
         // Outlined also when a mouse closed the details, to find the row again.
-        className="group/row grid w-full scroll-my-16 cursor-pointer gap-x-4 gap-y-1 px-4 py-2 text-left text-sm hover:bg-muted/60 focus:outline-2 focus:-outline-offset-2 focus:outline-ring sm:grid-cols-2 sm:items-center"
+        className="group/row flex w-full scroll-my-16 cursor-pointer items-start gap-3 px-4 py-2 text-left text-sm hover:bg-muted/60 focus:outline-2 focus:-outline-offset-2 focus:outline-ring sm:items-center"
       >
-        {/* A file name is hostile input: isolated, and shown with the spaces it has. */}
-        <span translate="no" className="min-w-0">
-          <span className="block font-medium wrap-anywhere whitespace-pre-wrap underline decoration-input underline-offset-3 group-hover/row:decoration-foreground">
-            <bdi>{name}</bdi>
+        <Thumbnail image={image} />
+        <span className="grid min-w-0 flex-1 gap-x-4 gap-y-1 sm:grid-cols-2 sm:items-center">
+          {/* A file name is hostile input: isolated, and shown with the spaces it has. */}
+          <span translate="no" className="min-w-0">
+            <span className="block font-medium wrap-anywhere whitespace-pre-wrap underline decoration-input underline-offset-3 group-hover/row:decoration-foreground">
+              <bdi>{name}</bdi>
+            </span>
+            {folder !== '' && (
+              <span className="block text-xs wrap-anywhere whitespace-pre-wrap text-muted-foreground">
+                <bdi>{folder}</bdi>
+              </span>
+            )}
           </span>
-          {folder !== '' && (
-            <span className="block text-xs wrap-anywhere whitespace-pre-wrap text-muted-foreground">
-              <bdi>{folder}</bdi>
-            </span>
-          )}
-        </span>
-        <span className="min-w-0">
-          {hasStatus && <StatusLabel status={result.status} />}
-          {imageReasons(texts, result).map((reason) => (
-            <span key={reason} className="block text-xs text-muted-foreground">
-              {reason}
-            </span>
-          ))}
+          <span className="min-w-0">
+            {hasStatus && <StatusLabel status={result.status} />}
+            {imageReasons(texts, result).map((reason) => (
+              <span key={reason} className="block text-xs text-muted-foreground">
+                {reason}
+              </span>
+            ))}
+          </span>
         </span>
       </button>
     </li>

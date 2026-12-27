@@ -2,6 +2,7 @@ import type { BoundedReader } from '../detection/bounded-reader.ts';
 import { CheckedBytes, concatBytes, latin1Bytes, startsWith } from '../detection/bytes.ts';
 import { Damage } from '../detection/damage.ts';
 import {
+  APP0,
   APP1,
   APP11,
   EOI,
@@ -19,7 +20,6 @@ import { Refusal } from './refusal.ts';
 import { markPacket } from './xmp-packet.ts';
 
 const SOI = 0xd8;
-const APP0 = 0xe0;
 
 /** Largest payload of a segment: its length has two bytes and counts them. */
 const MAX_PAYLOAD_LENGTH = 65_533;

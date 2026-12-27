@@ -47,6 +47,7 @@ Image metadata is hostile input.
 - Check every length and offset against the bytes actually available before using it. A false length ends as the Detection result the plugin's rules prescribe, never as an exception that reaches the caller.
 - Cap total metadata read, decompressed size and XML size, with the plugin's limits; the caps are constants.
 - XML: no external entities, no DTD.
+- Only the page's thumbnails hand a file to a decoder that is not ours, within the limits of ADR 0004, checked before decoding.
 - Never request anything named in the metadata.
 - Never keep a prompt or other free text from the file. Record only that it is present. Truncate every kept value to its documented maximum.
 
