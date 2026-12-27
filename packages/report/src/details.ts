@@ -1,6 +1,6 @@
 import { aiSourceType, type DetectionResult, type Signal, type SignalKind } from '@ai-media-inspector/core';
 import { printable } from './printable.ts';
-import { c2paDeclaration, decidingVerdict, iptcDeclaration } from './provenance.ts';
+import { c2paDeclaration, decidingVerdict, iptcDeclaration, isReadInFull } from './provenance.ts';
 import { groupSignals, type InformationReason } from './signal-groups.ts';
 import { errorText, type Texts } from './texts.ts';
 
@@ -45,6 +45,7 @@ function factRows(texts: Texts, result: DetectionResult): DetailRow[] {
   const { labels, statusMeanings, explanations } = texts.details;
   const { status, c2pa, signature_state: signature, skipped_text: skipped } = result;
   const confidence = decidingVerdict(result)?.confidence;
+  const iptcSays = iptcDeclaration(result);
   const c2paSays = c2paDeclaration(result);
   const unreadable = c2paSays === 'declares_ai' ? explanations.partlyRead : explanations.unreadable;
   const isStoreRead = c2pa.presence === 'embedded' && c2paSays !== 'unreadable';
@@ -52,7 +53,8 @@ function factRows(texts: Texts, result: DetectionResult): DetailRow[] {
   return [
     row(labels.status, texts.statuses[status], errorText(texts, result), statusMeanings[status]),
     ...(confidence ? [row(labels.confidence, texts.confidences[confidence])] : []),
-    row(labels.iptc, texts.declarations[iptcDeclaration(result)]),
+    // In a file read in full, what is not known is a Digital Source Type that was skipped: the row of the skipped text names it.
+    row(labels.iptc, iptcSays === 'unknown' && isReadInFull(result) ? texts.provenance.notKnown : texts.declarations[iptcSays]),
     row(
       labels.c2pa,
       texts.declarations[c2paSays],

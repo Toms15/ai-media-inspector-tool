@@ -290,7 +290,7 @@ const en: Texts = {
       neither: 'Neither IPTC nor C2PA',
     },
     meaning:
-      'These counts say that the metadata is there, not that it declares AI: cameras and editing software write it too. “Neither IPTC nor C2PA” does not mean an image is not AI. Images not supported or not fully read are not counted there.',
+      'These counts say that the metadata is there, not that it declares AI: cameras and editing software write it too. “Neither IPTC nor C2PA” does not mean an image is not AI. Images not supported, not fully read, or whose IPTC Digital Source Type could not be read are not counted there.',
     online: (images) =>
       `C2PA online only: ${images}. The file only points to Content Credentials kept online, which were not read and may say more: check them with a tool that reads Content Credentials online. These images are already counted above.`,
     onlineFile: 'Content Credentials only online, not read.',
@@ -556,7 +556,7 @@ const it: Texts = {
       neither: 'Né IPTC né C2PA',
     },
     meaning:
-      'Questi conteggi dicono che i metadati ci sono, non che dichiarano IA: li scrivono anche fotocamere e programmi di fotoritocco. “Né IPTC né C2PA” non significa che un’immagine non sia IA. Le immagini non supportate o non lette per intero non sono contate in quella voce.',
+      'Questi conteggi dicono che i metadati ci sono, non che dichiarano IA: li scrivono anche fotocamere e programmi di fotoritocco. “Né IPTC né C2PA” non significa che un’immagine non sia IA. Le immagini non supportate, non lette per intero o il cui IPTC Digital Source Type non si è potuto leggere non sono contate in quella voce.',
     online: (images) =>
       `C2PA solo online: ${images}. Il file rimanda soltanto a Content Credentials conservate online, che non sono state lette e potrebbero dire altro: controllale con uno strumento che legge le Content Credentials online. Queste immagini sono già contate sopra.`,
     onlineFile: 'Content Credentials solo online, non lette.',

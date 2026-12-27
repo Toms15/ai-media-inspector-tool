@@ -1,5 +1,5 @@
 import type { DetectionResult } from '@ai-media-inspector/core';
-import { decidingVerdict, hasIptc, isReadInFull } from './provenance.ts';
+import { decidingVerdict, iptcDeclaration, isReadInFull } from './provenance.ts';
 import { errorText, type CsvColumns, type Texts } from './texts.ts';
 
 /*
@@ -29,6 +29,7 @@ export function csvRow(texts: Texts, path: string, result: DetectionResult): str
   const { noneFound, notKnown, iptcPresent, c2paUnreadable, c2pa: c2paPresent } = texts.provenance;
   const isFull = isReadInFull(result);
   const absent = isFull ? noneFound : notKnown;
+  const iptc = iptcDeclaration(result);
   const isC2paKnown = isFull || c2pa.presence !== 'none';
   // A tool can also be named in a text that was skipped, or in the manifest.
   const isToolKnown = isFull && skipped.length === 0 && c2pa.readable;
@@ -40,7 +41,7 @@ export function csvRow(texts: Texts, path: string, result: DetectionResult): str
     texts.statuses[result.status],
     result.status,
     errorText(texts, result) ?? '',
-    hasIptc(result) ? iptcPresent : absent,
+    iptc === 'absent' ? noneFound : iptc === 'unknown' ? notKnown : iptcPresent,
     c2pa.presence === 'none' ? absent : c2pa.readable ? c2paPresent[c2pa.presence] : c2paUnreadable,
     isC2paKnown ? texts.signatures[result.signature_state] : notKnown,
     tools.length > 0 ? tools.join(', ') : isToolKnown ? noneFound : notKnown,
