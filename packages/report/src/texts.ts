@@ -446,7 +446,7 @@ With --json and --csv, warnings go to standard error. To save the Report:
         'This tool reads the metadata stored in each image file and looks for markers: what says, or may suggest, that the image was generated or edited with AI.',
         'It looks in the IPTC fields, in the Content Credentials (C2PA), in the label that Chinese providers write (AIGC), in the settings that AI image generators save, in the fields that say which software was used, and in titles, descriptions and comments.',
         'The name of an AI tool, or a phrase about AI, never confirms AI on its own: it gives “Needs review”, so that a person looks at the image.',
-        'It reads JPEG, PNG, WebP, AVIF and HEIC images. Any other image format is shown as “Unsupported format”.',
+        'It reads JPEG, PNG, WebP, AVIF and HEIC images. Any other file is shown as “Unsupported format” only if its name has a known image extension, such as .gif or .tiff; the rest are left out of the Report.',
       ],
       limitsTitle: 'What it cannot tell',
       limits: [
@@ -717,7 +717,7 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
         'Questo strumento legge i metadati contenuti in ogni file immagine e cerca i marcatori: ciò che dichiara, o può far pensare, che l’immagine sia stata generata o modificata con l’IA.',
         'Li cerca nei campi IPTC, nelle Content Credentials (C2PA), nell’etichetta che scrivono i fornitori cinesi (AIGC), nelle impostazioni salvate dai generatori di immagini IA, nei campi che indicano il software usato e in titoli, descrizioni e commenti.',
         'Il nome di uno strumento IA, o una frase sull’IA, da solo non conferma mai l’IA: porta a “Da verificare”, perché una persona guardi l’immagine.',
-        'Legge immagini JPEG, PNG, WebP, AVIF e HEIC. Qualsiasi altro formato di immagine compare come “Formato non supportato”.',
+        'Legge immagini JPEG, PNG, WebP, AVIF e HEIC. Un altro file compare come “Formato non supportato” solo se il suo nome ha un’estensione di immagine conosciuta, come .gif o .tiff; gli altri restano fuori dal Report.',
       ],
       limitsTitle: 'Che cosa non può dire',
       limits: [

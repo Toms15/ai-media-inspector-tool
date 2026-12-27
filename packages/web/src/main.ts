@@ -331,6 +331,8 @@ function rowFor(image: ScannedImage): HTMLTableRowElement {
 function openDetails({ path, result }: ScannedImage, opener: HTMLButtonElement): void {
   el.detailsContent.replaceChildren(contentOf(texts, path, result));
   el.details.showModal();
+  // It keeps the scroll position of the image shown before, and the title, always in view, would not bring it back.
+  el.details.scrollTop = 0;
   // The start of what is to be read, and not the first button.
   el.detailsTitle.focus();
   // Not left to the browser: a click gives a button no focus in WebKit, so there it would have none to go back to.
