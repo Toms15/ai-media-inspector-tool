@@ -1,17 +1,19 @@
-import { copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { preview } from 'vite';
 
 const corpus = new URL('../../../vendor/ai-media-inspector/tests/corpus/', import.meta.url);
+const cli = fileURLToPath(new URL('../../cli/src/cli.ts', import.meta.url));
 
 test('scans a chosen folder without any network request', async ({ page }, testInfo) => {
   const folder = testInfo.outputPath('photos');
   const files = {
     'generated.jpg': 'jpeg/xmp-generated.jpg',
-    // Compressed metadata, inflated in the browser.
-    'deep/<i>edited<i>.png': 'png/itxt-xmp-compressed-edited.png',
+    // A character that reorders text in the name, and compressed metadata, inflated in the browser.
+    'deep/<i>edited\u202E<i>.png': 'png/itxt-xmp-compressed-edited.png',
     'plain.jpg': 'jpeg/no-metadata.jpg',
     'animation.gif': 'other/gif.gif',
     '.hidden/generated.jpg': 'jpeg/xmp-generated.jpg',
@@ -49,11 +51,30 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     ]);
 
     await page.getByRole('radio', { name: 'Edited with AI' }).check();
-    await expect(page.locator('tbody tr')).toHaveText(['photos/deep/<i>edited<i>.pngEdited with AI']);
+    await expect(page.locator('tbody tr')).toHaveText(['photos/deep/<i>edited\uFFFD<i>.pngEdited with AI']);
 
     await page.getByLabel('Language').selectOption('it');
     await expect(page.locator('html')).toHaveAttribute('lang', 'it');
     await expect(page.locator('tbody tr')).toContainText('Modificata con IA');
+
+    // Both filters hold at once.
+    await page.getByRole('radio', { name: 'Né IPTC né C2PA' }).check();
+    await expect(page.locator('tbody tr')).toHaveCount(0);
+    await page.getByRole('radio', { name: 'Solo IPTC' }).check();
+
+    const opener = page.getByRole('button', { name: 'photos/deep/<i>edited\uFFFD<i>.png' });
+    await opener.press('Enter');
+    await expect(page.getByRole('dialog', { name: 'Dettagli dell’immagine' })).toContainText(/<i>edited\uFFFD<i>\.png.*Segnale decisivo/s);
+    await page.keyboard.press('Escape');
+    await expect(opener).toBeFocused();
+
+    // The CSV the browser saves is the command's, with every image whatever the filters.
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Scarica il CSV' }).click();
+    const csv = await readFile(await (await download).path());
+    const env = { ...process.env, LC_ALL: 'it_IT.UTF-8' };
+    const command = spawnSync(process.execPath, [cli, 'scan', '--csv', 'photos'], { cwd: dirname(folder), env });
+    expect(csv.equals(command.stdout)).toBe(true);
 
     // An empty folder replaces the Report.
     const empty = testInfo.outputPath('empty');

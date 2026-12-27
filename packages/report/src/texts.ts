@@ -161,11 +161,30 @@ export interface Texts {
     readonly allImages: string;
     readonly images: string;
     readonly range: (first: string, last: string, total: string) => string;
-    readonly noneWithStatus: string;
+    readonly noneWithFilters: string;
     readonly previous: string;
     readonly next: string;
     readonly file: string;
     readonly status: string;
+    /** The filter for the images that `provenanceCounts.online` counts. */
+    readonly onlineOnly: string;
+    readonly downloadCsv: string;
+    readonly csvHolds: string;
+    /** The name of the downloaded file. It never has text of an image in it. */
+    readonly csvFile: string;
+    /** The same, of a partial Report: nothing in the CSV itself says so. */
+    readonly partialCsvFile: string;
+    readonly openDetails: string;
+    readonly imageDetails: string;
+    readonly close: string;
+    readonly howItWorks: {
+      readonly title: string;
+      readonly readTitle: string;
+      readonly read: readonly [metadata: string, places: string, names: string, formats: string];
+      readonly limitsTitle: string;
+      /** The page says `noMarkerWarning` and `details.explanations.notVerified` with them. */
+      readonly limits: readonly [status: string, pixels: string, lost: string, online: string, compliance: string];
+    };
   };
 }
 
@@ -407,11 +426,37 @@ With --json and --csv, warnings go to standard error. To save the Report:
     allImages: 'All images',
     images: 'Images',
     range: (first, last, total) => `Images ${first}–${last} of ${total}`,
-    noneWithStatus: 'No images with this status.',
+    noneWithFilters: 'No images match these filters.',
     previous: 'Previous',
     next: 'Next',
     file: 'File',
     status: 'Status',
+    onlineOnly: 'C2PA online only',
+    downloadCsv: 'Download CSV',
+    csvHolds: 'The CSV has every image of this Report, whatever the filters.',
+    csvFile: 'aimi-report.csv',
+    partialCsvFile: 'aimi-report-partial.csv',
+    openDetails: 'Choose a file name to see why the image has its status.',
+    imageDetails: 'Image details',
+    close: 'Close',
+    howItWorks: {
+      title: 'How it works',
+      readTitle: 'What is read',
+      read: [
+        'This tool reads the metadata stored in each image file and looks for markers: what says, or may suggest, that the image was generated or edited with AI.',
+        'It looks in the IPTC fields, in the Content Credentials (C2PA), in the label that Chinese providers write (AIGC), in the settings that AI image generators save, in the fields that say which software was used, and in texts such as titles, descriptions and comments.',
+        'The name of an AI tool, or a phrase about AI, never confirms AI on its own: at most it gives “Needs review”, so that a person looks at the image.',
+        'It reads JPEG, PNG, WebP, AVIF and HEIC images. Any other file is shown as “Unsupported format” only if its name has a known image extension, such as .gif or .tiff; the rest are left out of the Report.',
+      ],
+      limitsTitle: 'What it cannot tell',
+      limits: [
+        'A status is only as good as the metadata the file still carries.',
+        'This tool reads metadata only. It never looks at the pixels, so it cannot see invisible watermarks such as SynthID: it only reports one that the Content Credentials declare.',
+        'Metadata is easily lost: many apps and sites remove it. An image made with AI can carry no marker at all.',
+        'Some files only point to Content Credentials kept online. This tool does not read them, and they may say more.',
+        'This tool does not guarantee compliance with the EU AI Act: whoever publishes an image remains responsible for it.',
+      ],
+    },
   },
 };
 
@@ -509,7 +554,7 @@ const it: Texts = {
       neither: 'Né IPTC né C2PA',
     },
     meaning:
-      'Questi conteggi dicono che i metadati ci sono, non che dichiarano IA: li scrivono anche fotocamere e programmi di fotoritocco. “Né IPTC né C2PA” non significa che un’immagine non sia IA. Le immagini non supportate o non lette per intero non sono contate in quella riga.',
+      'Questi conteggi dicono che i metadati ci sono, non che dichiarano IA: li scrivono anche fotocamere e programmi di fotoritocco. “Né IPTC né C2PA” non significa che un’immagine non sia IA. Le immagini non supportate o non lette per intero non sono contate in quella voce.',
     online: (images) =>
       `C2PA solo online: ${images}. Il file rimanda soltanto a Content Credentials conservate online, che non sono state lette e potrebbero dire altro: controllale con uno strumento che legge le Content Credentials online. Queste immagini sono già contate sopra.`,
     onlineFile: 'Content Credentials solo online, non lette.',
@@ -652,11 +697,37 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     allImages: 'Tutte le immagini',
     images: 'Immagini',
     range: (first, last, total) => `Immagini ${first}–${last} su ${total}`,
-    noneWithStatus: 'Nessuna immagine con questo stato.',
+    noneWithFilters: 'Nessuna immagine corrisponde a questi filtri.',
     previous: 'Precedenti',
     next: 'Successive',
     file: 'File',
     status: 'Stato',
+    onlineOnly: 'C2PA solo online',
+    downloadCsv: 'Scarica il CSV',
+    csvHolds: 'Il CSV contiene tutte le immagini di questo Report, qualunque siano i filtri.',
+    csvFile: 'aimi-report.csv',
+    partialCsvFile: 'aimi-report-parziale.csv',
+    openDetails: 'Scegli il nome di un file per vedere perché l’immagine ha il suo stato.',
+    imageDetails: 'Dettagli dell’immagine',
+    close: 'Chiudi',
+    howItWorks: {
+      title: 'Come funziona',
+      readTitle: 'Che cosa viene letto',
+      read: [
+        'Questo strumento legge i metadati contenuti in ogni file immagine e cerca i marcatori: ciò che dichiara, o può far pensare, che l’immagine sia stata generata o modificata con l’IA.',
+        'Li cerca nei campi IPTC, nelle Content Credentials (C2PA), nell’etichetta che scrivono i fornitori cinesi (AIGC), nelle impostazioni salvate dai generatori di immagini IA, nei campi che indicano il software usato e in testi come titoli, descrizioni e commenti.',
+        'Il nome di uno strumento IA, o una frase sull’IA, da solo non conferma mai l’IA: al massimo porta a “Da verificare”, perché una persona guardi l’immagine.',
+        'Legge immagini JPEG, PNG, WebP, AVIF e HEIC. Un altro file compare come “Formato non supportato” solo se il suo nome ha un’estensione di immagine conosciuta, come .gif o .tiff; gli altri restano fuori dal Report.',
+      ],
+      limitsTitle: 'Che cosa non può dire',
+      limits: [
+        'Uno stato vale quanto i metadati che il file contiene ancora.',
+        'Questo strumento legge solo i metadati. Non guarda mai i pixel, quindi non può vedere watermark invisibili come SynthID: segnala solo quello dichiarato dalle Content Credentials.',
+        'I metadati si perdono facilmente: molte app e molti siti li rimuovono. Un’immagine creata con l’IA può non contenere alcun marcatore.',
+        'Alcuni file rimandano soltanto a Content Credentials conservate online. Questo strumento non le legge, e potrebbero dire altro.',
+        'Questo strumento non garantisce la conformità all’AI Act dell’UE: la responsabilità resta di chi pubblica l’immagine.',
+      ],
+    },
   },
 };
 

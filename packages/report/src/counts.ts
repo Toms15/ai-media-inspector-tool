@@ -2,10 +2,10 @@ import type { DetectedStatus, DetectionResult } from '@ai-media-inspector/core';
 import { combinationOf, isC2paOnline, type ProvenanceCombination } from './provenance.ts';
 
 /** Images per Detected status. */
-export type StatusCounts = Readonly<Record<DetectedStatus, number>>;
+type StatusCounts = Readonly<Record<DetectedStatus, number>>;
 
 /** The counts of a Scan that has read nothing yet, in the order a Report shows them. */
-export const NO_IMAGES: StatusCounts = {
+const NO_IMAGES: StatusCounts = {
   generated: 0,
   edited: 0,
   review: 0,
@@ -33,7 +33,7 @@ export function needsALook(status: DetectedStatus): boolean {
 }
 
 /** `counts` with one more image. */
-export function countStatus(counts: StatusCounts, status: DetectedStatus): StatusCounts {
+function countStatus(counts: StatusCounts, status: DetectedStatus): StatusCounts {
   return { ...counts, [status]: counts[status] + 1 };
 }
 

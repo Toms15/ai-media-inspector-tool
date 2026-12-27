@@ -74,6 +74,16 @@ h2 {
   font-size: 1.3rem;
 }
 
+h3 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+h4 {
+  margin: 1rem 0 0;
+  font-size: 1rem;
+}
+
 p {
   margin: 0.5rem 0;
 }
@@ -178,7 +188,7 @@ fieldset {
 }
 
 /* Not the fieldset itself: WebKit gives its legend a cell of the grid. */
-#filter-options {
+.options {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
   gap: 0.5rem;
@@ -282,6 +292,26 @@ tbody th {
   overflow-wrap: anywhere;
 }
 
+tbody th button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.2rem;
+  color: var(--accent);
+  background: none;
+  font-weight: 400;
+  text-align: start;
+  text-decoration: underline;
+  white-space: inherit;
+  overflow-wrap: inherit;
+}
+
+/* Where the details were opened from, also when a mouse closed them. */
+tbody tr:has(button:focus) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 td {
   width: 40%;
 }
@@ -293,6 +323,142 @@ td p {
 .status {
   color: var(--status);
   font-weight: 600;
+}
+
+#how {
+  margin: 1rem 0;
+  padding: 0 1rem;
+  border: 1px solid var(--soft-line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+}
+
+summary {
+  margin: 0 -1rem;
+  padding: 0.6rem 1rem;
+  border-radius: 0.5rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#how h2 {
+  margin: 0.5rem 0;
+  font-size: 1.1rem;
+}
+
+#how ul {
+  margin: 0 0 1rem;
+  padding-left: 1.2rem;
+}
+
+#how li + li {
+  margin-top: 0.4rem;
+}
+
+#download {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1rem;
+}
+
+#tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+#tools li {
+  padding: 0.2rem 0.7rem;
+  border: 1px solid var(--soft-line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+}
+
+#tools strong {
+  margin-left: 0.4rem;
+  font-variant-numeric: tabular-nums;
+}
+
+dialog {
+  width: min(52rem, 100% - 1rem);
+  max-height: calc(100% - 1rem);
+  padding: 0 clamp(1rem, 4vw, 2rem) 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  color: var(--text);
+  background: var(--surface);
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+dialog .title {
+  display: flex;
+  position: sticky;
+  top: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--soft-line);
+  background: var(--surface);
+}
+
+dialog h2 {
+  margin: 0;
+}
+
+dialog p {
+  margin: 0 0 0.25rem;
+}
+
+dl {
+  margin: 0.5rem 0 1rem;
+}
+
+dl > div {
+  padding: 0.4rem 0;
+}
+
+dt {
+  color: var(--soft-text);
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Text of the file, framed so that nobody takes it for ours. */
+dd code {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 0.25rem;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+}
+
+/* One click selects all of it, to copy it. */
+.address {
+  user-select: all;
+}
+
+@media (min-width: 40rem) {
+  dl > div {
+    display: grid;
+    grid-template-columns: 14rem 1fr;
+    gap: 1rem;
+  }
 }
 
 .promises {
