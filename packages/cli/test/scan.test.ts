@@ -50,6 +50,18 @@ async function withC2paTexts(name: string, texts: Record<string, string>): Promi
   return bytes;
 }
 
+/** A corpus PNG with a chunk of this XMP property after its header, skipped for its wrong CRC. */
+async function withSkippedProperty(name: string, property: string): Promise<Uint8Array> {
+  const png = await readFile(new URL(name, corpus));
+  const data = Buffer.from(`tEXt${property}\0a value`);
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length - 4);
+  const end = 33; // Of the signature and IHDR.
+  return Buffer.concat([png.subarray(0, end), length, data, Buffer.alloc(4), png.subarray(end)]);
+}
+
+const SOURCE_TYPE = 'Iptc4xmpExt:DigitalSourceType';
+
 const NAMES_TOOLS = jpegWithXmp(
   'iptc:AISystemUsed="Midjourney, Kling, InvokeAI, Grok, Gemini, FLUX, ComfyUI, ChatGPT, Firefly, Stable Diffusion, DALL-E"',
 );
@@ -165,7 +177,8 @@ Images by provenance metadata
   Neither IPTC nor C2PA  1
 These counts say that the metadata is there, not that it declares AI: cameras
 and editing software write it too. “Neither IPTC nor C2PA” does not mean an
-image is not AI. Images not supported or not fully read are not counted there.
+image is not AI. Images not supported, not fully read, or whose IPTC Digital
+Source Type could not be read are not counted there.
 
 AI tools mentioned in the metadata
 No AI tool name was found in what was read. This does not mean that no AI was
@@ -190,6 +203,9 @@ test.concurrent('lists only the images that need a look, in Italian on an Italia
     'h.jpg': 'jpeg/mention-exif.jpg',
     'i.heic': 'heic/damage-c2pa-truncated-then-xmp.heic',
     'j.png': 'png/property-source-type.png',
+    // In no combination on account of what was skipped.
+    'k.png': await withSkippedProperty('png/no-metadata.png', SOURCE_TYPE),
+    'l.png': await withSkippedProperty('png/c2pa-reference-loop.png', SOURCE_TYPE),
   });
 
   expect(await aimi(folder, ['scan', '.'], {
@@ -216,20 +232,21 @@ Immagini per stato
   Generata con IA            2
   Modificata con IA          1
   Da verificare              4
-  Nessun marcatore trovato   2
+  Nessun marcatore trovato   4
   Formato non supportato     1
   Errore di analisi          1
-  Totale                    11
+  Totale                    13
 
 Immagini per metadati di provenienza
   IPTC e C2PA      1
   Solo IPTC        2
-  Solo C2PA        1
+  Solo C2PA        2
   Né IPTC né C2PA  5
 Questi conteggi dicono che i metadati ci sono, non che dichiarano IA: li
 scrivono anche fotocamere e programmi di fotoritocco. “Né IPTC né C2PA” non
-significa che un’immagine non sia IA. Le immagini non supportate o non lette per
-intero non sono contate in quella voce.
+significa che un’immagine non sia IA. Le immagini non supportate, non lette per
+intero o il cui IPTC Digital Source Type non si è potuto leggere non sono
+contate in quella voce.
 C2PA solo online: 1. Il file rimanda soltanto a Content Credentials conservate
 online, che non sono state lette e potrebbero dire altro: controllale con uno
 strumento che legge le Content Credentials online. Queste immagini sono già
@@ -278,10 +295,11 @@ test.concurrent('one file named alone says why it has its status', async () => {
       humanOversightLevel: 'another',
     }),
     'photos/only.jpg': EDITED,
+    'skipped.png': await withSkippedProperty('png/no-metadata.png', SOURCE_TYPE),
   });
 
   const it = { locale: { LC_ALL: 'it_IT.UTF-8' } };
-  const [agent, conflict, mention, online, unreadable, watermark, disclosure, traces, composite, partly, xmpOnly, label, both, onlyOne] = await Promise.all([
+  const [agent, conflict, mention, online, unreadable, watermark, disclosure, traces, composite, partly, xmpOnly, label, both, onlyOne, skipped] = await Promise.all([
     aimi(folder, ['scan', 'agent.png']),
     aimi(folder, ['scan', '--all', 'conflict.png'], it),
     aimi(folder, ['scan', 'mention.webp']),
@@ -296,6 +314,7 @@ test.concurrent('one file named alone says why it has its status', async () => {
     aimi(folder, ['scan', 'label.jpg']),
     aimi(folder, ['scan', 'both.png']),
     aimi(folder, ['scan', 'photos']),
+    aimi(folder, ['scan', 'skipped.png']),
   ]);
 
   expect(agent).toEqual({
@@ -425,6 +444,8 @@ Status                      Needs review
   expect(label.stdout).toContain('    Value  Does not state generated content with certainty, or cannot be read\n');
   // An ambiguous value says more than a disclosure, which here has none of the details that are shown.
   expect(both.stdout).toMatch(/^C2PA .* {2}Present, does not clearly declare AI$.*^ {4}Value {2}Present, without details$/ms);
+  // The file was read in full: the row of the skipped text says what is missing.
+  expect(skipped.stdout).toMatch(/^IPTC .* {2}Not known\nC2PA .* {2}None found\nSignature .*\nText not read {15}DigitalSourceType \(PNG property chunk\)$/m);
   // What a folder holds does not change what is shown.
   expect(onlyOne.stdout).toMatch(/^Edited with AI      photos\/only\.jpg\n\nImages by status\n/);
 });
@@ -584,7 +605,13 @@ const CSV_IMAGES = {
 };
 
 test.concurrent('--csv has the words of the plugin, a line for every file, and no text of the files', async () => {
-  const folder = await folderWith({ ...CSV_IMAGES, 'notes.txt': GIF });
+  const folder = await folderWith({
+    ...CSV_IMAGES,
+    'notes.txt': GIF,
+    'skipped-alone.png': await withSkippedProperty('png/no-metadata.png', SOURCE_TYPE),
+    'skipped-beside-xmp.png': await withSkippedProperty('png/itxt-xmp-generated.png', SOURCE_TYPE),
+    'skipped-other.png': await withSkippedProperty('png/no-metadata.png', 'photoshop:Credit'),
+  });
 
   // Named by its full path, and still shown by the one from the current folder.
   const [english, italian] = await Promise.all([
@@ -607,13 +634,16 @@ test.concurrent('--csv has the words of the plugin, a line for every file, and n
     `"'-cut.heic","Generated with AI","generated","Partial read: The C2PA manifest store is corrupt.","Present","Present, not readable","Not verified","Not known","Digital Source Type · XMP · This file","High","1.1"`,
     `"'@remote.jpg","No marker found","no_marker","","None found","${remote}","Not verified","None found","","","1.1"`,
     `"cut.jpg","Generated with AI","generated","Partial read: The EXIF metadata is corrupt.","Present","Not known","Not known","Not known","Digital Source Type · XMP · This file","High","1.1"`,
+    `"skipped-alone.png","No marker found","no_marker","","Not known","None found","No signature","Not known","","","1.1"`,
+    `"skipped-beside-xmp.png","Generated with AI","generated","","Present","None found","No signature","Not known","Digital Source Type · XMP · This file","High","1.1"`,
+    `"skipped-other.png","No marker found","no_marker","","None found","None found","No signature","Not known","","","1.1"`,
     `"'\u00a0\u0085\u180e\u200b\ufeff\uff1ddamaged.jpg","Analysis error","error","The XMP metadata is corrupt.","Not known","Not known","Not known","Not known","","","1.1"`,
     `"'\uff0bingredient.png","Generated with AI","generated","","None found","${c2pa}","Not verified","None found","${parent}","Medium","1.1"`,
     '',
   ]);
 
   const lines = italian.stdout.split('\r\n');
-  expect(lines).toHaveLength(12);
+  expect(lines).toHaveLength(15);
   expect(lines[0]).toBe(
     '\uFEFF"File","Stato","Codice stato","Errore","IPTC","C2PA","Firma","Strumento IA","Segnale decisivo","Affidabilità","Versione delle regole"',
   );

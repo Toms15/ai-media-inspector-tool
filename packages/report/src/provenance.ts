@@ -30,13 +30,8 @@ export type Declaration =
   /** Only a Remote manifest reference, which is never retrieved. */
   | 'remote'
   | 'absent'
-  /** Not found, in a file that was not read in full. */
+  /** Not found, in a file that was not read in full; for IPTC, also when a Digital Source Type was skipped as unreadable. */
   | 'unknown';
-
-/** Whether a file has an IPTC Digital Source Type of any value, which is no declaration of AI. */
-export function hasIptc(result: DetectionResult): boolean {
-  return iptcSourceTypes(result).length > 0;
-}
 
 /** Whether a file was read in full, so that what was not found can be called absent. */
 export function isReadInFull({ status, error }: DetectionResult): boolean {
@@ -49,12 +44,14 @@ export function decidingVerdict(result: DetectionResult): Verdict | null {
   return verdict.status === result.status ? verdict : null;
 }
 
-/** The Provenance combination of a file: null when nothing was found in one that was not read in full. */
+/** The Provenance combination of a file: null when nothing was found, and IPTC or C2PA cannot be called absent. */
 export function combinationOf(result: DetectionResult): ProvenanceCombination | null {
   const hasC2pa = result.c2pa.presence !== 'none';
-  if (hasIptc(result)) return hasC2pa ? 'iptc_and_c2pa' : 'iptc_only';
+  const iptc = iptcDeclaration(result);
+  if (iptc !== 'absent' && iptc !== 'unknown') return hasC2pa ? 'iptc_and_c2pa' : 'iptc_only';
   if (hasC2pa) return 'c2pa_only';
-  return isReadInFull(result) ? 'neither' : null;
+  // Not known in a file that was not read in full, so this covers C2PA too.
+  return iptc === 'absent' ? 'neither' : null;
 }
 
 /** Whether the only C2PA of a file is a Remote manifest reference: what it says was not read, and may be more. */
@@ -62,11 +59,11 @@ export function isC2paOnline({ c2pa }: DetectionResult): boolean {
   return c2pa.presence === 'remote_reference';
 }
 
-/** What the IPTC Digital Source Type of a file says. */
+/** What the IPTC Digital Source Type of a file says. One that was skipped is there, but what it says is not known. */
 export function iptcDeclaration(result: DetectionResult): Declaration {
   const sourceTypes = iptcSourceTypes(result);
-  if (sourceTypes.length === 0) return notFound(result);
-  return declared(sourceTypes, 'unsigned');
+  if (sourceTypes.length > 0) return declared(sourceTypes, 'unsigned');
+  return isSourceTypeSkipped(result) ? 'unknown' : notFound(result);
 }
 
 /** What the C2PA of a file says, its ingredients included. */
@@ -88,6 +85,11 @@ export function isSourceType({ kind }: Signal): boolean {
 
 function iptcSourceTypes({ signals }: DetectionResult): readonly Signal[] {
   return signals.filter((signal) => isSourceType(signal) && IPTC_CONTAINERS.has(signal.container));
+}
+
+/** Whether a Digital Source Type was skipped as unreadable. Only one in a PNG property chunk can be: damaged XMP is a partial read. */
+function isSourceTypeSkipped({ skipped_text: skipped }: DetectionResult): boolean {
+  return skipped.some(({ container, field }) => container === 'png_property' && field === 'DigitalSourceType');
 }
 
 function notFound(result: DetectionResult): Declaration {
