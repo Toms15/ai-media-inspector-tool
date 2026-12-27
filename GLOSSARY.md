@@ -15,7 +15,7 @@ What a Scan shows or exports: the counts, the AI tools named, and the Detection 
 _Avoid_: Verdict, certificate
 
 **Marker writing**:
-Adding an IPTC Digital Source Type (`generated` or `edited`), and optionally the AI system used, to a JPEG or PNG a person has named. It only adds: it never replaces or removes a value, and never writes to a file with C2PA. It records what that person declares, not something the tool found.
+Adding an IPTC Digital Source Type (`generated` or `edited`), and optionally the AI system used, to a JPEG, PNG or WebP a person has named. It only adds: it never replaces or removes a value, and never writes to a file with C2PA. It records what that person declares, not something the tool found.
 _Avoid_: Tagging, stamping, certifying
 
 **Marked copy**:

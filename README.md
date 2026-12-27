@@ -1,6 +1,6 @@
 # Imprinta – AI Image Provenance
 
-Finds the AI-generation markers that image files declare in their metadata, on your own computer. Two separate products have this name:
+Finds the AI-generation markers that image files declare in their metadata, on your own computer. The command can also write one, when you know that an image was made or edited with AI and the file does not say so. Two separate products have this name:
 
 - **This one is a command, `imprinta`, and a web page.** They check files and folders on your computer, without WordPress.
 - **For the images of a WordPress site,** you need the [Imprinta plugin for WordPress](https://github.com/Toms15/imprinta-ai-image-provenance) instead.
@@ -10,7 +10,7 @@ Both use the same detection rules.
 - **On the web, with nothing to install:** <https://toms15.github.io/imprinta-tool/>
 - **In a terminal,** with [Node.js](https://nodejs.org) 24 or later: `npx imprinta scan photos`
 
-It reads JPEG, PNG, WebP, AVIF and HEIC files, and no other image format.
+It reads JPEG, PNG, WebP, AVIF and HEIC files, and no other image format. It writes only to JPEG, PNG and WebP.
 
 ## What it cannot tell
 
@@ -75,7 +75,7 @@ The tool makes no network request. When a file only has the address of Content C
 
   Each file has its path, as it was named, and all the keys of the [corpus result format](https://github.com/Toms15/imprinta-ai-image-provenance/blob/main/tests/corpus/README.md#expected-result) except `file`, `description` and `assume` (the example leaves most of them out); `ai_tools` and `skipped_text` are always there, even empty. `partial` is `true` after Ctrl-C. It never holds a prompt or other free text, but it does hold short values the file declares, such as the software name and the address of a remote manifest: treat them as untrusted.
 
-### Exit codes
+### Exit codes of `scan`
 
 | Exit code | Meaning |
 | --- | --- |
@@ -83,6 +83,32 @@ The tool makes no network request. When a file only has the address of Content C
 | 1 | At least one is, or a folder could not be read |
 | 2 | Usage error, such as a path that does not exist: nothing was scanned |
 | 130 | Interrupted with Ctrl-C, after a partial Report |
+
+### Writing a marker
+
+Not in version 1.1.0: it comes with the next release.
+
+```sh
+imprinta mark --origin generated photo.jpg              # writes photo-ai.jpg
+imprinta mark --origin edited --ai-system "DALL-E" a.jpg b.png
+imprinta mark --origin generated --in-place photo.jpg   # changes photo.jpg itself
+```
+
+| Option | What it does |
+| --- | --- |
+| `--origin generated` or `--origin edited` | What you declare: made with AI, or edited with AI. Required |
+| `--ai-system <name>` | Also writes the name of the AI system used, at most 200 bytes. For a name that starts with a dash: `--ai-system=-name` |
+| `--in-place` | Changes the files themselves, without a backup, instead of making copies |
+
+It writes the IPTC Digital Source Type, and the AI system if you name it, in the XMP metadata, where other tools can read them. This records what you declare: the tool does not check it. Name the images one by one, since each marking is a declaration about that image: a folder is a usage error.
+
+- **It only adds.** The picture and all other metadata stay as they are, and a value already in the file is never replaced. If the file already carries what you declare, nothing is written, and that is a success.
+- **It refuses, and says why,** a file with C2PA (Content Credentials), embedded or online, because writing would invalidate its signature; one already detected as generated or edited; one that carries a different value; and one that is damaged, too large or ambiguous. The other files go on.
+- **The copy** goes beside the file, with the suffix `-ai`. A file that already has that name is never overwritten.
+- **With `--in-place`** the file is replaced in one step by a new one with the same permissions and owner. A symlink stays, and the file it points to changes. A second name of the same file (a hard link) keeps the old content, and what the system keeps beside the file, such as Finder tags, access lists and the creation date, is not carried over.
+- **Whatever goes wrong, the source stays as it was.** The result is written to a temporary file, `.imprinta-….tmp`, in the same folder, and read back before it takes its name. Only a crash or a power cut can leave that file behind.
+
+Exit codes: 0 when every file was marked or already carried the values, 1 when at least one was refused, 2 for a usage error, with nothing written. When it is interrupted, 130 with Ctrl-C, the files listed until then stay marked.
 
 ## The web page
 
@@ -113,7 +139,7 @@ npm run check
 
 | Folder | Contents |
 | --- | --- |
-| `packages/core` | The detector: bytes in, Detection result out |
+| `packages/core` | The detector: bytes in, Detection result out. Marker writing: an image in, the marked one out |
 | `packages/report` | The Report's counts, groups, image details, texts and CSV, shared by the command and the page |
 | `packages/cli` | The `imprinta` command and npm package |
 | `packages/web` | The static web page |

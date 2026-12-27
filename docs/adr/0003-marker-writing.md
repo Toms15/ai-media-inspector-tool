@@ -1,12 +1,12 @@
 # The tool may add a Digital Source Type, to a copy by default and only to files named one by one
 
-Status: accepted (grilling of 2026-12-22), for version 1.1.0 of the tool
+Status: accepted (grilling of 2026-12-22), implemented for the command in #33. Meant for version 1.1.0, which was released without it. WebP added in #33, as in the plugin (plugin ADR 0018, its #151)
 
 A person who knows that an image was made or edited with AI, when the file does not say so, needs to record it in the file. The plugin does this (plugin ADR 0018), and the owner wants it here too. So the tool is not read-only, and must not be described as such; what stays true is that files never leave the computer. It ships after the first, read-only release, so that every written file can be checked with a detector already proven on the corpus.
 
-**The plugin's rules hold.** JPEG and PNG only; `generated` or `edited` only, plus an optional AI system name; it only adds. A file with an embedded C2PA manifest or a Remote manifest reference is refused, and so is a different value already present. The Detected status must be neither `generated` nor `edited`, with one exception: when the file already carries exactly the values asked for, there is nothing to write and that is a success.
+**The plugin's rules hold.** JPEG, PNG and WebP only; `generated` or `edited` only, plus an optional AI system name; it only adds. A file with an embedded C2PA manifest or a Remote manifest reference is refused, and so is a different value already present. The Detected status must be neither `generated` nor `edited`, with one exception: when the file already carries exactly the values asked for, there is nothing to write and that is a success.
 
-**A copy by default.** The Marked copy takes the suffix `-ai` (`photo-ai.jpg`). If that name is taken, the CLI refuses, so that running a command twice does not pile up copies. Only the CLI can change the source file, with `--in-place`, through a temporary file and a rename and without a backup. The web page only offers the copy as a download, because writing to local files is not available in every browser.
+**A copy by default.** The Marked copy takes the suffix `-ai` (`photo-ai.jpg`). If that name is taken, the CLI refuses, so that running a command twice does not pile up copies. Only the CLI can change the source file, with `--in-place`, through a temporary file and a rename and without a backup. Either way the file written is read back by the detector before it takes its name. The web page only offers the copy as a download, because writing to local files is not available in every browser.
 
 **Files named one by one.** Each marking is a person's declaration about an image. The CLI takes file names, never a folder, and requires the origin; the web page marks one image at a time, from its details.
 
