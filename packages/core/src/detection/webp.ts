@@ -1,5 +1,6 @@
+import type { Dimensions } from '../domain/dimensions.ts';
 import type { BoundedReader } from './bounded-reader.ts';
-import { CheckedBytes } from './bytes.ts';
+import { CheckedBytes, latin1Bytes, startsWith } from './bytes.ts';
 import { Damage, FirstDamage } from './damage.ts';
 import { MAX_STORE_LENGTH } from './jumbf.ts';
 import type { MetadataPayloads } from './payloads.ts';
@@ -13,11 +14,42 @@ const FILE_HEADER_LENGTH = 12;
 /** A chunk's type and size, 4 bytes each. */
 const CHUNK_HEADER_LENGTH = 8;
 
+/** Bytes of a chunk's data that hold the dimensions, whichever of the three chunks it is. */
+const DIMENSIONS_PROBE = 10;
+
+/** After the 3 bytes that open a lossy frame, and at the start of a lossless one. */
+const VP8_START_CODE = latin1Bytes('\x9d\x01\x2a');
+const VP8L_SIGNATURE = latin1Bytes('\x2f');
+
 /** What is noted over the walk of one file. */
 interface Walk {
   /** Whether a C2PA store was refused: any other is then not the only one. */
   isStoreRefused: boolean;
   readonly damage: FirstDamage;
+}
+
+/**
+ * The dimensions in the first chunk: those of the whole canvas in an extended
+ * file, or of the one frame in a simple one. No other chunk may come first.
+ */
+export async function readWebpDimensions(file: BoundedReader): Promise<Dimensions | null> {
+  const header = littleEndian(await file.read(FILE_HEADER_LENGTH, CHUNK_HEADER_LENGTH));
+  const probe = await file.read(FILE_HEADER_LENGTH + CHUNK_HEADER_LENGTH, Math.min(DIMENSIONS_PROBE, header.u32(4)));
+  const data = littleEndian(probe);
+  switch (header.text(0, 4)) {
+    case 'VP8X': // Two numbers of 24 bits after the flags, each less by one.
+      return { width: 1 + data.u16(4) + data.u8(6) * 0x10000, height: 1 + data.u16(7) + data.u8(9) * 0x10000 };
+    case 'VP8L': { // Two numbers of 14 bits, each less by one.
+      if (!startsWith(probe, VP8L_SIGNATURE)) return null;
+      const bits = data.u32(1);
+      return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >>> 14) & 0x3fff) };
+    }
+    case 'VP8 ': // Two numbers of 14 bits, each under 2 bits of scale.
+      if (!startsWith(probe.subarray(3), VP8_START_CODE)) return null;
+      return { width: data.u16(6) & 0x3fff, height: data.u16(8) & 0x3fff };
+    default:
+      return null;
+  }
 }
 
 /**

@@ -1,3 +1,4 @@
+import type { Dimensions } from '../domain/dimensions.ts';
 import type { BoundedReader } from './bounded-reader.ts';
 import { CheckedBytes, concatBytes, latin1Bytes, startsWith } from './bytes.ts';
 import { Damage, FirstDamage } from './damage.ts';
@@ -13,6 +14,12 @@ const MAX_SEGMENTS = 1024;
 const MAX_FILL = 64;
 
 const TEM = 0x01;
+/** The frame headers go from here to SOF15, but for three other markers among them: DHT, JPG and DAC. */
+const SOF0 = 0xc0;
+const DHT = 0xc4;
+const JPG = 0xc8;
+const DAC = 0xcc;
+const SOF15 = 0xcf;
 const RST0 = 0xd0;
 const RST7 = 0xd7;
 const EOI = 0xd9;
@@ -145,6 +152,34 @@ async function walkSegments(
   }
 
   throw new Damage('over_limit');
+}
+
+/**
+ * The dimensions in the frame header, which comes before the first scan. The
+ * segments before it are passed over by their length alone.
+ */
+export async function readJpegDimensions(file: BoundedReader): Promise<Dimensions | null> {
+  let offset = 2;
+  for (let segments = 0; segments < MAX_SEGMENTS; segments++) {
+    const { type, end } = await nextMarker(file, offset);
+    offset = end;
+    if (type === SOS || type === EOI) return null;
+    if (type === TEM || (type >= RST0 && type <= RST7)) continue;
+
+    const length = segmentBytes(await file.read(offset, 2)).u16(0);
+    if (length < 2) throw new Damage('damaged_structure');
+    if (type >= SOF0 && type <= SOF15 && type !== DHT && type !== JPG && type !== DAC) {
+      // After the length and the bits of a sample. A height of 0 is given only after the scan: not found, for us.
+      const frame = segmentBytes(await file.read(offset, Math.min(7, length)));
+      return { height: frame.u16(3), width: frame.u16(5) };
+    }
+    offset += length;
+  }
+  throw new Damage('over_limit');
+}
+
+function segmentBytes(bytes: Uint8Array): CheckedBytes {
+  return new CheckedBytes(bytes, 'damaged_structure');
 }
 
 /** The type of the marker at `offset`, past any fill bytes, and the offset after it. */

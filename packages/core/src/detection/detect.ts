@@ -11,7 +11,7 @@ import { parseC2pa } from './c2pa.ts';
 import { firstCreationDate } from './creation-date.ts';
 import { Damage } from './damage.ts';
 import { parseExif } from './exif.ts';
-import { findContainerReader } from './formats.ts';
+import { findFormat } from './formats.ts';
 import { parseIim } from './iptc.ts';
 import { decodeField, findKnownGenerators, MAX_SEARCHED_LENGTH } from './known-generators.ts';
 import { MentionSearch } from './mention-search.ts';
@@ -68,13 +68,13 @@ export async function detect(file: Blob | Uint8Array): Promise<DetectionResult> 
     const reader = new BoundedReader(file);
     if (reader.size === 0) return failed('empty_file');
 
-    const readContainers = await findContainerReader(reader);
-    if (!readContainers) return result({ status: 'unsupported' });
+    const format = await findFormat(reader);
+    if (!format) return result({ status: 'unsupported' });
 
     const payloads = new MetadataPayloads();
     let damage: ErrorReason | null = null;
     try {
-      await readContainers(reader, payloads);
+      await format.read(reader, payloads);
     } catch (error) {
       damage = reasonOf(error);
     }
