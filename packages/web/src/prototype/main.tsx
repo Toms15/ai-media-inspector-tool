@@ -1,4 +1,4 @@
-// PROTOTYPE, throwaway: five ways of showing a Report, on the real page, chosen by `?variant=`. See NOTES.md.
+// PROTOTYPE, throwaway: six ways of showing a Report, on the real page, chosen by `?variant=`. See NOTES.md.
 import { createRoot } from 'react-dom/client';
 import { PrototypeApp } from './app.tsx';
 

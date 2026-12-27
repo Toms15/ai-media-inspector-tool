@@ -3,7 +3,7 @@ import { useTexts } from '../language.ts';
 import { TEXTS } from '@imprinta/report';
 
 const en = {
-  variants: { A: 'Current', B: 'Gallery', C: 'List and detail', D: 'Priority', E: 'Analysis' },
+  variants: { F: 'Mix', A: 'Current', B: 'Gallery', C: 'List and detail', D: 'Priority', E: 'Analysis' },
   previousVariant: 'Previous variant',
   nextVariant: 'Next variant',
   prototypeOnly: 'Prototype only:',
@@ -93,12 +93,23 @@ const en = {
     metadataNote: 'That metadata is there does not mean that it declares AI.',
     toolsNote: 'A name does not prove that the tool was used.',
   },
+  mix: {
+    sections: 'Go to',
+    overview: 'Figures for all the images',
+    of: (part: string, total: string) => `${part} of ${total}`,
+    outOf: (total: string) => `of ${total}`,
+    openAll: 'Open all',
+    closeAll: 'Close all',
+    removeFilter: (name: string) => `Remove the filter: ${name}`,
+    restLead: 'Nothing was found in the metadata that was read, or the format is not supported.',
+    previews: (isOn: boolean) => `Previews: ${isOn ? 'yes' : 'no'}`,
+  },
 };
 
 type Words = typeof en;
 
 const it: Words = {
-  variants: { A: 'Attuale', B: 'Galleria', C: 'Lista e dettaglio', D: 'Priorità', E: 'Analisi' },
+  variants: { F: 'Mix', A: 'Attuale', B: 'Galleria', C: 'Lista e dettaglio', D: 'Priorità', E: 'Analisi' },
   previousVariant: 'Variante precedente',
   nextVariant: 'Variante successiva',
   prototypeOnly: 'Solo nel prototipo:',
@@ -187,6 +198,17 @@ const it: Words = {
     software: 'Software',
     metadataNote: 'Che i metadati ci siano non significa che dichiarino IA.',
     toolsNote: 'Un nome non prova che lo strumento sia stato usato.',
+  },
+  mix: {
+    sections: 'Vai a',
+    overview: 'Dati di tutte le immagini',
+    of: (part, total) => `${part} su ${total}`,
+    outOf: (total) => `su ${total}`,
+    openAll: 'Apri tutto',
+    closeAll: 'Chiudi tutto',
+    removeFilter: (name) => `Rimuovi il filtro: ${name}`,
+    restLead: 'Nei metadati letti non è stato trovato nulla, oppure il formato non è supportato.',
+    previews: (isOn) => `Anteprime: ${isOn ? 'sì' : 'no'}`,
   },
 };
 

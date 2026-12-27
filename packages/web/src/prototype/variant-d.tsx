@@ -10,7 +10,7 @@ import { FileName, Picture, ReportFrame, type VariantProps } from './common.tsx'
 import { declaresAi, groupSignals, reasonOf, type Entry } from './entries.ts';
 import { useWords, type Words } from './words.ts';
 
-interface Group {
+export interface Group {
   readonly key: string;
   readonly title: ReactNode;
   /** What it means, and what to do. */
@@ -79,14 +79,11 @@ function groupsOfDeclared(entries: readonly Entry[], texts: Texts, { priority }:
   return groups.filter(({ entries }) => entries.length > 0);
 }
 
-function Priorities({ entries }: { readonly entries: readonly Entry[] }) {
-  const texts = useTexts();
-  const words = useWords();
-  const { number, statuses } = texts;
+/** All the groups, in the order of the page, without the empty ones. */
+export function prioritiesOf(entries: readonly Entry[], texts: Texts, words: Words) {
+  const { statuses } = texts;
   const { priority } = words;
-  const { look, declared, rest } = useMemo(() => sort(entries), [entries]);
-  const origins = useMemo(() => groupsOfDeclared(declared, texts, words), [declared, texts, words]);
-
+  const { look, declared, rest } = sort(entries);
   const toLook: Group[] = [
     { key: 'review', title: statuses.review, lead: priority.review, entries: look.review },
     { key: 'online', title: priority.onlineTitle, lead: priority.online, entries: look.online },
@@ -97,11 +94,20 @@ function Priorities({ entries }: { readonly entries: readonly Entry[] }) {
     { key: 'no_marker', title: statuses.no_marker, lead: priority.noMarkerLead, entries: rest.no_marker },
     { key: 'unsupported', title: statuses.unsupported, lead: priority.unsupportedLead, entries: rest.unsupported },
   ].filter(({ entries }) => entries.length > 0);
+  return { look: toLook, declared: groupsOfDeclared(declared, texts, words), rest: others };
+}
+
+function Priorities({ entries }: { readonly entries: readonly Entry[] }) {
+  const texts = useTexts();
+  const words = useWords();
+  const { number } = texts;
+  const { priority } = words;
+  const { look: toLook, declared: origins, rest: others } = useMemo(() => prioritiesOf(entries, texts, words), [entries, texts, words]);
 
   const sum = (groups: readonly Group[]) => groups.reduce((total, { entries }) => total + entries.length, 0);
   const sections = [
     { id: 'look', title: priority.look, images: sum(toLook) },
-    { id: 'declared', title: priority.declares, images: declared.length },
+    { id: 'declared', title: priority.declares, images: sum(origins) },
     { id: 'rest', title: priority.rest, images: sum(others) },
   ];
   return (
@@ -133,7 +139,7 @@ function Priorities({ entries }: { readonly entries: readonly Entry[] }) {
       </section>
 
       <section aria-labelledby="declared" className="grid gap-4">
-        <SectionTitle id="declared" title={priority.declares} lead={declared.length > 0 ? priority.declaresLead : priority.noneDeclares} />
+        <SectionTitle id="declared" title={priority.declares} lead={origins.length > 0 ? priority.declaresLead : priority.noneDeclares} />
         <div className="grid grid-flow-dense items-start gap-3 md:grid-cols-2">
           {origins.map(({ key, ...group }) => (
             <OriginCard key={key} {...group} />

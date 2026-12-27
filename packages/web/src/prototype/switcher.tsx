@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { ChevronIcon } from '../ui/icons.tsx';
 import { useWords } from './words.ts';
 
-export const VARIANTS = ['A', 'B', 'C', 'D', 'E'] as const;
+export const VARIANTS = ['F', 'A', 'B', 'C', 'D', 'E'] as const;
 export type Variant = (typeof VARIANTS)[number];
 
 /** Where the arrow keys already do something. */

@@ -1,6 +1,6 @@
 // PROTOTYPE, throwaway: variant E, "Analisi". Figures that filter, folders that set what they are about, a dense table.
 import { useMemo, useState, type ReactNode } from 'react';
-import type { DetectedStatus } from '@imprinta/core';
+import type { DetectedStatus, DetectionResult } from '@imprinta/core';
 import {
   combinationOf,
   countImage,
@@ -25,13 +25,13 @@ import { useWords, type Words } from './words.ts';
 
 type Provenance = ProvenanceCombination | 'online' | 'unknown';
 
-interface Filters {
+export interface Filters {
   readonly status: DetectedStatus | null;
   readonly provenance: Provenance | null;
   readonly tool: string | null;
 }
 
-const NO_FILTERS: Filters = { status: null, provenance: null, tool: null };
+export const NO_FILTERS: Filters = { status: null, provenance: null, tool: null };
 
 export function VariantE(props: VariantProps) {
   return (
@@ -57,26 +57,14 @@ function Analysis({ entries }: { readonly entries: readonly Entry[] }) {
   const counts = useMemo(() => inFolder.reduce((sum, { result }) => countImage(sum, result), NO_COUNTS), [inFolder]);
   const chosen = useMemo(
     () =>
-      inFolder.filter(({ result }) => {
-        const { status, provenance, tool } = filters;
-        if (status !== null && result.status !== status) return false;
-        if (tool !== null && !result.ai_tools.includes(tool)) return false;
-        if (provenance === null) return true;
-        return provenance === 'online' ? isC2paOnline(result) : (combinationOf(result) ?? 'unknown') === provenance;
-      }),
+      inFolder.filter(({ result }) => passes(filters, result)),
     [inFolder, filters],
   );
   /** Chooses a figure, or lets it go when it is the chosen one. */
   const toggle = <Key extends keyof Filters>(key: Key, value: Filters[Key]) =>
     setFilters((old) => ({ ...old, [key]: old[key] === value ? null : value }));
 
-  const { status, provenance, tool } = filters;
-  const active: (readonly [keyof Filters, string])[] = [];
-  if (status) active.push(['status', texts.statuses[status]]);
-  if (provenance === 'online') active.push(['provenance', page.onlineOnly]);
-  else if (provenance === 'unknown') active.push(['provenance', `${words.metadata}: ${analysis.unknown}`]);
-  else if (provenance) active.push(['provenance', texts.provenanceCounts.combinations[provenance]]);
-  if (tool) active.push(['tool', tool]);
+  const active = useFilterNames(filters);
 
   return (
     <div className="grid gap-4">
@@ -84,22 +72,7 @@ function Analysis({ entries }: { readonly entries: readonly Entry[] }) {
         <p className="-mb-2 text-sm lg:col-span-3">
           {analysis.figuresOf} <FileName name={folder || analysis.everything} className="font-semibold wrap-anywhere" /> · {page.images}: {number(inFolder.length)}
         </p>
-        <Figure title={texts.imagesByStatus} note={texts.noMarkerWarning}>
-          <StatusBar statuses={counts.statuses} onChoose={(value) => toggle('status', value)} />
-          <div className="mt-2 grid gap-x-3 sm:grid-cols-2 xl:grid-cols-3">
-            {DETECTED_STATUSES.map((value) => (
-              <FigureButton key={value} isOn={status === value} images={counts.statuses[value]} onClick={() => toggle('status', value)}>
-                <StatusLabel status={value} />
-              </FigureButton>
-            ))}
-          </div>
-        </Figure>
-        <Figure title={words.metadata} note={analysis.metadataNote}>
-          <Matrix counts={counts} total={inFolder.length} chosen={provenance} onChoose={(value) => toggle('provenance', value)} />
-        </Figure>
-        <Figure title={texts.toolCounts.title} note={analysis.toolsNote}>
-          <Tools counts={counts} chosen={tool} onChoose={(value) => toggle('tool', value)} />
-        </Figure>
+        <Overview counts={counts} total={inFolder.length} filters={filters} onToggle={toggle} />
       </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
@@ -134,9 +107,65 @@ function Analysis({ entries }: { readonly entries: readonly Entry[] }) {
   );
 }
 
+/** Whether every filter lets an image through. */
+export function passes({ status, provenance, tool }: Filters, result: DetectionResult): boolean {
+  if (status !== null && result.status !== status) return false;
+  if (tool !== null && !result.ai_tools.includes(tool)) return false;
+  if (provenance === null) return true;
+  return provenance === 'online' ? isC2paOnline(result) : (combinationOf(result) ?? 'unknown') === provenance;
+}
+
+/** The filters that are on, by name. */
+export function useFilterNames(filters: Filters): readonly (readonly [keyof Filters, string])[] {
+  const texts = useTexts();
+  const words = useWords();
+  const { status, provenance, tool } = filters;
+  const active: (readonly [keyof Filters, string])[] = [];
+  if (status) active.push(['status', texts.statuses[status]]);
+  if (provenance === 'online') active.push(['provenance', texts.page.onlineOnly]);
+  else if (provenance === 'unknown') active.push(['provenance', `${words.metadata}: ${words.analysis.unknown}`]);
+  else if (provenance) active.push(['provenance', texts.provenanceCounts.combinations[provenance]]);
+  if (tool) active.push(['tool', tool]);
+  return active;
+}
+
+interface OverviewProps {
+  readonly counts: Counts;
+  readonly total: number;
+  readonly filters: Filters;
+  readonly onToggle: <Key extends keyof Filters>(key: Key, value: Filters[Key]) => void;
+}
+
+/** The three figures, each of whose numbers is a filter. */
+export function Overview({ counts, total, filters: { status, provenance, tool }, onToggle }: OverviewProps) {
+  const texts = useTexts();
+  const words = useWords();
+  const { analysis } = words;
+  return (
+    <>
+        <Figure title={texts.imagesByStatus} note={texts.noMarkerWarning}>
+          <StatusBar statuses={counts.statuses} onChoose={(value) => onToggle('status', value)} />
+          <div className="mt-2 grid gap-x-3 @min-[26rem]:grid-cols-2 @min-[36rem]:grid-cols-3">
+            {DETECTED_STATUSES.map((value) => (
+              <FigureButton key={value} isOn={status === value} images={counts.statuses[value]} onClick={() => onToggle('status', value)}>
+                <StatusLabel status={value} />
+              </FigureButton>
+            ))}
+          </div>
+        </Figure>
+        <Figure title={words.metadata} note={analysis.metadataNote}>
+          <Matrix counts={counts} total={total} chosen={provenance} onChoose={(value) => onToggle('provenance', value)} />
+        </Figure>
+        <Figure title={texts.toolCounts.title} note={analysis.toolsNote}>
+          <Tools counts={counts} chosen={tool} onChoose={(value) => onToggle('tool', value)} />
+        </Figure>
+    </>
+  );
+}
+
 function Figure({ title, note, children }: { readonly title: string; readonly note: string; readonly children: ReactNode }) {
   return (
-    <section className="min-w-0">
+    <section className="@container min-w-0">
       <h3 className="mb-2 text-sm font-semibold">{title}</h3>
       {children}
       <p className="mt-2 text-xs text-muted-foreground">{note}</p>
