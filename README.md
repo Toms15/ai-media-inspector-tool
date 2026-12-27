@@ -63,11 +63,9 @@ The tool makes no network request. When a file only has the address of Content C
 - **`--csv`** is for a spreadsheet, in Italian or English. Its columns are file (the path from the current folder), status, status code, error, IPTC, C2PA, signature, AI tool, deciding signal, confidence and Rules version. "None found" is said only of a file read in full, otherwise "Not known", which IPTC also says when its Digital Source Type, or the XMP that may hold it, could not be read, and neither means "not AI". It holds no text read from the files and no address of a remote manifest, and a file name cannot run as a formula.
 - **`--json`** is for a script, and is the same in every language:
 
-  Rules version 1.2 comes with the next release: 1.0.0 on npm states 1.1.
-
   ```json
   {
-    "detector_version": "1.0.0",
+    "detector_version": "1.1.0",
     "rules_version": "1.2",
     "files": [{ "path": "photos/a.jpg", "status": "generated", "signals": [] }],
     "unreadable_folders": [],
