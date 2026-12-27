@@ -34,7 +34,8 @@ A good test checks behaviour from the outside and survives a rewrite of the insi
 - `packages/core` uses web-standard APIs only and no image-metadata or C2PA library (ADR 0001). Its `tsconfig.json` enforces the first part: don't widen its `lib` or `types`, and don't work around it with a `/// <reference>`, an ambient declaration or a cast of `globalThis`.
 - The core makes no network request, prints nothing and holds no user-facing text.
 - `packages/report` holds the counts and texts the command and the page share, under the same `tsconfig.json` limits as the core.
-- File access and the terminal belong to `packages/cli`, the DOM to `packages/web`. No UI framework.
+- File access and the terminal belong to `packages/cli`, the DOM to `packages/web`.
+- `packages/web` alone uses React, Tailwind 4 and components in the style of shadcn/ui on Base UI, as build-time dependencies. The components are our code: only those and the variants in use, and none that needs a looser CSP.
 - Code that ships never imports from `vendor/`: the submodule is for tests only. Its code is GPL, its corpus is MIT, and nothing from it is part of what we publish (ADR 0002).
 
 ## Reading image files
@@ -57,7 +58,7 @@ Image metadata is hostile input.
 
 ## Output
 
-- File names, errors and values read from a file are untrusted: replace control characters before the terminal, escape formulas in CSV, and set text in the page with `textContent`, never as HTML.
+- File names, errors and values read from a file are untrusted: replace control characters before the terminal, escape formulas in CSV, and show text in the page only as text, never as HTML (no `dangerouslySetInnerHTML`) or a link.
 - JSON keys and values are stable and do not depend on the language.
 
 ## Web page and accessibility

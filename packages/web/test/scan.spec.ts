@@ -40,7 +40,7 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     await (await chooser).setFiles(folder);
 
     await expect(page.getByRole('status').first()).toHaveText('Scan complete. Images: 4.');
-    await expect(page.getByRole('group', { name: 'Images by status' }).locator('label')).toHaveText([
+    await expect(page.getByRole('radiogroup', { name: 'Images by status' }).locator('label')).toHaveText([
       'All images4',
       'Generated with AI1',
       'Edited with AI1',
