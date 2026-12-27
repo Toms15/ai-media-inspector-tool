@@ -14,11 +14,8 @@ const MAX_RESIZED_WIDTH = 512;
 /** How long a row has to stay on screen before it asks, in milliseconds: those that only scroll past do not. */
 const SETTLE = 120;
 
-export type PageThumbnails = Thumbnails<ImageBitmap>;
-
-export function createThumbnails(): PageThumbnails {
-  return new Thumbnails(decode);
-}
+/** The only one, and not one for each Report: the decodes of the Report before may still be running, and count for the limits. */
+export const thumbnails = new Thumbnails(decode);
 
 /**
  * The middle of a picture, as large as a thumbnail. The browser decodes the
@@ -49,7 +46,6 @@ async function decode(file: Blob, { width, height }: Dimensions): Promise<ImageB
 
 interface ThumbnailProps {
   readonly image: ListedImage;
-  readonly thumbnails: PageThumbnails;
 }
 
 /**
@@ -57,7 +53,7 @@ interface ThumbnailProps {
  * image it is, so it is not announced. Without a picture, its place shows the
  * format, as the name gives it.
  */
-export function Thumbnail({ image: { name, open, result }, thumbnails }: ThumbnailProps) {
+export function Thumbnail({ image: { name, open, result } }: ThumbnailProps) {
   const box = useRef<HTMLSpanElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [isMissing, setIsMissing] = useState(!mayHaveThumbnail(result));
@@ -93,7 +89,7 @@ export function Thumbnail({ image: { name, open, result }, thumbnails }: Thumbna
       clearTimeout(timer);
       takeBack();
     };
-  }, [open, thumbnails, isMissing]);
+  }, [open, isMissing]);
 
   return (
     <span ref={box} aria-hidden="true" className="flex h-12 w-16 shrink-0 overflow-hidden rounded-md border bg-muted">

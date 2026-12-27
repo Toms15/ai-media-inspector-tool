@@ -135,16 +135,23 @@ test('the last 200 used are kept, and every other one is closed', async () => {
   expect(closed()).toBe(1);
   expect(thumbnails.kept(first)?.isClosed).toBe(false);
 
-  thumbnails.close();
+  thumbnails.clear();
   expect(closed()).toBe(201);
 });
 
-test('a picture that comes after everything was closed is closed too', async () => {
-  const { thumbnails, got, ask, decode } = setUp();
+test('a decode that was forgotten counts for the limits until it ends, and its picture is closed', async () => {
+  const { thumbnails, got, ask, decoding, decode } = setUp();
+  ask(6000, 6000);
+  const old = await decode(6000);
+  thumbnails.clear();
+
+  // The first waits for its pixels, and the last for its place.
+  ask(5999, 6000);
   ask(1, 1);
-  const late = await decode(1);
-  thumbnails.close();
-  const picture = late.end();
-  await expect.poll(() => picture.isClosed).toBe(true);
+  ask(2, 1);
+  await expect.poll(decoding).toEqual([6000, 1]);
+  const picture = old.end();
+  await expect.poll(() => decoding().sort()).toEqual([1, 2, 5999]);
+  expect(picture.isClosed).toBe(true);
   expect(got.size).toBe(0);
 });

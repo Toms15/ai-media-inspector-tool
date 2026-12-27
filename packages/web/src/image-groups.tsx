@@ -4,7 +4,7 @@ import { imageReasons, type SectionId, type Texts } from '@imprinta/report';
 import { useTexts } from './language.ts';
 import type { ListedImage, ShownGroup } from './report-images.ts';
 import { StatusLabel } from './status-label.tsx';
-import { Thumbnail, type PageThumbnails } from './thumbnail.tsx';
+import { Thumbnail } from './thumbnail.tsx';
 import { Button } from './ui/button.tsx';
 import { classNames } from './ui/class-names.ts';
 import { ChevronIcon } from './ui/icons.tsx';
@@ -114,13 +114,12 @@ interface RowsProps {
   readonly group: ShownGroup;
   /** How many were asked for. */
   readonly rows: number;
-  readonly thumbnails: PageThumbnails;
   readonly onMore: (group: string, rows: number) => void;
   readonly onOpen: (group: string, index: number) => void;
 }
 
 /** Drawn again only for other images or another language, and not as the details go from one image to the next. */
-export const Rows = memo(function Rows({ group, rows, thumbnails, onMore, onOpen }: RowsProps) {
+export const Rows = memo(function Rows({ group, rows, onMore, onOpen }: RowsProps) {
   const { number, page } = useTexts();
   const { key, images } = group;
   const shown = rowsShown(images.length, rows);
@@ -133,7 +132,6 @@ export const Rows = memo(function Rows({ group, rows, thumbnails, onMore, onOpen
           <Row
             key={image.index}
             image={image}
-            thumbnails={thumbnails}
             hasStatus={group.section === 'declared' || group.id === 'online' || group.id === 'partly_read'}
             onOpen={() => onOpen(key, image.index)}
           />
@@ -160,13 +158,12 @@ export const Rows = memo(function Rows({ group, rows, thumbnails, onMore, onOpen
 
 interface RowProps {
   readonly image: ListedImage;
-  readonly thumbnails: PageThumbnails;
   /** Whether it says its status, which the title of its group does not. */
   readonly hasStatus: boolean;
   readonly onOpen: () => void;
 }
 
-function Row({ image, thumbnails, hasStatus, onOpen }: RowProps) {
+function Row({ image, hasStatus, onOpen }: RowProps) {
   const { index, name, folder, result } = image;
   const texts = useTexts();
   return (
@@ -179,7 +176,7 @@ function Row({ image, thumbnails, hasStatus, onOpen }: RowProps) {
         // Outlined also when a mouse closed the details, to find the row again.
         className="group/row flex w-full scroll-my-16 cursor-pointer items-start gap-3 px-4 py-2 text-left text-sm hover:bg-muted/60 focus:outline-2 focus:-outline-offset-2 focus:outline-ring sm:items-center"
       >
-        <Thumbnail image={image} thumbnails={thumbnails} />
+        <Thumbnail image={image} />
         <span className="grid min-w-0 flex-1 gap-x-4 gap-y-1 sm:grid-cols-2 sm:items-center">
           {/* A file name is hostile input: isolated, and shown with the spaces it has. */}
           <span translate="no" className="min-w-0">

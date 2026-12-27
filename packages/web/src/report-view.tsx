@@ -8,7 +8,7 @@ import { useTexts } from './language.ts';
 import { Overview } from './overview.tsx';
 import { isFound, listedImages, wordsOf, type ShownGroup } from './report-images.ts';
 import type { ScannedImage } from './scan.ts';
-import { createThumbnails } from './thumbnail.tsx';
+import { thumbnails } from './thumbnail.tsx';
 import { Button } from './ui/button.tsx';
 import { classNames } from './ui/class-names.ts';
 import { CloseIcon } from './ui/icons.tsx';
@@ -44,8 +44,7 @@ export function ReportView({ images, counts }: ReportViewProps) {
   const [opened, setOpened] = useState<{ readonly group: string; readonly index: number } | null>(null);
   const searchBox = useRef<HTMLInputElement>(null);
   const { filters, search } = view;
-  const [thumbnails] = useState(createThumbnails);
-  useEffect(() => () => thumbnails.close(), [thumbnails]);
+  useEffect(() => () => thumbnails.clear(), []);
 
   const all = useMemo(() => groupImages(listedImages(images)), [images]);
   const groups = useMemo(() => {
@@ -209,7 +208,7 @@ export function ReportView({ images, counts }: ReportViewProps) {
                   isOpen={isOpen(group.key)}
                   onToggle={(isNowOpen) => toggle([group.key], isNowOpen)}
                 >
-                  <Rows group={group} rows={view.rows[group.key] ?? FIRST_ROWS} thumbnails={thumbnails} onMore={showRows} onOpen={open} />
+                  <Rows group={group} rows={view.rows[group.key] ?? FIRST_ROWS} onMore={showRows} onOpen={open} />
                 </Group>
               ))}
             </div>

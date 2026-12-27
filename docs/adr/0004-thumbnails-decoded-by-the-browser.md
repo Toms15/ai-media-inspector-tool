@@ -8,9 +8,9 @@ Until now only our bounded reader touched the bytes of a file, which are hostile
 
 **What is decoded.** Only a file of a format the core reads (JPEG, PNG, WebP, AVIF, HEIC), told from its bytes, and read without error. Never SVG. Any other file, and one the browser cannot decode, such as a HEIC outside Safari, has a stand-in: an icon and the extension.
 
-**Limits, checked before decoding.** The core reads the dimensions the file declares, with the same bounded reads and caps as the metadata. Not found means no picture. In AVIF and HEIC the boxes are walked and the largest `ispe` counts; a sequence (`moov`) has none, since its frames have their size elsewhere.
+**Limits, checked before decoding.** The core reads the dimensions the file declares, with the same bounded reads and caps as the metadata. Not found means no picture. A JPEG is walked up to its first scan, and has none with a second frame header, or with a marker that has no place there: browsers and we could disagree on which bytes come after it. In AVIF and HEIC the boxes are walked and the largest `ispe` counts; a sequence (`moov`) has none, since its frames have their size elsewhere.
 
-- 50 megapixels for a picture, and for all those being decoded: enough for the 48 of many phones. #101 started from 64, and the owner lowered it because some files take far more memory than their pixels suggest (below).
+- 50 megapixels for a picture, and for all those being decoded, also for a Report that another Scan has replaced: enough for the 48 of many phones. #101 started from 64, and the owner lowered it because some files take far more memory than their pixels suggest (below).
 - 3 pictures at once, 100 MB a file, no side over 10 times the other.
 - Only rows on screen ask, once they have stayed there 120 ms. The last 200 thumbnails are kept, 48 kB each; the others are closed.
 
@@ -19,9 +19,12 @@ Until now only our bounded reader touched the bytes of a file, which are hostile
 ## What is not covered
 
 - **Bugs in the browser's decoders.** The limits do not stop a small, well-formed-looking file made to exploit one. The guards are the browser's sandbox and its updates; the policy and the canvas do not help.
-- **An AVIF or HEIC that lies about its size.** The size is also in the AV1 or HEVC data, which we do not read. Of two files that declared 100 × 100 over 1600 × 1200, Chromium and WebKit decoded the AVIF, and WebKit the HEIC. For these formats the limit guards against accidents, not against an attacker.
+- **A file that lies about its size.** The limits are only as good as our agreement with each browser on where the size is. We tried to break it in Chromium, Firefox and WebKit, and what we did not think of can still get through:
+  - *AVIF and HEIC: they can lie.* The size is also in the AV1 or HEVC data, which we do not read. Of two files that declared 100 × 100 over 1600 × 1200, Chromium and WebKit decoded the AVIF, and WebKit the HEIC. Here the limit guards against accidents, not against an attacker.
+  - *JPEG: no file tried still does.* The first version could be fooled, in all three browsers, by a frame header hidden behind a marker that we passed over and they did not. Some 1,080 crafted files now give no picture, or no larger one than we read: every marker before the frame, two frames, a frame hidden in a valid segment, fill bytes, a height given later (`DNL`), a second frame or a whole second image after the first scan.
+  - *PNG and WebP: no file tried does.* Two `IHDR`, an APNG frame larger than the image, a WebP canvas smaller than its frame, two canvases, an animation frame larger than the canvas.
 - **Memory that depends on more than the pixels.** 50 megapixels are 200 MB at 4 bytes each, but a decoder may need more. Highest rise measured on a Mac with pictures of exactly 50 megapixels, three runs each in Chromium, Firefox and WebKit: 51 to 402 MB for a plain PNG, 355 to 492 MB for a progressive JPEG, and 193 (Firefox) to 908 MB (WebKit) for a PNG with 16 bits a channel, a file of 0.4 MB. A phone may need lower limits.
-- **A decode that never ends.** It cannot be cancelled, so it holds one of the three places, and its pixels, until the next Scan or the tab is closed.
+- **A decode that never ends.** It cannot be cancelled, and another Scan does not free it: it holds one of the three places, and its pixels, until the tab is closed. Three of them, or one of 50 megapixels, and no other thumbnail is made. The rest of the page still works.
 
 The page also holds on to the files for as long as the Report; before, it let them go after the Scan.
 

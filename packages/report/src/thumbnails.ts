@@ -32,7 +32,8 @@ interface Request<Picture> {
 /**
  * Makes thumbnails within the limits, in the order they are asked for, and
  * keeps those used last. `decode` is called only after the dimensions the file
- * declares were read and are within the limits, and may fail.
+ * declares were read and are within the limits, and may fail. There must be only
+ * one of these on a page, since the limits are on what it has asked for.
  */
 export class Thumbnails<Picture extends { close(): void }> {
   readonly #decode: (file: Blob, dimensions: Dimensions) => Promise<Picture>;
@@ -43,7 +44,6 @@ export class Thumbnails<Picture extends { close(): void }> {
   #waiting: (() => void)[] = [];
   #started = 0;
   #pixels = 0;
-  #isClosed = false;
 
   constructor(decode: (file: Blob, dimensions: Dimensions) => Promise<Picture>) {
     this.#decode = decode;
@@ -73,9 +73,12 @@ export class Thumbnails<Picture extends { close(): void }> {
     };
   }
 
-  /** Frees every picture, also those still to come. */
-  close(): void {
-    this.#isClosed = true;
+  /**
+   * Forgets every request and frees every picture, also those still to come.
+   * A decode cannot be stopped: until it ends, it counts for the limits.
+   */
+  clear(): void {
+    for (const request of this.#requests.values()) request.onDone = null;
     this.#requests.clear();
     for (const picture of this.#kept.values()) picture?.close();
     this.#kept.clear();
@@ -95,15 +98,15 @@ export class Thumbnails<Picture extends { close(): void }> {
     // Whatever goes wrong with a file, there is no picture of it.
     const picture = await this.#make(request).catch(() => null);
     this.#started--;
-    if (this.#isClosed) {
-      picture?.close();
-      return;
-    }
-    this.#requests.delete(request.open);
-    // A decode cannot be stopped: one that nobody wants any more is kept, for who scrolls back.
-    if (picture !== undefined) {
-      this.#keep(request.open, picture);
-      request.onDone?.(picture);
+    if (this.#requests.get(request.open) !== request) {
+      picture?.close(); // It was forgotten.
+    } else {
+      this.#requests.delete(request.open);
+      // One that was only taken back is kept, for who scrolls back.
+      if (picture !== undefined) {
+        this.#keep(request.open, picture);
+        request.onDone?.(picture);
+      }
     }
     this.#startNext();
   }
@@ -119,7 +122,7 @@ export class Thumbnails<Picture extends { close(): void }> {
     if (pixels > MAX_PIXELS || Math.max(width, height) > MAX_RATIO * Math.min(width, height)) return null;
 
     while (this.#pixels + pixels > MAX_PIXELS) await new Promise<void>((resolve) => this.#waiting.push(resolve));
-    if (this.#isClosed || !request.onDone) return undefined;
+    if (!request.onDone) return undefined;
 
     this.#pixels += pixels;
     try {
