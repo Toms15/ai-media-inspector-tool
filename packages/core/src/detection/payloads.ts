@@ -57,7 +57,7 @@ export class MetadataPayloads {
   /** The XMP properties in PNG text chunks of their own, at most MAX_FIELD_LENGTH bytes of text each. One can be the prompt. */
   readonly pngProperties: { readonly property: PngProperty; readonly text: Uint8Array }[] = [];
 
-  /** The free text of a PNG or a JPEG, or the PNG properties, that could not be read or were one too many. */
+  /** The free text of a PNG or a JPEG, or the PNG properties, that could not be read or were one too many, and the PNG chunks with a wrong CRC. */
   readonly skippedTexts: SkippedText[] = [];
 
   /** What the AIGC labels in PNG text say. Their text is not kept. */

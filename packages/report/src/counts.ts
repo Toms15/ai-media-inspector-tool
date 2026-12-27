@@ -43,7 +43,7 @@ const TOP_TOOLS = 10;
 /** What the images of a Scan are counted by. Its size does not grow with them: the names of AI tools come from the core's own lists. */
 export interface Counts {
   readonly statuses: StatusCounts;
-  /** Images per Provenance combination. One where neither standard was found, and that was not read in full or has a Digital Source Type that was skipped, is in none. */
+  /** Images per Provenance combination. One where neither standard was found, and that was not read in full or has a Digital Source Type, or an XMP packet, that was skipped, is in none. */
   readonly provenance: Readonly<Record<ProvenanceCombination, number>>;
   /** Images whose only C2PA is a Remote manifest reference: a part of those counted in `provenance`. */
   readonly c2paOnline: number;

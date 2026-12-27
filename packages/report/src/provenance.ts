@@ -4,6 +4,7 @@ import {
   type DetectionResult,
   type Signal,
   type SignatureState,
+  type SkippedText,
   type Verdict,
 } from '@imprinta/core';
 
@@ -13,6 +14,17 @@ import {
 
 /** The containers where a Digital Source Type counts as IPTC: the XMP, and the PNG property chunks, which are copies of it. */
 const IPTC_CONTAINERS: ReadonlySet<Container> = new Set(['xmp', 'png_property']);
+
+/**
+ * Container and name of what, once skipped, leaves unknown whether the file has
+ * a Digital Source Type that counts as IPTC: that property in a PNG chunk of its
+ * own, or a whole XMP packet, in its PNG chunk or in a raw profile.
+ */
+const SOURCE_TYPE_PLACES: readonly SkippedText[] = [
+  { container: 'png_property', field: 'DigitalSourceType' },
+  { container: 'xmp', field: 'XML:com.adobe.xmp' },
+  { container: 'xmp', field: 'Raw profile type xmp' },
+];
 
 /** Which of the two provenance standards a file carries, whatever they say. */
 export type ProvenanceCombination = 'iptc_and_c2pa' | 'iptc_only' | 'c2pa_only' | 'neither';
@@ -30,7 +42,7 @@ export type Declaration =
   /** Only a Remote manifest reference, which is never retrieved. */
   | 'remote'
   | 'absent'
-  /** Not found, in a file that was not read in full; for IPTC, also when a Digital Source Type was skipped as unreadable. */
+  /** Not found, in a file that was not read in full; for IPTC, also when a Digital Source Type, or an XMP packet that could hold one, was skipped as unreadable. */
   | 'unknown';
 
 /** Whether a file was read in full, so that what was not found can be called absent. */
@@ -59,7 +71,7 @@ export function isC2paOnline({ c2pa }: DetectionResult): boolean {
   return c2pa.presence === 'remote_reference';
 }
 
-/** What the IPTC Digital Source Type of a file says. One that was skipped is there, but what it says is not known. */
+/** What the IPTC Digital Source Type of a file says. When one, or an XMP packet that could hold one, was skipped, it is not known. */
 export function iptcDeclaration(result: DetectionResult): Declaration {
   const sourceTypes = iptcSourceTypes(result);
   if (sourceTypes.length > 0) return declared(sourceTypes, 'unsigned');
@@ -88,12 +100,12 @@ function iptcSourceTypes({ signals }: DetectionResult): readonly Signal[] {
 }
 
 /**
- * Whether a Digital Source Type was skipped as unreadable. Only one in a PNG
- * property chunk is noted as skipped: XMP that is not well-formed is damage to
- * the file, and a PNG chunk of XMP with a wrong CRC leaves no trace.
+ * Whether a Digital Source Type, or an XMP packet that could hold one, was
+ * skipped as unreadable. Only in a PNG can they be: other damaged XMP is damage
+ * to the file, which is then not read in full.
  */
 function isSourceTypeSkipped({ skipped_text: skipped }: DetectionResult): boolean {
-  return skipped.some(({ container, field }) => container === 'png_property' && field === 'DigitalSourceType');
+  return skipped.some(({ container, field }) => SOURCE_TYPE_PLACES.some((place) => place.container === container && place.field === field));
 }
 
 function notFound(result: DetectionResult): Declaration {

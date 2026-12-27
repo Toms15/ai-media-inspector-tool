@@ -53,7 +53,7 @@ function factRows(texts: Texts, result: DetectionResult): DetailRow[] {
   return [
     row(labels.status, texts.statuses[status], errorText(texts, result), statusMeanings[status]),
     ...(confidence ? [row(labels.confidence, texts.confidences[confidence])] : []),
-    // In a file read in full, what is not known is a Digital Source Type that was skipped: the row of the skipped text names it.
+    // In a file read in full, what is not known is a Digital Source Type, or an XMP packet, that was skipped: the row of the skipped metadata names it.
     row(labels.iptc, iptcSays === 'unknown' && isReadInFull(result) ? texts.provenance.notKnown : texts.declarations[iptcSays]),
     row(
       labels.c2pa,
