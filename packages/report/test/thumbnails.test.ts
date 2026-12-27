@@ -61,7 +61,7 @@ test('a picture over a limit, or that cannot be read or decoded, is not shown', 
   const heavy = png(103, 100);
   Object.defineProperty(heavy, 'size', { value: 100_000_001 });
 
-  ask(8001, 8000);
+  ask(8001, 6250);
   ask(1010, 100);
   ask(100, 1001);
   ask(103, 100, heavy);
@@ -69,8 +69,11 @@ test('a picture over a limit, or that cannot be read or decoded, is not shown', 
   await expect.poll(() => [...got]).toEqual([[8001, null], [1010, null], [100, null], [103, null], [104, null]]);
   expect(decoding()).toEqual([]);
 
-  ask(8000, 8000);
+  ask(8000, 6250);
   (await decode(8000)).fail();
+  // A phone's photo of 48 megapixels.
+  ask(8064, 6048);
+  (await decode(8064)).end();
   ask(1000, 100);
   const picture = (await decode(1000)).end();
   await expect.poll(() => got.get(1000)).toBe(picture);

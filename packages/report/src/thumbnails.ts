@@ -5,8 +5,8 @@ import { readDimensions, type DetectionResult, type Dimensions } from '@imprinta
  * Why, and what these limits do not cover: ADR 0004.
  */
 
-/** Most pixels of one picture, and of all those being decoded: 256 MB at 4 bytes each, though some files need more. */
-const MAX_PIXELS = 64_000_000;
+/** Most pixels of one picture, and of all those being decoded: 200 MB at 4 bytes each, though some files need more. Photos of 48 megapixels pass. */
+const MAX_PIXELS = 50_000_000;
 const MAX_DECODES = 3;
 const MAX_FILE_LENGTH = 100_000_000;
 /** Most times one side may be the other. */
