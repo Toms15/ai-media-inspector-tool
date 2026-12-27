@@ -7,7 +7,7 @@ Finds the AI-generation markers that image files declare in their metadata, on y
 
 Both use the same detection rules.
 
-**Under construction:** the tool reads JPEG, PNG, WebP, AVIF and HEIC files, and not yet every marker in them; it does not read any other image format. The page is not online yet.
+**Under construction:** the command is not on npm yet, and the page is not online yet. The tool reads JPEG, PNG, WebP, AVIF and HEIC files, and no other image format.
 
 > [!WARNING]
 > - **"No marker found" does not mean "not AI".** The tool reads only what a file declares, and metadata is often missing or removed.
