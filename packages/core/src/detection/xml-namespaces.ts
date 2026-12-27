@@ -92,6 +92,11 @@ export class XmlNamespaces {
     return { uri: this.#resolve(prefix).uri, local, attributes };
   }
 
+  /** What a prefix is bound to where the innermost open element is, or null when it is not bound. */
+  uriOf(prefix: string): string | null {
+    return this.#bindings.get(prefix)?.at(-1)?.uri ?? null;
+  }
+
   /** Ends the scope of the innermost open element. */
   close(): void {
     for (const prefix of this.#declared.pop() ?? []) this.#bindings.get(prefix)?.pop();

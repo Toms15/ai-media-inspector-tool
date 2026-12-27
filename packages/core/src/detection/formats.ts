@@ -19,20 +19,22 @@ interface ImageFormat {
 }
 
 /** Bytes read to tell the format, unless they start an `ftyp` box: then the head is the whole box. */
-const HEAD_LENGTH = 12;
+export const HEAD_LENGTH = 12;
 
 const JPEG_SIGNATURE = latin1Bytes('\xff\xd8\xff');
 const RIFF_SIGNATURE = latin1Bytes('RIFF');
 const WEBP_FORM = latin1Bytes('WEBP');
 
+export const isJpeg = (head: Uint8Array): boolean => startsWith(head, JPEG_SIGNATURE);
+export const isPng = (head: Uint8Array): boolean => startsWith(head, PNG_SIGNATURE);
+export const isWebp = (head: Uint8Array): boolean =>
+  startsWith(head, RIFF_SIGNATURE) && startsWith(head.subarray(8), WEBP_FORM);
+
 /** The formats the detector reads. Any other one is `unsupported`. */
 const FORMATS: readonly ImageFormat[] = [
-  { matches: (head) => startsWith(head, JPEG_SIGNATURE), read: readJpeg },
-  { matches: (head) => startsWith(head, PNG_SIGNATURE), read: readPng },
-  {
-    matches: (head) => startsWith(head, RIFF_SIGNATURE) && startsWith(head.subarray(8), WEBP_FORM),
-    read: readWebp,
-  },
+  { matches: isJpeg, read: readJpeg },
+  { matches: isPng, read: readPng },
+  { matches: isWebp, read: readWebp },
   { matches: isAvifOrHeif, read: readIsobmff },
 ];
 

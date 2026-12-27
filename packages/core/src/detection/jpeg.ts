@@ -7,18 +7,18 @@ import type { MetadataPayloads } from './payloads.ts';
 import { MAX_XMP_LENGTH, parseXmp } from './xmp.ts';
 
 /** Most marker segments walked before the scan. */
-const MAX_SEGMENTS = 1024;
+export const MAX_SEGMENTS = 1024;
 
 /** Most fill bytes accepted before a marker. */
 const MAX_FILL = 64;
 
-const TEM = 0x01;
-const RST0 = 0xd0;
-const RST7 = 0xd7;
-const EOI = 0xd9;
-const SOS = 0xda;
-const APP1 = 0xe1;
-const APP11 = 0xeb;
+export const TEM = 0x01;
+export const RST0 = 0xd0;
+export const RST7 = 0xd7;
+export const EOI = 0xd9;
+export const SOS = 0xda;
+export const APP1 = 0xe1;
+export const APP11 = 0xeb;
 const APP13 = 0xed;
 const COM = 0xfe;
 
@@ -26,8 +26,8 @@ const COM = 0xfe;
 const HEADER_PROBE = 75;
 
 const EXIF_HEADER = latin1Bytes('Exif\0\0');
-const XMP_HEADER = latin1Bytes('http://ns.adobe.com/xap/1.0/\0');
-const EXTENDED_XMP_HEADER = latin1Bytes('http://ns.adobe.com/xmp/extension/\0');
+export const XMP_HEADER = latin1Bytes('http://ns.adobe.com/xap/1.0/\0');
+export const EXTENDED_XMP_HEADER = latin1Bytes('http://ns.adobe.com/xmp/extension/\0');
 const PHOTOSHOP_HEADER = latin1Bytes('Photoshop 3.0\0');
 
 /** The type of a description box, and the label in that of a C2PA manifest store. */
@@ -148,7 +148,7 @@ async function walkSegments(
 }
 
 /** The type of the marker at `offset`, past any fill bytes, and the offset after it. */
-async function nextMarker(file: BoundedReader, offset: number): Promise<{ type: number; end: number }> {
+export async function nextMarker(file: BoundedReader, offset: number): Promise<{ type: number; end: number }> {
   const [first] = await file.read(offset, 1);
   if (first !== 0xff) throw new Damage('damaged_structure');
 

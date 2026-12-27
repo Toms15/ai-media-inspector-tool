@@ -5,13 +5,13 @@ import { MAX_STORE_LENGTH } from './jumbf.ts';
 import type { MetadataPayloads } from './payloads.ts';
 
 /** Most chunks walked. */
-const MAX_CHUNKS = 16384;
+export const MAX_CHUNKS = 16384;
 
 /** `RIFF`, its size and `WEBP`. */
-const FILE_HEADER_LENGTH = 12;
+export const FILE_HEADER_LENGTH = 12;
 
 /** A chunk's type and size, 4 bytes each. */
-const CHUNK_HEADER_LENGTH = 8;
+export const CHUNK_HEADER_LENGTH = 8;
 
 /** What is noted over the walk of one file. */
 interface Walk {
@@ -88,6 +88,6 @@ async function readStore(
   }
 }
 
-function littleEndian(bytes: Uint8Array): CheckedBytes {
+export function littleEndian(bytes: Uint8Array): CheckedBytes {
   return new CheckedBytes(bytes, 'damaged_structure', true);
 }
