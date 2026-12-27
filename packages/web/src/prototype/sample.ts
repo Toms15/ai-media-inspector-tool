@@ -111,6 +111,25 @@ const SAMPLES: readonly (readonly [string, number, Content])[] = [
   ['Loghi e grafica/icona-spedizione.svg', 0, { raw: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 36"%3E%3Cpath d="M4 8h24v18H4zM28 14h9l7 7v5H28z" fill="%23567"/%3E%3Ccircle cx="13" cy="28" r="4"/%3E%3Ccircle cx="36" cy="28" r="4"/%3E%3C/svg%3E' }],
 ];
 
+/** Every AI tool the core knows by name, as a Report writes them. */
+const TOOLS = [
+  ...['Midjourney', 'Adobe Firefly', 'ChatGPT', 'DALL-E', 'Google Gemini', 'Stable Diffusion', 'OpenAI', 'FLUX', 'Leonardo.Ai', 'Ideogram', 'Runway'],
+  ...['Recraft', 'ComfyUI', 'Grok', 'Automatic1111', 'Seedream', 'Kling', 'Imagen', 'InvokeAI', 'NovelAI', 'Fooocus', 'SD.Next'],
+];
+
+/** The sample files, with others that name the first `tools` of the AI tools, some more often than others. */
+export async function listManyTools(tools = TOOLS.length): Promise<Listing> {
+  const { files, ...listing } = await listSample();
+  const named = await Promise.all(
+    TOOLS.slice(0, tools).flatMap((system, rank) =>
+      Array.from({ length: Math.ceil(12 / (rank + 1)) }, (_, copy) =>
+        makeFile([`Archivio immagini/Prova strumenti/${system.toLowerCase()}-${copy + 1}.jpg`, (rank + copy) % 7, { xmp: { source: GENERATED, system } }], rank * 12 + copy),
+      ),
+    ),
+  );
+  return { files: [...files, ...named], ...listing };
+}
+
 let made: Promise<readonly FoundFile[]> | null = null;
 
 /** The sample files, as if a folder had been chosen: `images` of them, repeated in other folders when there are not enough. */

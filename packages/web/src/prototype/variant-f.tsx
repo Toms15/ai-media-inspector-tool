@@ -1,7 +1,7 @@
-// PROTOTYPE, throwaway: variant F, "Mix". D's numbers and groups, E's overview and dialog, all of it collapsible.
+// PROTOTYPE, throwaway: variant F, "Mix". D's numbers and groups, E's overview and dialog; groups and overview are collapsible.
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { DETECTED_STATUSES } from '@imprinta/report';
+import { DETECTED_STATUSES, type Counts } from '@imprinta/report';
 import { ImageDetails } from '../image-details.tsx';
 import { useTexts } from '../language.ts';
 import { StatusLabel } from '../status-label.tsx';
@@ -12,7 +12,7 @@ import { ChevronIcon, CloseIcon } from '../ui/icons.tsx';
 import { FileName, Picture, ReportFrame, StatusBar, type VariantProps } from './common.tsx';
 import { declaresAi, reasonOf, type Entry } from './entries.ts';
 import { prioritiesOf, type Group } from './variant-d.tsx';
-import { NO_FILTERS, Overview, passes, useFilterNames, type Filters } from './variant-e.tsx';
+import { Figure, FigureButton, Matrix, NO_FILTERS, passes, useFilterNames, type Filters, type OverviewProps } from './variant-e.tsx';
 import { useWords } from './words.ts';
 
 /** With so few images on the page, everything is open. */
@@ -40,7 +40,7 @@ interface Section {
 interface View {
   readonly filters: Filters;
   readonly search: string;
-  /** Sections and groups opened or closed by hand. */
+  /** Groups opened or closed by hand. */
   readonly toggled: Readonly<Record<string, boolean>>;
   /** Rows shown in a group, when more than the first. */
   readonly rows: Readonly<Record<string, number>>;
@@ -96,18 +96,12 @@ function Mix({ report: { counts }, entries, hasPreviews = false }: VariantProps)
   }, [all, filters, search, priority, mix, texts]);
   const images = sections.reduce((sum, section) => sum + section.images, 0);
 
-  // What is open by itself: all of a few images; else the first section that has some, with its first group.
-  const withImages = sections.filter((section) => section.images > 0);
-  const isOpen = (key: string): boolean => {
-    const byHand = view.toggled[key];
-    if (byHand !== undefined) return byHand;
-    if (images <= FEW) return true;
-    const first = withImages[0];
-    return key === first?.id || key === first?.groups[0]?.key || (isFiltered && withImages.some(({ id }) => id === key));
-  };
+  // What is open by itself: all of a few images; else the first group, which is of "To look at" when there is something to look at.
+  const firstGroup = sections.flatMap(({ groups }) => groups)[0]?.key;
+  const isOpen = (key: string): boolean => view.toggled[key] ?? (images <= FEW || key === firstGroup);
   const toggle = (key: string, isNowOpen: boolean) => setView((old) => ({ ...old, toggled: { ...old.toggled, [key]: isNowOpen } }));
   const toggleAll = (isNowOpen: boolean) => {
-    const keys = sections.flatMap(({ id, groups }) => [id, ...groups.map(({ key }) => key)]);
+    const keys = sections.flatMap(({ groups }) => groups.map(({ key }) => key));
     setView((old) => ({ ...old, toggled: Object.fromEntries(keys.map((key) => [key, isNowOpen])) }));
   };
   const filter = (next: Partial<Pick<View, 'filters' | 'search'>>) => setView((old) => ({ ...FIRST_VIEW, filters: old.filters, search: old.search, ...next }));
@@ -139,7 +133,6 @@ function Mix({ report: { counts }, entries, hasPreviews = false }: VariantProps)
             aria-disabled={images === 0}
             onClick={() => {
               if (images === 0) return;
-              flushSync(() => toggle(id, true));
               const heading = document.getElementById(id);
               heading?.focus({ preventScroll: true });
               heading?.scrollIntoView({ block: 'start' });
@@ -215,38 +208,36 @@ function Mix({ report: { counts }, entries, hasPreviews = false }: VariantProps)
         // Left out by the filters, or empty with nothing to say.
         if (images === 0 && (isFiltered || id === 'rest')) return null;
         return (
-          <Collapsible
-            key={id}
-            level="section"
-            id={id}
-            title={title}
-            count={count(images, total)}
-            lead={lead}
-            isOpen={images > 0 && isOpen(id)}
-            onToggle={images > 0 ? (isNowOpen) => toggle(id, isNowOpen) : null}
-          >
-            <div className="divide-y overflow-hidden rounded-xl border">
-              {groups.map((group) => (
-                <Collapsible
-                  key={group.key}
-                  level="group"
-                  title={group.title}
-                  count={count(group.entries.length, group.total)}
-                  lead={group.lead}
-                  isOpen={isOpen(group.key)}
-                  onToggle={(isNowOpen) => toggle(group.key, isNowOpen)}
-                >
-                  <Rows
-                    entries={group.entries}
-                    limit={rowsOf(group, view.rows[group.key])}
-                    hasPreviews={hasPreviews}
-                    onMore={(rows) => setView((old) => ({ ...old, rows: { ...old.rows, [group.key]: rows } }))}
-                    onOpen={(index) => setOpened({ group: group.key, index })}
-                  />
-                </Collapsible>
-              ))}
+          <section key={id} aria-labelledby={id} className="grid gap-2">
+            <div>
+              <h3 id={id} tabIndex={-1} className="scroll-mt-4 text-lg font-semibold tracking-tight">
+                {title} <span className="font-normal whitespace-nowrap tabular-nums">({count(images, total)})</span>
+              </h3>
+              <p className="text-sm text-muted-foreground">{lead}</p>
             </div>
-          </Collapsible>
+            {groups.length > 0 && (
+              <div className="divide-y overflow-hidden rounded-xl border">
+                {groups.map((group) => (
+                  <Collapsible
+                    key={group.key}
+                    title={group.title}
+                    count={count(group.entries.length, group.total)}
+                    lead={group.lead}
+                    isOpen={isOpen(group.key)}
+                    onToggle={(isNowOpen) => toggle(group.key, isNowOpen)}
+                  >
+                    <Rows
+                      entries={group.entries}
+                      limit={rowsOf(group, view.rows[group.key])}
+                      hasPreviews={hasPreviews}
+                      onMore={(rows) => setView((old) => ({ ...old, rows: { ...old.rows, [group.key]: rows } }))}
+                      onOpen={(index) => setOpened({ group: group.key, index })}
+                    />
+                  </Collapsible>
+                ))}
+              </div>
+            )}
+          </section>
         );
       })}
 
@@ -308,58 +299,118 @@ function OverviewPanel({ title, counts, children }: { readonly title: string; re
           </>
         )}
       </div>
-      {isOpen && <div className="grid gap-x-8 gap-y-5 px-4 pt-1 pb-4 lg:grid-cols-[minmax(0,1fr)_17rem_17rem]">{children}</div>}
+      {isOpen && <div className="grid gap-5 px-4 pt-1 pb-4">{children}</div>}
     </section>
   );
 }
 
+/** The statuses on the whole width; under them, side by side, the metadata and the AI tools. */
+function Overview({ counts, total, filters: { status, provenance, tool }, onToggle }: OverviewProps) {
+  const texts = useTexts();
+  const words = useWords();
+  return (
+    <>
+      <Figure title={texts.imagesByStatus} note={texts.noMarkerWarning}>
+        <StatusBar statuses={counts.statuses} onChoose={(value) => onToggle('status', value)} />
+        <div className="mt-2 grid sm:-mx-2 sm:flex sm:flex-wrap sm:justify-between sm:gap-x-1 sm:[&>button]:w-auto">
+          {DETECTED_STATUSES.map((value) => (
+            <FigureButton key={value} isOn={status === value} images={counts.statuses[value]} onClick={() => onToggle('status', value)}>
+              <StatusLabel status={value} />
+            </FigureButton>
+          ))}
+        </div>
+      </Figure>
+      <div className="grid items-start gap-x-8 gap-y-5 border-t pt-4 md:grid-cols-2">
+        <Figure title={words.metadata} note={words.analysis.metadataNote}>
+          <Matrix counts={counts} total={total} chosen={provenance} onChoose={(value) => onToggle('provenance', value)} />
+        </Figure>
+        <Figure title={texts.toolCounts.title} note={words.analysis.toolsNote}>
+          <Tools counts={counts} chosen={tool} onChoose={(value) => onToggle('tool', value)} />
+        </Figure>
+      </div>
+    </>
+  );
+}
+
+/** More tools than these go in two columns: as many as are as high as the matrix beside them. */
+const ONE_COLUMN = 7;
+
+/** Every AI tool named, and not only the first ten. The core knows 22, so the list has an end and needs no scroll of its own. */
+function Tools({ counts, chosen, onChoose }: { readonly counts: Counts; readonly chosen: string | null; readonly onChoose: (tool: string) => void }) {
+  const { number, toolCounts } = useTexts();
+  const tools = [...counts.tools].sort(([a, m], [b, n]) => n - m || (a.toLowerCase() < b.toLowerCase() ? -1 : 1));
+  const most = tools[0]?.[1] ?? 1;
+  const isLong = tools.length > ONE_COLUMN;
+  if (tools.length === 0) return <p className="text-sm">{toolCounts.none}</p>;
+  return (
+    <ul
+      role="list"
+      translate="no"
+      // Down the first column and then the second, as they are read out.
+      className={classNames('-mx-1 grid gap-x-3', isLong && 'grid-flow-col grid-cols-2')}
+      style={isLong ? { gridTemplateRows: `repeat(${Math.ceil(tools.length / 2)}, auto)` } : undefined}
+    >
+      {tools.map(([tool, images]) => (
+        <li key={tool} className="min-w-0">
+          <button
+            type="button"
+            aria-pressed={chosen === tool}
+            onClick={() => onChoose(tool)}
+            className={classNames(
+              'grid min-h-7 w-full cursor-pointer items-center gap-2 rounded-md px-1 text-left text-sm hover:bg-muted aria-pressed:bg-muted aria-pressed:font-semibold aria-pressed:ring-1 aria-pressed:ring-foreground aria-pressed:ring-inset',
+              // On a phone two columns leave no room for the bars: the numbers say the same.
+              isLong ? 'grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[7.5rem_minmax(0,1fr)_auto]' : 'grid-cols-[7.5rem_minmax(0,1fr)_auto]',
+            )}
+          >
+            <span className="truncate">{tool}</span>
+            <span aria-hidden="true" className={classNames('h-2', isLong && 'max-sm:hidden')}>
+              <span className="block h-full rounded-r-sm bg-foreground/60" style={{ width: `${(images / most) * 100}%` }} />
+            </span>
+            <span className="tabular-nums">{number(images)}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 interface CollapsibleProps {
-  readonly level: 'section' | 'group';
-  /** Of the button, to go to it. */
-  readonly id?: string;
   readonly title: ReactNode;
   readonly count: string;
   /** What it means and what to do: there also when it is closed. */
   readonly lead: string;
   readonly isOpen: boolean;
-  /** Null when there is nothing to open. */
-  readonly onToggle: ((isOpen: boolean) => void) | null;
+  readonly onToggle: (isOpen: boolean) => void;
   readonly children: ReactNode;
 }
 
-function Collapsible({ level, id, title, count, lead, isOpen, onToggle, children }: CollapsibleProps) {
+/** A group. Where there is room its title and its advice share a line, so that many closed groups stay short. */
+function Collapsible({ title, count, lead, isOpen, onToggle, children }: CollapsibleProps) {
   const leadId = useId();
-  const isSection = level === 'section';
-  const Heading = isSection ? 'h3' : 'h4';
-  const name = (
-    <span>
-      {title} <span className="font-normal whitespace-nowrap tabular-nums">({count})</span>
-    </span>
-  );
   return (
-    <section className={isSection ? 'grid gap-2' : ''}>
-      <div className={classNames('relative', isSection ? '-mx-2 rounded-lg px-2 py-1' : 'px-4 py-2.5', !isSection && isOpen && 'border-b bg-card', onToggle !== null && 'hover:bg-muted/60')}>
-        <Heading className={isSection ? 'text-lg font-semibold tracking-tight' : 'text-sm font-semibold'}>
-          {onToggle ? (
-            // The whole head can be clicked, but only the title names the button.
-            <button
-              type="button"
-              id={id}
-              aria-expanded={isOpen}
-              aria-describedby={leadId}
-              onClick={() => onToggle(!isOpen)}
-              className="flex w-full scroll-mt-4 cursor-pointer items-center justify-between gap-2 rounded-sm text-left after:absolute after:inset-0"
-            >
-              {name}
-              <ChevronIcon className={isOpen ? 'rotate-180' : ''} />
-            </button>
-          ) : (
-            name
-          )}
-        </Heading>
-        <p id={leadId} className="pr-6 text-sm text-muted-foreground">
+    <section>
+      <div
+        className={classNames(
+          'relative grid gap-x-4 px-4 py-2.5 pr-10 text-sm hover:bg-muted/60 lg:grid-cols-[19rem_minmax(0,1fr)]',
+          isOpen && 'border-b bg-card',
+        )}
+      >
+        <h4 className="font-semibold">
+          {/* The whole head can be clicked, but only the title names the button. */}
+          <button
+            type="button"
+            aria-expanded={isOpen}
+            aria-describedby={leadId}
+            onClick={() => onToggle(!isOpen)}
+            className="cursor-pointer rounded-sm text-left after:absolute after:inset-0"
+          >
+            {title} <span className="font-normal whitespace-nowrap tabular-nums">({count})</span>
+          </button>
+        </h4>
+        <p id={leadId} className="text-muted-foreground">
           {lead}
         </p>
+        <ChevronIcon className={classNames('absolute top-3 right-4', isOpen && 'rotate-180')} />
       </div>
       {isOpen && children}
     </section>

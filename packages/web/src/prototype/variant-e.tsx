@@ -129,7 +129,7 @@ export function useFilterNames(filters: Filters): readonly (readonly [keyof Filt
   return active;
 }
 
-interface OverviewProps {
+export interface OverviewProps {
   readonly counts: Counts;
   readonly total: number;
   readonly filters: Filters;
@@ -137,7 +137,7 @@ interface OverviewProps {
 }
 
 /** The three figures, each of whose numbers is a filter. */
-export function Overview({ counts, total, filters: { status, provenance, tool }, onToggle }: OverviewProps) {
+function Overview({ counts, total, filters: { status, provenance, tool }, onToggle }: OverviewProps) {
   const texts = useTexts();
   const words = useWords();
   const { analysis } = words;
@@ -145,7 +145,7 @@ export function Overview({ counts, total, filters: { status, provenance, tool },
     <>
         <Figure title={texts.imagesByStatus} note={texts.noMarkerWarning}>
           <StatusBar statuses={counts.statuses} onChoose={(value) => onToggle('status', value)} />
-          <div className="mt-2 grid gap-x-3 @min-[26rem]:grid-cols-2 @min-[36rem]:grid-cols-3">
+          <div className="mt-2 grid gap-x-3 sm:grid-cols-2 xl:grid-cols-3">
             {DETECTED_STATUSES.map((value) => (
               <FigureButton key={value} isOn={status === value} images={counts.statuses[value]} onClick={() => onToggle('status', value)}>
                 <StatusLabel status={value} />
@@ -163,9 +163,9 @@ export function Overview({ counts, total, filters: { status, provenance, tool },
   );
 }
 
-function Figure({ title, note, children }: { readonly title: string; readonly note: string; readonly children: ReactNode }) {
+export function Figure({ title, note, children }: { readonly title: string; readonly note: string; readonly children: ReactNode }) {
   return (
-    <section className="@container min-w-0">
+    <section className="min-w-0">
       <h3 className="mb-2 text-sm font-semibold">{title}</h3>
       {children}
       <p className="mt-2 text-xs text-muted-foreground">{note}</p>
@@ -180,7 +180,7 @@ interface FigureButtonProps {
   readonly children: ReactNode;
 }
 
-function FigureButton({ isOn, images, onClick, children }: FigureButtonProps) {
+export function FigureButton({ isOn, images, onClick, children }: FigureButtonProps) {
   const { number } = useTexts();
   return (
     <button
@@ -206,7 +206,7 @@ interface MatrixProps {
 }
 
 /** IPTC across, C2PA down; what fits in neither is under it. */
-function Matrix({ counts, total, chosen, onChoose }: MatrixProps) {
+export function Matrix({ counts, total, chosen, onChoose }: MatrixProps) {
   const texts = useTexts();
   const { number, page } = texts;
   const { analysis } = useWords();

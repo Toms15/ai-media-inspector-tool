@@ -14,7 +14,7 @@ import type { Listing } from '../files.ts';
 import { Button } from '../ui/button.tsx';
 import type { VariantProps } from './common.tsx';
 import { entriesOf } from './entries.ts';
-import { listSample } from './sample.ts';
+import { listManyTools, listSample } from './sample.ts';
 import { Switcher, VARIANTS, type Variant } from './switcher.tsx';
 import { VariantB } from './variant-b.tsx';
 import { VariantC } from './variant-c.tsx';
@@ -164,6 +164,9 @@ function SampleButtons({ start, previews }: SampleButtonsProps) {
       </Button>
       <Button size="sm" variant="outline" onClick={() => void start(() => listSample(2000))}>
         {words.loadMany}
+      </Button>
+      <Button size="sm" variant="outline" onClick={() => void start(() => listManyTools())}>
+        {words.loadManyTools}
       </Button>
       {previews && (
         <Button size="sm" variant="outline" aria-pressed={previews.isOn} onClick={() => previews.onChange(!previews.isOn)}>
