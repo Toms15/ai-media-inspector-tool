@@ -288,7 +288,8 @@ test.concurrent('one file named alone says why it has its status', async () => {
     'composite.jpg': jpegWithXmp('iptc:DigitalSourceType="composite"'),
     'partly.png': 'png/c2pa-compressed-ingredient.png',
     'xmp-only.jpg': await withXmp('jpeg/c2pa-camera-capture.jpg', 'iptc:DigitalSourceType="trainedAlgorithmicMedia"'),
-    'label.jpg': 'jpeg/aigc-xmp-other-value.jpg',
+    // Cut short, so it is not read in full.
+    'label.jpg': (await readFile(new URL('jpeg/aigc-xmp-other-value.jpg', corpus))).subarray(0, -9),
     'both.png': await withC2paTexts('png/c2pa-ai-disclosure.png', {
       digitalCapture: 'composite',
       modelType: 'other',
@@ -441,6 +442,7 @@ Status                      Needs review
   // What was read answers whether AI was used.
   expect(partly.stdout).toMatch(/ {2}Declares AI\n {28}The file holds Content Credentials that this tool\n.*They may say more\.\nSignature/s);
   expect(xmpOnly.stdout).toMatch(/^IPTC .* {2}Declares AI\nC2PA .* {2}Present, does not declare AI$/m);
+  expect(label.stdout).toMatch(/^IPTC .* {2}Not known: the file was not read in full$/m);
   expect(label.stdout).toContain('    Value  Does not state generated content with certainty, or cannot be read\n');
   // An ambiguous value says more than a disclosure, which here has none of the details that are shown.
   expect(both.stdout).toMatch(/^C2PA .* {2}Present, does not clearly declare AI$.*^ {4}Value {2}Present, without details$/ms);

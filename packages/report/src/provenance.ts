@@ -87,7 +87,11 @@ function iptcSourceTypes({ signals }: DetectionResult): readonly Signal[] {
   return signals.filter((signal) => isSourceType(signal) && IPTC_CONTAINERS.has(signal.container));
 }
 
-/** Whether a Digital Source Type was skipped as unreadable. Only one in a PNG property chunk can be: damaged XMP is a partial read. */
+/**
+ * Whether a Digital Source Type was skipped as unreadable. Only one in a PNG
+ * property chunk is noted as skipped: XMP that is not well-formed is damage to
+ * the file, and a PNG chunk of XMP with a wrong CRC leaves no trace.
+ */
 function isSourceTypeSkipped({ skipped_text: skipped }: DetectionResult): boolean {
   return skipped.some(({ container, field }) => container === 'png_property' && field === 'DigitalSourceType');
 }
