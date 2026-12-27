@@ -7,14 +7,28 @@ Finds the AI-generation markers that image files declare in their metadata, on y
 
 Both use the same detection rules.
 
-**Under construction:** the command is not on npm yet, and the page is not online yet. The tool reads JPEG, PNG, WebP, AVIF and HEIC files, and no other image format.
+- **On the web, with nothing to install:** <https://toms15.github.io/imprinta-tool/>
+- **In a terminal,** with [Node.js](https://nodejs.org) 24 or later: `npx imprinta scan photos`
 
-> [!WARNING]
-> - **"No marker found" does not mean "not AI".** The tool reads only what a file declares, and metadata is often missing or removed.
-> - **C2PA signatures are not verified.** What a manifest declares counts as it is written, and could have been altered.
-> - **The tool does not guarantee compliance with the EU AI Act.**
+It reads JPEG, PNG, WebP, AVIF and HEIC files, and no other image format.
 
-## Usage
+## What it cannot tell
+
+- **"No marker found" does not mean "not AI".** The tool reads only the metadata, which is what a file declares about itself. It does not look at the picture, so it cannot recognise an AI image by sight.
+- **Metadata is often lost.** Many CDNs, image optimizers, social networks and messaging apps remove it. Check the original file when you can.
+- **C2PA signatures are not verified.** What a manifest declares counts as it is written, and could have been altered.
+- **The tool does not guarantee compliance with the EU AI Act.**
+
+## The command
+
+Run it without installing it, or install it to have the `imprinta` command everywhere:
+
+```sh
+npx imprinta scan photos
+
+npm install --global imprinta
+imprinta scan photos
+```
 
 ```sh
 imprinta scan photos            # the images that need a look or a second check, then the counts
@@ -22,8 +36,17 @@ imprinta scan photo.jpg         # one file: why it has its status
 imprinta scan --all photos a.jpg
 imprinta scan --csv photos > report.csv
 imprinta scan --json photos > report.json
-imprinta scan --help
+imprinta --help
+imprinta --version
 ```
+
+| Option | What it does |
+| --- | --- |
+| `--all` | Lists every image, and not only those that need a look or have Content Credentials only online |
+| `--json` | Prints every image as JSON, for scripts |
+| `--csv` | Prints every image as CSV, for a spreadsheet |
+| `--help` | Shows the help |
+| `--version` | Prints the version, alone |
 
 Folders are scanned with their subfolders. Hidden files and folders and symlinks inside them are skipped, and files that are not images are ignored. Texts are in Italian or English, following `LC_ALL`, `LC_MESSAGES` or `LANG`.
 
@@ -33,7 +56,7 @@ Folders are scanned with their subfolders. Hidden files and folders and symlinks
 
 The tool makes no network request. When a file only has the address of Content Credentials kept online, it says so and shows the address, but does not read them: they may say more. In a scan of many files these images are listed too, whatever their status, with a line under the name; they do not change the exit code. Check them with a tool that reads Content Credentials online.
 
-#### CSV and JSON
+### CSV and JSON
 
 `--csv` and `--json` print every image, also those with no marker and those in error; `--all` adds nothing to them, and they cannot be used together. Folders that could not be read and a Report cut short by Ctrl-C are told on standard error. The exit codes are the same.
 
@@ -42,7 +65,7 @@ The tool makes no network request. When a file only has the address of Content C
 
   ```json
   {
-    "detector_version": "0.0.0",
+    "detector_version": "1.0.0",
     "rules_version": "1.1",
     "files": [{ "path": "photos/a.jpg", "status": "generated", "signals": [] }],
     "unreadable_folders": [],
@@ -52,16 +75,18 @@ The tool makes no network request. When a file only has the address of Content C
 
   Each file has its path, as it was named, and all the keys of the [corpus result format](https://github.com/Toms15/imprinta-ai-image-provenance/blob/main/tests/corpus/README.md#expected-result) except `file`, `description` and `assume` (the example leaves most of them out); `ai_tools` and `skipped_text` are always there, even empty. `partial` is `true` after Ctrl-C. It never holds a prompt or other free text, but it does hold short values the file declares, such as the software name and the address of a remote manifest: treat them as untrusted.
 
+### Exit codes
+
 | Exit code | Meaning |
 | --- | --- |
-| 0 | No image is generated, edited, to review or in error, or `--help` was asked for. It never means "no AI": unsupported images were not read, and they do not change the code |
+| 0 | No image is generated, edited, to review or in error, or `--help` or `--version` was asked for. It never means "no AI": unsupported images were not read, and they do not change the code |
 | 1 | At least one is, or a folder could not be read |
 | 2 | Usage error, such as a path that does not exist: nothing was scanned |
 | 130 | Interrupted with Ctrl-C, after a partial Report |
 
-### Web page
+## The web page
 
-Choose a folder or files, or drop them on the page: it gives the same Report as the command, in Italian or English. Nothing is saved, so closing the tab loses the result.
+Open <https://toms15.github.io/imprinta-tool/> in Safari 16.4, Chrome 111 or Firefox 128, or later. Choose a folder or files, or drop them on the page: it gives the same Report as the command, in Italian or English. Nothing is saved, so closing the tab loses the result.
 
 - **Filters:** by status and by provenance metadata, also together. "C2PA online only" finds the images whose Content Credentials are only online.
 - **Details:** choose a file name to see why the image has its status, in the same words as `imprinta scan photo.jpg`.
@@ -70,12 +95,7 @@ Choose a folder or files, or drop them on the page: it gives the same Report as 
 
 The files are read in the browser and never leave the computer: once loaded, the page makes no network request. As a second safeguard, a rule written in the page, its Content Security Policy, tells the browser to block the usual ways of sending data out: background requests, forms, embedded pages and images from the web. That rule has limits. It does not block opening another address, direct connections to other computers (WebRTC), connecting to a site in advance (`preconnect`, in some browsers) or loading scripts and styles from the page's own site. The page's code does none of these once loaded.
 
-Until it is online, build it and open the address that the last command prints:
-
-```sh
-npm run build
-npm exec -w packages/web -- vite preview
-```
+Its one link opens the third-party licences, on the same site, when you choose it. The page is hosted by GitHub Pages, which sees the visits as any host does, but never your files.
 
 ## Development
 
@@ -88,7 +108,7 @@ npm ci
 npm run check
 ```
 
-`npm run check` runs the typecheck, Vitest and the Playwright test of the built page side by side, as CI does; the first time, it downloads the Chromium that Playwright drives. `npm run build` builds the command and the page. In a clone or worktree without the submodule, run `git submodule update --init` first. In one made before the plugin's repo changed its name, run `git submodule sync` to take the new address.
+`npm run check` runs the typecheck, Vitest, the Playwright test of the built page and the build of the command side by side, as CI does; the first time, it downloads the Chromium that Playwright drives. `npm run build` builds the command and the page; `npm exec -w packages/web -- vite preview` then prints an address that shows the page. In a clone or worktree without the submodule, run `git submodule update --init` first. In one made before the plugin's repo changed its name, run `git submodule sync` to take the new address.
 
 | Folder | Contents |
 | --- | --- |
@@ -100,6 +120,8 @@ npm run check
 
 To update the submodule: `git -C vendor/ai-media-inspector fetch && git -C vendor/ai-media-inspector checkout <commit>`, then commit `vendor/ai-media-inspector`.
 
+The build stops when a library in it is missing from `THIRD-PARTY-NOTICES.txt`, or is there with another version or licence. How to publish a version: [docs/releasing.md](https://github.com/Toms15/imprinta-tool/blob/main/docs/releasing.md).
+
 ## Licence
 
-[MIT](LICENSE). The submodule keeps its own licence and is never part of a published package.
+[MIT](https://github.com/Toms15/imprinta-tool/blob/main/LICENSE). The command and the page contain libraries and data by others: see [THIRD-PARTY-NOTICES.txt](https://github.com/Toms15/imprinta-tool/blob/main/THIRD-PARTY-NOTICES.txt). The submodule keeps its own licence and is never part of a published package.

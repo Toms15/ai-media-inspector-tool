@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
+import { DETECTOR_VERSION } from '@imprinta/core';
 import { languageOf, printable, TEXTS, TOOL_NAME } from '@imprinta/report';
 import { lookUp } from './files.ts';
 import { csvFormat, detailsFormat, jsonFormat, textFormat, type Format } from './formats.ts';
@@ -26,7 +27,13 @@ const locale = LC_ALL || LC_MESSAGES || LANG || Intl.DateTimeFormat().resolvedOp
 const texts = TEXTS[languageOf(locale)];
 
 /** The options, none of which takes a value. */
-const OPTIONS = { all: { type: 'boolean' }, json: { type: 'boolean' }, csv: { type: 'boolean' }, help: { type: 'boolean' } } as const;
+const OPTIONS = {
+  all: { type: 'boolean' },
+  json: { type: 'boolean' },
+  csv: { type: 'boolean' },
+  help: { type: 'boolean' },
+  version: { type: 'boolean' },
+} as const;
 
 /** Runs the command and gives its exit code. */
 async function main(args: string[]): Promise<number> {
@@ -46,6 +53,10 @@ async function main(args: string[]): Promise<number> {
 
   if (values.help === true) {
     await print(`${TOOL_NAME}\n\n${texts.command.usage}\n\n${texts.command.help}\n\n${texts.noMarkerWarning}\n`);
+    return EXIT.nothingToLookAt;
+  }
+  if (values.version === true) {
+    await print(`${DETECTOR_VERSION}\n`);
     return EXIT.nothingToLookAt;
   }
   if (values.json === true && values.csv === true) return usageError(texts.command.jsonOrCsv);

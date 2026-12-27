@@ -1,6 +1,6 @@
 {
   "name": "@imprinta/web",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -10,8 +10,8 @@
   },
   "devDependencies": {
     "@base-ui/react": "^1.10.0",
-    "@imprinta/core": "0.0.0",
-    "@imprinta/report": "0.0.0",
+    "@imprinta/core": "*",
+    "@imprinta/report": "*",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

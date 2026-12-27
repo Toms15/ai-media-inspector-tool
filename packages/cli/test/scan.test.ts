@@ -552,11 +552,15 @@ test.concurrent('a usage error exits 2 before anything is read', async () => {
   expect(both).toEqual({ code: 2, stdout: '', stderr: `Use either --json or --csv, not both.\n${usage}` });
 });
 
-test.concurrent('--help explains the options and exits 0', async () => {
+test.concurrent('--help explains the options, --version gives the package\'s, and both exit 0', async () => {
   const { code, stdout, stderr } = await imprinta(root, ['scan', '--help']);
 
   expect({ code, stderr }).toEqual({ code: 0, stderr: '' });
-  expect(stdout).toMatch(/^Imprinta – AI Image Provenance\n\nUsage: imprinta scan .*--json .*--csv /s);
+  expect(stdout).toMatch(/^Imprinta – AI Image Provenance\n\nUsage: imprinta scan .*--json .*--csv .*--version /s);
+
+  // The published package's, which is not the one the number comes from.
+  const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  expect(await imprinta(root, ['--version'])).toEqual({ code: 0, stdout: `${version}\n`, stderr: '' });
 });
 
 // Characters that JSON.stringify leaves as they are, and that a terminal would obey.

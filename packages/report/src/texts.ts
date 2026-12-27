@@ -181,6 +181,7 @@ export interface Texts {
     readonly openDetails: string;
     readonly imageDetails: string;
     readonly close: string;
+    readonly thirdPartyLicences: string;
     readonly howItWorks: {
       readonly title: string;
       readonly readTitle: string;
@@ -394,11 +395,12 @@ const en: Texts = {
 Finds the AI-generation markers that image files declare in their metadata.
 
 Options:
-  --all   List every image, and not only those that need a look or have
-          Content Credentials only online
-  --json  Print every image as JSON, for scripts: the same in every language
-  --csv   Print every image as CSV, for a spreadsheet
-  --help  Show this help
+  --all      List every image, and not only those that need a look or have
+             Content Credentials only online
+  --json     Print every image as JSON, for scripts: the same in every language
+  --csv      Print every image as CSV, for a spreadsheet
+  --help     Show this help
+  --version  Show the version
 
 To see why one image has its status, name that file alone:
   imprinta scan photo.jpg
@@ -444,6 +446,7 @@ With --json and --csv, warnings go to standard error. To save the Report:
     openDetails: 'Choose a file name to see why the image has its status.',
     imageDetails: 'Image details',
     close: 'Close',
+    thirdPartyLicences: 'Third-party licences (opens in a new tab)',
     howItWorks: {
       title: 'How it works',
       readTitle: 'What is read',
@@ -666,11 +669,12 @@ const it: Texts = {
 Trova i marcatori di generazione con IA che i file immagine dichiarano nei metadati.
 
 Opzioni:
-  --all   Elenca tutte le immagini, non solo quelle da guardare o con
-          Content Credentials solo online
-  --json  Scrive tutte le immagini in JSON, per gli script: uguale in ogni lingua
-  --csv   Scrive tutte le immagini in CSV, per un foglio di calcolo
-  --help  Mostra questo aiuto
+  --all      Elenca tutte le immagini, non solo quelle da guardare o con
+             Content Credentials solo online
+  --json     Scrive tutte le immagini in JSON, per gli script: uguale in ogni lingua
+  --csv      Scrive tutte le immagini in CSV, per un foglio di calcolo
+  --help     Mostra questo aiuto
+  --version  Mostra la versione
 
 Per vedere perché un’immagine ha il suo stato, indica solo quel file:
   imprinta scan foto.jpg
@@ -716,6 +720,7 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     openDetails: 'Scegli il nome di un file per vedere perché l’immagine ha il suo stato.',
     imageDetails: 'Dettagli dell’immagine',
     close: 'Chiudi',
+    thirdPartyLicences: 'Licenze di terze parti (si apre in una nuova scheda)',
     howItWorks: {
       title: 'Come funziona',
       readTitle: 'Che cosa viene letto',
