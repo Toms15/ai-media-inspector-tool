@@ -494,6 +494,8 @@ With --json and --csv, warnings go to standard error. To save the Report:
     refusals: {
       unsupported_format: () => 'Writing is possible only on JPEG, PNG and WebP images.',
       already_marked: () => 'This image is already detected as generated or edited with AI.',
+      already_marked_without_name: () =>
+        'This image is already detected as generated or edited with AI. Nothing was added, not even the name of an AI system.',
       c2pa: () =>
         'This image has C2PA provenance (an embedded manifest or a remote manifest reference). Writing would invalidate its signature, so it is never written.',
       different_source_type: (existing) =>
@@ -502,7 +504,9 @@ With --json and --csv, warnings go to standard error. To save the Report:
       extended_xmp: () => 'This image has Extended XMP, which this tool does not write to.',
       multiple_packets: () => 'This image has more than one XMP packet, so it is unclear which one to change.',
       unfillable: () =>
-        'This image already has one of the fields to write, blank and in a form that cannot be filled in safely.',
+        'This image already has one of the fields to write, but blank, and either more than once or in a form that cannot be filled in safely.',
+      other_encoding: () =>
+        'The XMP metadata of this image declares a text encoding other than UTF-8, the one this tool writes in.',
       picture_index: () =>
         'This JPEG holds other pictures, such as a preview, with their index before the XMP metadata. Writing would make the index wrong, and other programs could no longer find them.',
       malformed: () =>
@@ -880,6 +884,8 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     refusals: {
       unsupported_format: () => 'La scrittura è possibile solo sulle immagini JPEG, PNG e WebP.',
       already_marked: () => 'Questa immagine risulta già generata o modificata con IA.',
+      already_marked_without_name: () =>
+        'Questa immagine risulta già generata o modificata con IA. Non è stato aggiunto nulla, nemmeno il nome di un sistema IA.',
       c2pa: () =>
         'Questa immagine ha una provenienza C2PA (un manifest incorporato o un riferimento a un manifest remoto). La scrittura ne invaliderebbe la firma, quindi non viene mai scritta.',
       different_source_type: (existing) =>
@@ -888,7 +894,9 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
       extended_xmp: () => 'Questa immagine ha Extended XMP, su cui questo strumento non scrive.',
       multiple_packets: () => 'Questa immagine ha più di un pacchetto XMP, quindi non è chiaro quale modificare.',
       unfillable: () =>
-        'Questa immagine ha già uno dei campi da scrivere, vuoto e in una forma che non si può compilare in sicurezza.',
+        'Questa immagine ha già uno dei campi da scrivere, ma vuoto, e ripetuto oppure in una forma che non si può compilare in sicurezza.',
+      other_encoding: () =>
+        'I metadati XMP di questa immagine dichiarano una codifica del testo diversa da UTF-8, quella in cui scrive questo strumento.',
       picture_index: () =>
         'Questo JPEG contiene altre immagini, per esempio un’anteprima, con il loro indice prima dei metadati XMP. La scrittura renderebbe sbagliato l’indice e altri programmi potrebbero non trovarle più.',
       malformed: () =>

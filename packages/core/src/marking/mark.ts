@@ -74,14 +74,18 @@ async function markedFile(source: Blob, declaration: Declaration): Promise<Blob 
   const write = writerFor(await reader.read(0, Math.min(HEAD_LENGTH, reader.size)));
   if (!write) throw new Refusal('unsupported_format');
 
-  const { status, c2pa } = await detect(source);
+  const { status, c2pa, signals } = await detect(source);
   if (c2pa.presence !== 'none') throw new Refusal('c2pa');
 
   // Before the status, so that a value that differs is the reason given. It also
   // looks for C2PA itself: the detector finds none in a JPEG cut too early.
   const parts = await write(reader, declaration);
   if (parts === null && status === declaration.origin) return null;
-  if (status === 'generated' || status === 'edited') throw new Refusal('already_marked');
+  if (status === 'generated' || status === 'edited') {
+    const hasName = signals.some(({ kind, value }) => kind === 'iptc_ai_field' && value === 'AISystemUsed');
+    const lacksOnlyName = status === declaration.origin && declaration.aiSystem !== null && !hasName;
+    throw new Refusal(lacksOnlyName ? 'already_marked_without_name' : 'already_marked');
+  }
   if (parts === null) throw new Refusal('not_confirmed');
 
   return new Blob(

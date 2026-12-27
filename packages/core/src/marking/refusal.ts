@@ -4,6 +4,8 @@ export type RefusalReason =
   | 'unsupported_format'
   /** The Detected status is already `generated` or `edited`. */
   | 'already_marked'
+  /** The same, with the origin declared, but the name of the AI system asked for is not there. */
+  | 'already_marked_without_name'
   /** Embedded C2PA or a Remote manifest reference: added bytes would break its signature. */
   | 'c2pa'
   | 'different_source_type'
@@ -12,8 +14,10 @@ export type RefusalReason =
   | 'extended_xmp'
   /** Several XMP packets: which one counts is ambiguous. */
   | 'multiple_packets'
-  /** A property is there, blank, in a form that has no place for text. */
+  /** A property is there, blank, more than once or in a form that has no place for text. */
   | 'unfillable'
+  /** The packet declares an encoding in which the new text would read as something else. */
+  | 'other_encoding'
   /** A JPEG whose index of other pictures comes before the XMP: they would no longer be where it says. */
   | 'picture_index'
   /** The structure or the XMP is damaged. */

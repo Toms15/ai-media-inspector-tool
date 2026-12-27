@@ -44,8 +44,10 @@ type EditMaker = (text: string) => Edit;
 interface PacketFacts {
   /** The values that are not blank, wherever they are, trimmed. A cut one ends with an ellipsis. */
   readonly values: Readonly<Record<Property, string[]>>;
-  /** Where the image has a property that is blank, to fill it in. Null for one whose form leaves no place for text. */
+  /** Where the image has a property that is blank, to fill it in. Null for one that is there more than once, or whose form leaves no place for text. */
   readonly blanks: ReadonlyMap<Property, EditMaker | null>;
+  /** The encoding its XML declaration names, in lower case. The packet itself has been read as UTF-8. */
+  readonly encoding: string | null;
   /** Where the image's description takes new properties, given as attributes. Null when there is no `rdf:RDF`. */
   readonly description: { readonly prefix: string; readonly add: EditMaker } | null;
 }
@@ -62,9 +64,10 @@ export function markPacket(packet: Uint8Array, declaration: Declaration): Uint8A
     return new TextEncoder().encode(newPacket(missingValues(nothing, declaration)));
   }
 
-  const { values, blanks, description } = readPacket(packet);
+  const { values, blanks, encoding, description } = readPacket(packet);
   const missing = missingValues(values, declaration);
   if (missing.size === 0) return null;
+  if (!canHold(encoding, [...missing.values()])) throw new Refusal('other_encoding');
 
   const edits: Edit[] = [];
   for (const [property, value] of missing) {
@@ -88,6 +91,12 @@ export function markPacket(packet: Uint8Array, declaration: Declaration): Uint8A
   const marked = new TextEncoder().encode(text);
   if (marked.length > MAX_PACKET_LENGTH) throw new Refusal('too_large');
   return marked;
+}
+
+/** Whether text written as UTF-8 reads the same under the encoding a packet declares. */
+function canHold(encoding: string | null, texts: readonly string[]): boolean {
+  if (encoding === 'us-ascii' || encoding === 'ascii') return texts.every((text) => /^[\0-\x7f]*$/.test(text));
+  return encoding === null || encoding === 'utf-8' || encoding === 'utf8';
 }
 
 /** The declared values that are not among those of the file. One that differs is a Refusal: nothing is ever replaced. */
@@ -155,6 +164,7 @@ function readPacket(packet: Uint8Array): PacketFacts {
   const blanks = new Map<Property, EditMaker | null>();
   let description: PacketFacts['description'] = null;
   let rdf: StartTag | null = null;
+  let encoding: string | null = null;
 
   const xml = decodePacket(packet);
   const tags = new StartTags(xml);
@@ -165,12 +175,16 @@ function readPacket(packet: Uint8Array): PacketFacts {
 
   const found = (property: Property, value: string, isOfImage: boolean, fill: EditMaker | null): void => {
     if (value !== '') values[property].push(value);
-    else if (isOfImage && !blanks.has(property)) blanks.set(property, fill);
+    else if (isOfImage) blanks.set(property, blanks.has(property) ? null : fill);
   };
 
   const parser = new SaxesParser({ xmlns: false, position: false });
   parser.on('error', () => {
     throw new Damage('damaged_xmp');
+  });
+
+  parser.on('xmldecl', (declaration) => {
+    encoding = declaration.encoding?.toLowerCase() ?? null;
   });
 
   parser.on('opentag', ({ name, attributes }) => {
@@ -224,7 +238,7 @@ function readPacket(packet: Uint8Array): PacketFacts {
   });
 
   parser.write(xml).close();
-  return { values, blanks, description: description ?? (rdf && insideRdf(rdf)) };
+  return { values, blanks, encoding, description: description ?? (rdf && insideRdf(rdf)) };
 }
 
 function kindOf({ uri, local }: ExpandedName, parent: OpenElement | undefined): OpenElement['kind'] {
