@@ -32,7 +32,8 @@ export function App() {
         <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b pb-3">
           <h1 className="text-lg font-semibold tracking-tight">AI Media Inspector</h1>
           <div className="flex items-center gap-2 max-sm:-ml-3 max-sm:w-[calc(100%+0.75rem)] max-sm:justify-between">
-            <HowItWorks />
+            {/* Another Scan, from files dropped over it, closes it. The id stays to the end of a Scan, and so does what is being read. */}
+            <HowItWorks key={report?.id} />
             <label className="flex items-center gap-2 text-sm">
               <span className="max-sm:sr-only">{page.language}</span>
               <NativeSelect value={language} onChange={(event) => setLanguage(event.target.value === 'it' ? 'it' : 'en')}>
@@ -48,26 +49,35 @@ export function App() {
         </header>
 
         <main className={classNames('grid gap-4', !report && 'mx-auto w-full max-w-3xl sm:pt-6')}>
-          {!report && (
-            // Before the buttons, so that it is read before any file is chosen.
-            <div className="grid gap-1.5">
-              <p>{page.intro}</p>
-              <p className="text-sm">{page.privacy}</p>
-            </div>
-          )}
-          {running ? (
-            <ScanProgress running={running} onCancel={cancel} cancelButton={cancelButton} />
-          ) : (
-            <ChooseFiles start={start} isCompact={report !== null} isDropping={isDropping} />
-          )}
-          {!report && <p className="text-sm text-muted-foreground">{page.resultLost}</p>}
-          <p role="status" className="min-h-5 text-sm font-medium">
+          {/*
+            An open dialog hides the rest of the page from screen readers, but for
+            what has an explicit `aria-live`. It does so once, when it opens: these
+            two containers stay, so what a Scan adds to them is hidden too.
+          */}
+          <div className="grid gap-4">
+            {!report && (
+              // Before the buttons, so that it is read before any file is chosen.
+              <div className="grid gap-1.5">
+                <p>{page.intro}</p>
+                <p className="text-sm">{page.privacy}</p>
+              </div>
+            )}
+            {running ? (
+              <ScanProgress running={running} onCancel={cancel} cancelButton={cancelButton} />
+            ) : (
+              <ChooseFiles start={start} isCompact={report !== null} isDropping={isDropping} />
+            )}
+            {!report && <p className="text-sm text-muted-foreground">{page.resultLost}</p>}
+          </div>
+          <p role="status" aria-live="polite" className="min-h-5 text-sm font-medium">
             {message(texts)}
           </p>
-          {report && (
-            // Another Scan has its own: no filter, page or open details are left from the one before.
-            <ReportSection key={report.id} report={report} isRunning={running !== null} heading={reportHeading} />
-          )}
+          <div className="empty:hidden">
+            {report && (
+              // Another Scan has its own: no filter, page or open details are left from the one before.
+              <ReportSection key={report.id} report={report} isRunning={running !== null} heading={reportHeading} />
+            )}
+          </div>
         </main>
         {report && <footer className="border-t pt-4 text-sm text-muted-foreground">{page.privacy}</footer>}
       </div>
