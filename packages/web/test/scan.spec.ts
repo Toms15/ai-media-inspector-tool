@@ -15,6 +15,7 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     // A character that reorders text in the name, and compressed metadata, inflated in the browser.
     'deep/<i>edited\u202E<i>.png': 'png/itxt-xmp-compressed-edited.png',
     'plain.jpg': 'jpeg/no-metadata.jpg',
+    'online.jpg': 'jpeg/remote-reference.jpg',
     'animation.gif': 'other/gif.gif',
     '.hidden/generated.jpg': 'jpeg/xmp-generated.jpg',
   };
@@ -39,34 +40,44 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     await page.getByRole('button', { name: 'Choose a folder' }).click();
     await (await chooser).setFiles(folder);
 
-    await expect(page.getByRole('status').first()).toHaveText('Scan complete. Images: 4.');
-    await expect(page.getByRole('radiogroup', { name: 'Images by status' }).locator('label')).toHaveText([
-      'All images4',
-      'Generated with AI1',
-      'Edited with AI1',
-      'Needs review0',
-      'No marker found1',
-      'Unsupported format1',
-      'Analysis error0',
-    ]);
+    await expect(page.getByRole('status').first()).toHaveText('Scan complete. Images: 5.');
+    const sections = page.getByRole('navigation', { name: 'Go to' }).getByRole('button');
+    await expect(sections).toHaveText(['1 To look at', '2 Declare AI', '2 The rest']);
+    // The image that is only online has this status too, and the page says where it is.
+    const panel = page.getByRole('button', { name: 'Figures for all the images (5)' });
+    await expect(panel).toHaveAccessibleDescription(/No marker found: 2/);
+    await expect(page.getByRole('button', { name: 'No marker found (1)' })).toHaveAccessibleDescription(/under “To look at”.*: 1\.$/);
 
-    await page.getByRole('radio', { name: 'Edited with AI' }).check();
-    await expect(page.locator('tbody tr')).toHaveText(['photos/deep/<i>edited\uFFFD<i>.pngEdited with AI']);
+    // With few images every group is open. A number leads to its section.
+    const rows = page.locator('[aria-haspopup=dialog][id^=image-]');
+    await expect(rows).toHaveCount(5);
+    await sections.nth(1).press('Enter');
+    await expect(page.getByRole('heading', { name: 'Declare AI (2)' })).toBeFocused();
+
+    // A figure and a search hold at once: the numbers follow them, the panel does not.
+    await panel.click();
+    await page.getByRole('button', { name: 'IPTC only' }).click();
+    await page.getByRole('searchbox').fill('DEEP photos');
+    await expect(rows).toHaveText(['<i>edited\uFFFD<i>.pngphotos/deepEdited with AIThe IPTC field says so']);
+    await expect(sections).toHaveText(['0 of 1 To look at', '1 of 2 Declare AI', '0 of 2 The rest']);
+    await expect(panel).toBeVisible();
 
     await page.getByLabel('Language').selectOption('it');
     await expect(page.locator('html')).toHaveAttribute('lang', 'it');
-    await expect(page.locator('tbody tr')).toContainText('Modificata con IA');
+    await expect(rows).toContainText('Modificata con IA');
+    await page.getByRole('searchbox').fill('altrove');
+    await expect(page.getByText('Nessuna immagine corrisponde a questi filtri.')).toBeVisible();
+    await page.getByRole('searchbox').fill('');
 
-    // Both filters hold at once.
-    await page.getByRole('radio', { name: 'Né IPTC né C2PA' }).check();
-    await expect(page.locator('tbody tr')).toHaveCount(0);
-    await page.getByRole('radio', { name: 'Solo IPTC' }).check();
-
-    const opener = page.getByRole('button', { name: 'photos/deep/<i>edited\uFFFD<i>.png' });
-    await opener.press('Enter');
-    await expect(page.getByRole('dialog', { name: 'Dettagli dell’immagine' })).toContainText(/<i>edited\uFFFD<i>\.png.*Segnale decisivo/s);
+    // The details go through the group, and leave the focus on the image seen last.
+    await rows.first().press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Dettagli dell’immagine' });
+    await expect(dialog).toContainText(/<i>edited\uFFFD<i>\.png.*1 su 2.*Segnale decisivo/s);
+    await expect(dialog.getByRole('heading', { name: 'Dettagli dell’immagine' })).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(dialog).toContainText(/generated\.jpg.*2 su 2/s);
     await page.keyboard.press('Escape');
-    await expect(opener).toBeFocused();
+    await expect(rows.nth(1)).toBeFocused();
 
     // The CSV the browser saves is the command's, with every image whatever the filters.
     const download = page.waitForEvent('download');
@@ -83,7 +94,7 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     await page.getByRole('button', { name: 'Scegli una cartella' }).click();
     await (await secondChooser).setFiles(empty);
     await expect(page.getByText('Nessuna immagine trovata in ciò che è stato letto.')).toBeVisible();
-    await expect(page.locator('tbody tr')).toHaveCount(0);
+    await expect(rows).toHaveCount(0);
 
     expect(requests).toEqual([]);
     // And the page's policy is in force: it refuses a fetch.

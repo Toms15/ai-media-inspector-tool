@@ -9,6 +9,7 @@ import type {
   SignalKind,
   SignatureState,
 } from '@imprinta/core';
+import type { GroupId, SectionId } from './image-groups.ts';
 import type { Declaration, ProvenanceCombination } from './provenance.ts';
 import type { Reading } from './reading.ts';
 import type { InformationReason } from './signal-groups.ts';
@@ -161,15 +162,58 @@ export interface Texts {
     readonly complete: (images: string) => string;
     readonly cancelled: (images: string) => string;
     readonly report: string;
-    readonly allImages: string;
-    readonly images: string;
-    readonly range: (first: string, last: string, total: string) => string;
+    /** Before the counts of a running Scan. */
+    readonly soFar: string;
+    /** Names the buttons that lead to the sections. */
+    readonly goTo: string;
+    /** The sections of the Report. `none` is said when no image of the Scan is there: it must not sound like an all-clear. */
+    readonly sections: Readonly<Record<SectionId, { readonly title: string; readonly lead: string; readonly none: string }>>;
+    /** Said once, before the groups that have the names of AI tools. */
+    readonly toolGroups: string;
+    /** The titles of the groups. Those of one status have its name. */
+    readonly groupTitles: Readonly<Record<Exclude<GroupId, DetectedStatus>, string>>;
+    /** What a group means, and what to do. */
+    readonly groupAdvice: Readonly<Record<GroupId, string>>;
+    /** In the group `no_marker`: why its count is not that of the status. */
+    readonly noMarkerElsewhere: (images: string) => string;
+    /** In the group `online`: why its count is not that of `onlineOnly`. */
+    readonly onlineElsewhere: (images: string) => string;
+    /** Why one image has its status, or what was not read of it, in a few words. */
+    readonly reasons: {
+      readonly c2pa: string;
+      readonly ingredient: string;
+      readonly iptc: string;
+      readonly unclearSource: string;
+      readonly aigc: string;
+      readonly unclearAigc: string;
+      readonly parameters: string;
+      readonly iptcAiField: string;
+      readonly generator: string;
+      readonly mention: string;
+      readonly unreadableC2pa: string;
+      readonly skipped: string;
+      readonly unsupported: string;
+    };
+    /** The figures of the whole Report, whatever the filters. */
+    readonly allImagesData: (images: string) => string;
+    readonly yes: string;
+    readonly no: string;
+    readonly provenanceNote: string;
+    readonly toolsNote: string;
+    readonly search: string;
+    readonly openAll: string;
+    readonly closeAll: string;
+    /** With filters on: how many images they let through, or the place of one in its group. */
+    readonly partOf: (part: string, total: string) => string;
+    /** The same, after a larger `part`. */
+    readonly ofTotal: (total: string) => string;
+    readonly shownImages: (shown: string, total: string) => string;
     readonly noneWithFilters: string;
+    readonly removeFilter: (name: string) => string;
     readonly clearFilters: string;
-    readonly previous: string;
-    readonly next: string;
-    readonly file: string;
-    readonly status: string;
+    readonly showMore: (images: string) => string;
+    readonly previousImage: string;
+    readonly nextImage: string;
     /** The filter for the images that `provenanceCounts.online` counts. */
     readonly onlineOnly: string;
     readonly downloadCsv: string;
@@ -178,7 +222,6 @@ export interface Texts {
     readonly csvFile: string;
     /** The same, of a partial Report: nothing in the CSV itself says so. */
     readonly partialCsvFile: string;
-    readonly openDetails: string;
     readonly imageDetails: string;
     readonly close: string;
     readonly thirdPartyLicences: string;
@@ -429,21 +472,87 @@ With --json and --csv, warnings go to standard error. To save the Report:
     complete: (images) => `Scan complete. Images: ${images}.`,
     cancelled: (images) => `Scan cancelled. Images: ${images}.`,
     report: 'Report',
-    allImages: 'All images',
-    images: 'Images',
-    range: (first, last, total) => `Images ${first}–${last} of ${total}`,
+    soFar: 'So far',
+    goTo: 'Go to',
+    sections: {
+      look: {
+        title: 'To look at',
+        lead: 'Here the metadata is not enough: a person has to check.',
+        none: 'Nothing that was read asks for a check. Metadata is easily lost, so this does not mean that no image is AI.',
+      },
+      declared: {
+        title: 'Declare AI',
+        lead: 'The file itself says so. Before you publish them, decide how to tell whoever sees them.',
+        none: 'No image declares AI in what was read. This does not mean that none is AI.',
+      },
+      rest: {
+        title: 'The rest',
+        lead: 'No AI marker was found in the metadata that was read, or the format is not supported.',
+        none: 'There are no other images.',
+      },
+    },
+    toolGroups: 'Some groups have the name of an AI tool, because the metadata names it. A name does not prove that the tool was used.',
+    groupTitles: {
+      online: 'Content Credentials only online',
+      partly_read: 'Metadata read only in part',
+      c2pa: 'Content Credentials, no AI tool named',
+      iptc: 'IPTC, no AI tool named',
+      parameters: 'Settings of an AI generator, no AI tool named',
+      aigc: 'AIGC label, no AI tool named',
+    },
+    groupAdvice: {
+      review: 'Something suggests AI, but does not say it clearly. Look at the image, and ask whoever made it.',
+      online: 'The file only points to information kept online, which was not read and may say more. Check it with a tool that reads Content Credentials online.',
+      partly_read: 'Part of the metadata could not be read and may say more. Look for the original file, or ask whoever sent it.',
+      error: 'The file could not be read in full, and may hold a marker that is not shown here. Open it, or get a new copy of the original.',
+      c2pa: 'The Content Credentials declare AI. Their signature was not checked.',
+      iptc: 'The IPTC field declares AI, without naming a tool. If you need to know which, ask whoever made them.',
+      parameters: 'The settings of the generator are in the file, and may hold the prompt: keep it in mind before you publish them.',
+      aigc: 'They carry the label that Chinese providers write on AI content.',
+      no_marker: 'This does not mean that they are not AI: metadata is easily lost. If in doubt, ask where they come from.',
+      unsupported: 'This tool did not look for markers in them. If there is one, check the original in JPEG, PNG, WebP, AVIF or HEIC.',
+    },
+    noMarkerElsewhere: (images) => `More images with this status are under “To look at”, because part of what they carry was not read: ${images}.`,
+    onlineElsewhere: (images) => `More images with Content Credentials only online are in other groups, by their status: ${images}.`,
+    reasons: {
+      c2pa: 'The Content Credentials say so',
+      ingredient: 'The Content Credentials say it of an image used to make this one',
+      iptc: 'The IPTC field says so',
+      unclearSource: 'The field on how it was made does not clearly say AI',
+      aigc: 'The AIGC label says so',
+      unclearAigc: 'It has an AIGC label that is not clear',
+      parameters: 'It holds the settings of an AI generator',
+      iptcAiField: 'An IPTC field about AI is filled in',
+      generator: 'The software named has the name of an AI tool',
+      mention: 'A text in it mentions AI',
+      unreadableC2pa: 'It has Content Credentials that could not be read in full',
+      skipped: 'Part of its metadata could not be read',
+      unsupported: 'Not analysed',
+    },
+    allImagesData: (images) => `Figures for all the images (${images})`,
+    yes: 'yes',
+    no: 'no',
+    provenanceNote:
+      'That metadata is there does not mean that it declares AI, and “Neither IPTC nor C2PA” does not mean that an image is not AI. “Not known”: nothing was found, but the image is not supported or was not read in full. Those with C2PA online only are also counted under “C2PA: yes”.',
+    toolsNote:
+      'A name does not prove that the tool was used. An image counts once for each tool it mentions, whatever its status, so these numbers can differ from those of the groups.',
+    search: 'Search by name or folder',
+    openAll: 'Open all',
+    closeAll: 'Close all',
+    partOf: (part, total) => `${part} of ${total}`,
+    ofTotal: (total) => `of ${total}`,
+    shownImages: (shown, total) => `Images: ${shown} of ${total}`,
     noneWithFilters: 'No images match these filters.',
+    removeFilter: (name) => `Remove the filter: ${name}`,
     clearFilters: 'Clear filters',
-    previous: 'Previous',
-    next: 'Next',
-    file: 'File',
-    status: 'Status',
+    showMore: (images) => `Show more (${images})`,
+    previousImage: 'Previous image',
+    nextImage: 'Next image',
     onlineOnly: 'C2PA online only',
     downloadCsv: 'Download CSV',
-    csvHolds: 'The CSV has every image of this Report, whatever the filters.',
+    csvHolds: 'The CSV has every image of this Report, whatever the filters: open it in a spreadsheet to sort them.',
     csvFile: 'imprinta-report.csv',
     partialCsvFile: 'imprinta-report-partial.csv',
-    openDetails: 'Choose a file name to see why the image has its status.',
     imageDetails: 'Image details',
     close: 'Close',
     thirdPartyLicences: 'Third-party licences (opens in a new tab)',
@@ -703,21 +812,87 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     complete: (images) => `Scansione completata. Immagini: ${images}.`,
     cancelled: (images) => `Scansione annullata. Immagini: ${images}.`,
     report: 'Report',
-    allImages: 'Tutte le immagini',
-    images: 'Immagini',
-    range: (first, last, total) => `Immagini ${first}–${last} su ${total}`,
+    soFar: 'Finora',
+    goTo: 'Vai a',
+    sections: {
+      look: {
+        title: 'Da guardare',
+        lead: 'Qui i metadati non bastano: serve il controllo di una persona.',
+        none: 'Nulla di ciò che è stato letto chiede un controllo. I metadati si perdono facilmente, quindi questo non significa che nessuna immagine sia IA.',
+      },
+      declared: {
+        title: 'Dichiarano IA',
+        lead: 'Lo dice il file stesso. Prima di pubblicarle, decidi come dirlo a chi le vedrà.',
+        none: 'Nessuna immagine dichiara IA in ciò che è stato letto. Questo non significa che nessuna sia IA.',
+      },
+      rest: {
+        title: 'Il resto',
+        lead: 'Nei metadati letti non è stato trovato alcun marcatore IA, oppure il formato non è supportato.',
+        none: 'Non ci sono altre immagini.',
+      },
+    },
+    toolGroups: 'Alcuni gruppi hanno il nome di uno strumento IA, perché i metadati lo nominano. Un nome non prova che sia stato usato.',
+    groupTitles: {
+      online: 'Content Credentials solo online',
+      partly_read: 'Metadati letti solo in parte',
+      c2pa: 'Content Credentials, senza nome dello strumento IA',
+      iptc: 'IPTC, senza nome dello strumento IA',
+      parameters: 'Impostazioni di un generatore IA, senza nome dello strumento',
+      aigc: 'Etichetta AIGC, senza nome dello strumento IA',
+    },
+    groupAdvice: {
+      review: 'Qualcosa fa pensare all’IA, ma non lo dice chiaramente. Guarda l’immagine e chiedi a chi l’ha creata.',
+      online: 'Il file rimanda soltanto a informazioni conservate online, che non sono state lette e potrebbero dire altro. Controllale con uno strumento che legge le Content Credentials online.',
+      partly_read: 'Non è stato possibile leggere una parte dei metadati, che potrebbe dire altro. Cerca il file originale, o chiedi a chi te l’ha mandato.',
+      error: 'Il file non è stato letto per intero e potrebbe contenere un marcatore che qui non compare. Aprilo, o procurati una nuova copia dell’originale.',
+      c2pa: 'Le Content Credentials dichiarano IA. La loro firma non è stata controllata.',
+      iptc: 'Il campo IPTC dichiara IA, ma non nomina uno strumento. Se ti serve sapere quale, chiedi a chi le ha create.',
+      parameters: 'Le impostazioni del generatore sono nel file e possono contenere il prompt: tienine conto prima di pubblicarle.',
+      aigc: 'Portano l’etichetta che i fornitori cinesi scrivono sui contenuti IA.',
+      no_marker: 'Questo non significa che non siano IA: i metadati si perdono facilmente. Se hai un dubbio, chiedi da dove vengono.',
+      unsupported: 'Questo strumento non vi ha cercato marcatori. Se esiste, controlla l’originale in JPEG, PNG, WebP, AVIF o HEIC.',
+    },
+    noMarkerElsewhere: (images) => `Altre immagini con questo stato sono in “Da guardare”, perché una parte di ciò che contengono non è stata letta: ${images}.`,
+    onlineElsewhere: (images) => `Altre immagini con Content Credentials solo online sono in altri gruppi, secondo il loro stato: ${images}.`,
+    reasons: {
+      c2pa: 'Lo dicono le Content Credentials',
+      ingredient: 'Le Content Credentials lo dicono di un’immagine usata per creare questa',
+      iptc: 'Lo dice il campo IPTC',
+      unclearSource: 'Il campo su come è stata creata non dice chiaramente IA',
+      aigc: 'Lo dice l’etichetta AIGC',
+      unclearAigc: 'Ha un’etichetta AIGC poco chiara',
+      parameters: 'Contiene le impostazioni di un generatore IA',
+      iptcAiField: 'È compilato un campo IPTC sull’IA',
+      generator: 'Il software indicato ha il nome di uno strumento IA',
+      mention: 'Un testo al suo interno menziona l’IA',
+      unreadableC2pa: 'Ha Content Credentials che non è stato possibile leggere per intero',
+      skipped: 'Non è stato possibile leggere una parte dei suoi metadati',
+      unsupported: 'Non analizzata',
+    },
+    allImagesData: (images) => `Dati di tutte le immagini (${images})`,
+    yes: 'sì',
+    no: 'no',
+    provenanceNote:
+      'Che i metadati ci siano non significa che dichiarino IA, e “Né IPTC né C2PA” non significa che un’immagine non sia IA. “Non noto”: non è stato trovato nulla, ma l’immagine non è supportata o non è stata letta per intero. Quelle con C2PA solo online sono contate anche in “C2PA: sì”.',
+    toolsNote:
+      'Un nome non prova che lo strumento sia stato usato. Un’immagine conta una volta per ogni strumento che menziona, qualunque sia il suo stato: per questo i numeri possono essere diversi da quelli dei gruppi.',
+    search: 'Cerca per nome o cartella',
+    openAll: 'Apri tutto',
+    closeAll: 'Chiudi tutto',
+    partOf: (part, total) => `${part} su ${total}`,
+    ofTotal: (total) => `su ${total}`,
+    shownImages: (shown, total) => `Immagini: ${shown} su ${total}`,
     noneWithFilters: 'Nessuna immagine corrisponde a questi filtri.',
+    removeFilter: (name) => `Rimuovi il filtro: ${name}`,
     clearFilters: 'Rimuovi i filtri',
-    previous: 'Precedenti',
-    next: 'Successive',
-    file: 'File',
-    status: 'Stato',
+    showMore: (images) => `Mostra altre (${images})`,
+    previousImage: 'Immagine precedente',
+    nextImage: 'Immagine successiva',
     onlineOnly: 'C2PA solo online',
     downloadCsv: 'Scarica il CSV',
-    csvHolds: 'Il CSV contiene tutte le immagini di questo Report, qualunque siano i filtri.',
+    csvHolds: 'Il CSV contiene tutte le immagini di questo Report, qualunque siano i filtri: aprilo in un foglio di calcolo per ordinarle.',
     csvFile: 'imprinta-report.csv',
     partialCsvFile: 'imprinta-report-parziale.csv',
-    openDetails: 'Scegli il nome di un file per vedere perché l’immagine ha il suo stato.',
     imageDetails: 'Dettagli dell’immagine',
     close: 'Chiudi',
     thirdPartyLicences: 'Licenze di terze parti (si apre in una nuova scheda)',
