@@ -294,7 +294,7 @@ const en: Texts = {
       neither: 'Neither IPTC nor C2PA',
     },
     meaning:
-      'These counts say that the metadata is there, not that it declares AI: cameras and editing software write it too. “Neither IPTC nor C2PA” does not mean an image is not AI. Images not supported, not fully read, or whose IPTC Digital Source Type could not be read are not counted there.',
+      'These counts say that the metadata is there, not that it declares AI: cameras and editing software write it too. “Neither IPTC nor C2PA” does not mean an image is not AI. Images not supported, not fully read, or whose IPTC Digital Source Type, or the XMP that may hold it, could not be read are not counted there.',
     online: (images) =>
       `C2PA online only: ${images}. The file only points to Content Credentials kept online, which were not read and may say more: check them with a tool that reads Content Credentials online. These images are already counted above.`,
     onlineFile: 'Content Credentials only online, not read.',
@@ -316,7 +316,7 @@ const en: Texts = {
       signature: 'Signature',
       software: 'Software named',
       aiTools: 'AI tools mentioned',
-      skippedText: 'Text not read',
+      skippedText: 'Metadata not read',
       value: 'Value',
       means: 'Means',
       where: 'Where',
@@ -562,7 +562,7 @@ const it: Texts = {
       neither: 'Né IPTC né C2PA',
     },
     meaning:
-      'Questi conteggi dicono che i metadati ci sono, non che dichiarano IA: li scrivono anche fotocamere e programmi di fotoritocco. “Né IPTC né C2PA” non significa che un’immagine non sia IA. Le immagini non supportate, non lette per intero o il cui IPTC Digital Source Type non si è potuto leggere non sono contate in quella voce.',
+      'Questi conteggi dicono che i metadati ci sono, non che dichiarano IA: li scrivono anche fotocamere e programmi di fotoritocco. “Né IPTC né C2PA” non significa che un’immagine non sia IA. In quella voce non sono contate le immagini non supportate, non lette per intero o di cui non si è potuto leggere l’IPTC Digital Source Type o i dati XMP che potrebbero contenerlo.',
     online: (images) =>
       `C2PA solo online: ${images}. Il file rimanda soltanto a Content Credentials conservate online, che non sono state lette e potrebbero dire altro: controllale con uno strumento che legge le Content Credentials online. Queste immagini sono già contate sopra.`,
     onlineFile: 'Content Credentials solo online, non lette.',
@@ -584,7 +584,7 @@ const it: Texts = {
       signature: 'Firma',
       software: 'Software indicato',
       aiTools: 'Strumenti IA menzionati',
-      skippedText: 'Testo non letto',
+      skippedText: 'Metadati non letti',
       value: 'Valore',
       means: 'Significa',
       where: 'Dove',
@@ -612,7 +612,7 @@ const it: Texts = {
         'Questo strumento non controlla la firma: ciò che dicono le Content Credentials potrebbe essere stato alterato.',
       aiTools: 'Un nome non prova che lo strumento sia stato usato.',
       skippedText:
-        'Non è stato possibile leggerlo ed è stato saltato. Un eventuale marcatore IA al suo interno non comparirebbe qui.',
+        'Non è stato possibile leggerli e sono stati saltati. Un eventuale marcatore IA al loro interno non comparirebbe qui.',
     },
     groups: {
       deciding: 'Segnale decisivo (determina lo stato)',

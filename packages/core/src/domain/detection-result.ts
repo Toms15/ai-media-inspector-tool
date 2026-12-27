@@ -1,7 +1,10 @@
 import type { Signal } from './signal.ts';
 import type { Container, DetectedStatus, ErrorKind, ErrorReason, SignatureState } from './vocabulary.ts';
 
-/** A free-text field that could not be read and was skipped. Only its name is kept. */
+/**
+ * A free-text field, or a PNG chunk, that could not be read and was skipped.
+ * Only its name is kept: for a chunk that is not one field, its keyword or its type.
+ */
 export interface SkippedText {
   readonly container: Container;
   readonly field: string;

@@ -98,9 +98,11 @@ interface Walk {
 }
 
 /**
- * Lifts the metadata out of a PNG. Damage inside a chunk spoils only what it
- * holds, and only a damaged chunk structure stops the walk; the first damage
- * met is thrown once everything else has been read (plugin ADR 0008).
+ * Lifts the metadata out of a PNG. A chunk skipped for a wrong CRC is noted by
+ * its keyword, or by its type when it has none. Damage inside a chunk spoils
+ * only what it holds, and only a damaged chunk structure stops the walk; the
+ * first damage met is thrown once everything else has been read (plugin ADR
+ * 0008).
  */
 export async function readPng(file: BoundedReader, payloads: MetadataPayloads): Promise<void> {
   const walk: Walk = {
@@ -162,7 +164,8 @@ async function readChunk(file: BoundedReader, chunk: Chunk, payloads: MetadataPa
   const { type, start, length } = chunk;
   if (type === 'eXIf') {
     const block = await readChecked(file, chunk, MAX_EXIF_LENGTH);
-    if (block) payloads.exif.push(payloads.admit(block));
+    if (block !== null) payloads.exif.push(payloads.admit(block));
+    else payloads.skippedTexts.push({ container: 'exif', field: type });
   } else if (type === 'caBX') {
     payloads.hasC2pa = true;
     try {
@@ -238,18 +241,16 @@ async function readText(
   const profile = RAW_PROFILES.get(keyword);
   if (profile) {
     const data = await readRawProfile(file, chunk, profile.max, payloads, walk);
-    if (data) (profile.kind === 'iptc' ? walk.iptcProfiles : payloads[profile.kind]).push(data);
+    if (data !== null) (profile.kind === 'iptc' ? walk.iptcProfiles : payloads[profile.kind]).push(data);
+    else payloads.skippedTexts.push({ container: profile.kind, field: keyword });
     return;
   }
 
-  switch (keyword) {
-    case XMP_KEYWORD:
-      await keepWholeText(file, chunk, MAX_XMP_LENGTH, payloads, walk, payloads.xmp);
-      break;
-    case SOFTWARE_KEYWORD:
-      await keepWholeText(file, chunk, MAX_SOFTWARE_LENGTH, payloads, walk, payloads.pngSoftware);
-      break;
-  }
+  const isXmp = keyword === XMP_KEYWORD;
+  if (!isXmp && keyword !== SOFTWARE_KEYWORD) return;
+  const text = await readWholeText(file, chunk, isXmp ? MAX_XMP_LENGTH : MAX_SOFTWARE_LENGTH, payloads, walk);
+  if (text !== null) (isXmp ? payloads.xmp : payloads.pngSoftware).push(text);
+  else payloads.skippedTexts.push({ container: isXmp ? 'xmp' : 'png_text', field: keyword });
 }
 
 /**
@@ -277,23 +278,22 @@ async function readRawProfile(
   return payloads.admit(decodeRawProfile(text, header));
 }
 
-/** Puts a chunk's text into `kept`. Text over `max`, or whose compressed data is corrupt or cut, is Damage. */
-async function keepWholeText(
+/** A chunk's text, or null when its CRC is wrong. Text over `max`, or whose compressed data is corrupt or cut, is Damage. */
+async function readWholeText(
   file: BoundedReader,
   chunk: Chunk<TextChunkType>,
   max: number,
   payloads: MetadataPayloads,
   { textBudget }: Walk,
-  kept: Uint8Array[],
-): Promise<void> {
+): Promise<Uint8Array | null> {
   const data = await readChecked(file, chunk, max + KEYWORD_PROBE);
-  if (!data) return;
+  if (!data) return null;
 
   const { body, isCompressed } = textBody(chunk.type, data);
   if (isCompressed) textBudget.admit();
   const { bytes, cut } = isCompressed ? textBudget.inflate(body, max) : { bytes: body, cut: body.length > max };
   if (cut) throw new Damage('over_limit');
-  kept.push(payloads.admit(bytes));
+  return payloads.admit(bytes);
 }
 
 /**
@@ -342,9 +342,9 @@ function textBody(type: TextChunkType, data: Uint8Array): { body: Uint8Array; is
 
 /**
  * A chunk's data, or null when its CRC is wrong: a damaged ancillary chunk is
- * skipped, as decoders do. One that cannot be read whole, CRC included, is
- * refused before any of it is read, so that it does not use up what may still
- * be read from the file.
+ * skipped, as decoders do, and the caller says so. One that cannot be read
+ * whole, CRC included, is refused before any of it is read, so that it does not
+ * use up what may still be read from the file.
  */
 async function readChecked(file: BoundedReader, { type, start, length }: Chunk, max: number): Promise<Uint8Array | null> {
   if (length > max || length + CRC_LENGTH > file.remaining) throw new Damage('over_limit');

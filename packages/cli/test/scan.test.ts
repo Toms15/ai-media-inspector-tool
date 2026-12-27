@@ -178,14 +178,15 @@ Images by provenance metadata
 These counts say that the metadata is there, not that it declares AI: cameras
 and editing software write it too. “Neither IPTC nor C2PA” does not mean an
 image is not AI. Images not supported, not fully read, or whose IPTC Digital
-Source Type could not be read are not counted there.
+Source Type, or the XMP that may hold it, could not be read are not counted
+there.
 
 AI tools mentioned in the metadata
 No AI tool name was found in what was read. This does not mean that no AI was
 used.
 
 “No marker found” never means the image is not AI.
-Rules version: 1.1
+Rules version: 1.2
 `,
   });
 });
@@ -206,6 +207,7 @@ test.concurrent('lists only the images that need a look, in Italian on an Italia
     // In no combination on account of what was skipped.
     'k.png': await withSkippedProperty('png/no-metadata.png', SOURCE_TYPE),
     'l.png': await withSkippedProperty('png/c2pa-reference-loop.png', SOURCE_TYPE),
+    'm.png': 'png/xmp-bad-crc.png',
   });
 
   expect(await imprinta(folder, ['scan', '.'], {
@@ -232,10 +234,10 @@ Immagini per stato
   Generata con IA            2
   Modificata con IA          1
   Da verificare              4
-  Nessun marcatore trovato   4
+  Nessun marcatore trovato   5
   Formato non supportato     1
   Errore di analisi          1
-  Totale                    13
+  Totale                    14
 
 Immagini per metadati di provenienza
   IPTC e C2PA      1
@@ -244,9 +246,9 @@ Immagini per metadati di provenienza
   Né IPTC né C2PA  5
 Questi conteggi dicono che i metadati ci sono, non che dichiarano IA: li
 scrivono anche fotocamere e programmi di fotoritocco. “Né IPTC né C2PA” non
-significa che un’immagine non sia IA. Le immagini non supportate, non lette per
-intero o il cui IPTC Digital Source Type non si è potuto leggere non sono
-contate in quella voce.
+significa che un’immagine non sia IA. In quella voce non sono contate le
+immagini non supportate, non lette per intero o di cui non si è potuto leggere
+l’IPTC Digital Source Type o i dati XMP che potrebbero contenerlo.
 C2PA solo online: 1. Il file rimanda soltanto a Content Credentials conservate
 online, che non sono state lette e potrebbero dire altro: controllale con uno
 strumento che legge le Content Credentials online. Queste immagini sono già
@@ -268,7 +270,7 @@ immagini, poi in ordine di nome. Un nome non prova che lo strumento sia stato
 usato. Un’immagine conta una volta per ogni strumento che menziona.
 
 “Nessun marcatore trovato” non significa mai che l’immagine non sia IA.
-Versione delle regole: 1.1
+Versione delle regole: 1.2
 `,
   });
   // On its own, since others above also give 1.
@@ -296,7 +298,7 @@ test.concurrent('one file named alone says why it has its status', async () => {
       humanOversightLevel: 'another',
     }),
     'photos/only.jpg': EDITED,
-    'skipped.png': await withSkippedProperty('png/no-metadata.png', SOURCE_TYPE),
+    'skipped.png': 'png/xmp-bad-crc.png',
   });
 
   const it = { locale: { LC_ALL: 'it_IT.UTF-8' } };
@@ -351,7 +353,7 @@ Confirmations (other AI markers, not in conflict with the status)
     Value  gpt-image 2.0
     Where  C2PA manifest · This file
 
-Rules version: 1.1
+Rules version: 1.2
 `,
   });
   expect(conflict.stdout).toBe(`\
@@ -384,10 +386,10 @@ Altre informazioni (non contano per lo stato)
     Dove       Chunk di testo PNG · Questo file
     Nota       In conflitto con lo stato: Modificata con IA
 
-Versione delle regole: 1.1
+Versione delle regole: 1.2
 `);
   expect(mention.stdout).toContain(`
-Text not read               ImageDescription (EXIF)
+Metadata not read           ImageDescription (EXIF)
                             It could not be read and was skipped. An AI marker
                             in it would not be listed here.
 `);
@@ -446,8 +448,8 @@ Status                      Needs review
   expect(label.stdout).toContain('    Value  Does not state generated content with certainty, or cannot be read\n');
   // An ambiguous value says more than a disclosure, which here has none of the details that are shown.
   expect(both.stdout).toMatch(/^C2PA .* {2}Present, does not clearly declare AI$.*^ {4}Value {2}Present, without details$/ms);
-  // The file was read in full: the row of the skipped text says what is missing.
-  expect(skipped.stdout).toMatch(/^IPTC .* {2}Not known\nC2PA .* {2}None found\nSignature .*\nText not read {15}DigitalSourceType \(PNG property chunk\)$/m);
+  // The file was read in full: the row of the skipped metadata says what is missing.
+  expect(skipped.stdout).toMatch(/^IPTC .* {2}Not known\nC2PA .* {2}None found\nSignature .*\nMetadata not read {11}XML:com\.adobe\.xmp \(XMP\)$/m);
   // What a folder holds does not change what is shown.
   expect(onlyOne.stdout).toMatch(/^Edited with AI      photos\/only\.jpg\n\nImages by status\n/);
 });
@@ -587,7 +589,7 @@ test.concurrent('--json gives the core\'s result for every file, the same in eve
       return { path: join(folder, path), ...result }; // As named.
     }),
   );
-  const report = { detector_version: expect.stringMatching(/^\d+\.\d+\.\d+/), rules_version: '1.1', unreadable_folders: [], partial: false };
+  const report = { detector_version: expect.stringMatching(/^\d+\.\d+\.\d+/), rules_version: '1.2', unreadable_folders: [], partial: false };
   expect(JSON.parse(english.stdout)).toStrictEqual({ ...report, files });
   expect(english).toMatchObject({ code: 1, stderr: '' });
   expect(english.stdout).not.toMatch(/[^\P{Cc}\n]|[\p{Zl}\p{Zp}\p{Bidi_Control}]/u);
@@ -617,6 +619,11 @@ test.concurrent('--csv has the words of the plugin, a line for every file, and n
     'skipped-alone.png': await withSkippedProperty('png/no-metadata.png', SOURCE_TYPE),
     'skipped-beside-xmp.png': await withSkippedProperty('png/itxt-xmp-generated.png', SOURCE_TYPE),
     'skipped-other.png': await withSkippedProperty('png/no-metadata.png', 'photoshop:Credit'),
+    // A property of an XMP that was read, not the packet.
+    'skipped-xmp-field.png': 'png/property-text-budget.png',
+    'skipped-profiles.png': 'png/exif-and-profiles-bad-crc.png',
+    'skipped-software.png': 'png/text-bad-crc.png',
+    'skipped-xmp.png': 'png/xmp-bad-crc.png',
   });
 
   // Named by its full path, and still shown by the one from the current folder.
@@ -632,29 +639,33 @@ test.concurrent('--csv has the words of the plugin, a line for every file, and n
   expect(english).toMatchObject({ code: 1, stderr: '' });
   expect(english.stdout.split('\r\n')).toEqual([
     '\uFEFF"File","Status","Status code","Error","IPTC","C2PA","Signature","AI tool","Deciding signal","Confidence","Rules version"',
-    `"'\tplain.jpg","No marker found","no_marker","","None found","None found","No signature","None found","","","1.1"`,
-    `"'\nunreadable.webp","No marker found","no_marker","","None found","Present, not readable","Not verified","Not known","","","1.1"`,
-    `"'\ranimation.gif","Unsupported format","unsupported","","Not known","Not known","Not known","Not known","","","1.1"`,
-    `"' =1+""1"",\u001b.jpg","Needs review","review","","None found","None found","No signature","ChatGPT, DALL-E, Google Gemini","IPTC AI field · XMP · This file","Low","1.1"`,
-    `"'+skipped.png","No marker found","no_marker","","None found","None found","No signature","Not known","","","1.1"`,
-    `"'-cut.heic","Generated with AI","generated","Partial read: The C2PA manifest store is corrupt.","Present","Present, not readable","Not verified","Not known","Digital Source Type · XMP · This file","High","1.1"`,
-    `"'@remote.jpg","No marker found","no_marker","","None found","${remote}","Not verified","None found","","","1.1"`,
-    `"cut.jpg","Generated with AI","generated","Partial read: The EXIF metadata is corrupt.","Present","Not known","Not known","Not known","Digital Source Type · XMP · This file","High","1.1"`,
-    `"skipped-alone.png","No marker found","no_marker","","Not known","None found","No signature","Not known","","","1.1"`,
-    `"skipped-beside-xmp.png","Generated with AI","generated","","Present","None found","No signature","Not known","Digital Source Type · XMP · This file","High","1.1"`,
-    `"skipped-other.png","No marker found","no_marker","","None found","None found","No signature","Not known","","","1.1"`,
-    `"'\u00a0\u0085\u180e\u200b\ufeff\uff1ddamaged.jpg","Analysis error","error","The XMP metadata is corrupt.","Not known","Not known","Not known","Not known","","","1.1"`,
-    `"'\uff0bingredient.png","Generated with AI","generated","","None found","${c2pa}","Not verified","None found","${parent}","Medium","1.1"`,
+    `"'\tplain.jpg","No marker found","no_marker","","None found","None found","No signature","None found","","","1.2"`,
+    `"'\nunreadable.webp","No marker found","no_marker","","None found","Present, not readable","Not verified","Not known","","","1.2"`,
+    `"'\ranimation.gif","Unsupported format","unsupported","","Not known","Not known","Not known","Not known","","","1.2"`,
+    `"' =1+""1"",\u001b.jpg","Needs review","review","","None found","None found","No signature","ChatGPT, DALL-E, Google Gemini","IPTC AI field · XMP · This file","Low","1.2"`,
+    `"'+skipped.png","No marker found","no_marker","","None found","None found","No signature","Not known","","","1.2"`,
+    `"'-cut.heic","Generated with AI","generated","Partial read: The C2PA manifest store is corrupt.","Present","Present, not readable","Not verified","Not known","Digital Source Type · XMP · This file","High","1.2"`,
+    `"'@remote.jpg","No marker found","no_marker","","None found","${remote}","Not verified","None found","","","1.2"`,
+    `"cut.jpg","Generated with AI","generated","Partial read: The EXIF metadata is corrupt.","Present","Not known","Not known","Not known","Digital Source Type · XMP · This file","High","1.2"`,
+    `"skipped-alone.png","No marker found","no_marker","","Not known","None found","No signature","Not known","","","1.2"`,
+    `"skipped-beside-xmp.png","Generated with AI","generated","","Present","None found","No signature","Not known","Digital Source Type · XMP · This file","High","1.2"`,
+    `"skipped-other.png","No marker found","no_marker","","None found","None found","No signature","Not known","","","1.2"`,
+    `"skipped-profiles.png","No marker found","no_marker","","Not known","None found","No signature","Not known","","","1.2"`,
+    `"skipped-software.png","No marker found","no_marker","","None found","None found","No signature","Not known","","","1.2"`,
+    `"skipped-xmp-field.png","No marker found","no_marker","","None found","None found","No signature","Not known","","","1.2"`,
+    `"skipped-xmp.png","No marker found","no_marker","","Not known","None found","No signature","Not known","","","1.2"`,
+    `"'\u00a0\u0085\u180e\u200b\ufeff\uff1ddamaged.jpg","Analysis error","error","The XMP metadata is corrupt.","Not known","Not known","Not known","Not known","","","1.2"`,
+    `"'\uff0bingredient.png","Generated with AI","generated","","None found","${c2pa}","Not verified","None found","${parent}","Medium","1.2"`,
     '',
   ]);
 
   const lines = italian.stdout.split('\r\n');
-  expect(lines).toHaveLength(15);
+  expect(lines).toHaveLength(19);
   expect(lines[0]).toBe(
     '\uFEFF"File","Stato","Codice stato","Errore","IPTC","C2PA","Firma","Strumento IA","Segnale decisivo","Affidabilità","Versione delle regole"',
   );
   expect(lines[6]).toBe(
-    `"${basename(folder)}/-cut.heic","Generata con IA","generated","Lettura parziale: L’archivio di manifest C2PA è danneggiato.","Presente","Presente, non leggibile","Non verificata","Non noto","Digital Source Type · XMP · Questo file","Alta","1.1"`,
+    `"${basename(folder)}/-cut.heic","Generata con IA","generated","Lettura parziale: L’archivio di manifest C2PA è danneggiato.","Presente","Presente, non leggibile","Non verificata","Non noto","Digital Source Type · XMP · Questo file","Alta","1.2"`,
   );
 });
 

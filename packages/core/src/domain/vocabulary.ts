@@ -1,5 +1,5 @@
 /*
- * The fixed vocabularies of Rules version 1.1. The values are those of the
+ * The fixed vocabularies of Rules version 1.2. The values are those of the
  * plugin's shared corpus (tests/corpus/README.md), and of the JSON output.
  */
 

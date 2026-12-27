@@ -31,7 +31,7 @@ export function csvRow(texts: Texts, path: string, result: DetectionResult): str
   const absent = isFull ? noneFound : notKnown;
   const iptc = iptcDeclaration(result);
   const isC2paKnown = isFull || c2pa.presence !== 'none';
-  // A tool can also be named in a text that was skipped, or in the manifest.
+  // A tool can also be named in metadata that was skipped, or in the manifest.
   const isToolKnown = isFull && skipped.length === 0 && c2pa.readable;
   const verdict = decidingVerdict(result);
   const signal = verdict?.signal;

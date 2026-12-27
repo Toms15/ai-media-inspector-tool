@@ -23,7 +23,7 @@ import { parseXmp, type XmpFacts } from './xmp.ts';
 export const DETECTOR_VERSION: string = packageJson.version;
 
 /** The version of the plugin's detection rules this core follows. */
-export const RULES_VERSION = '1.1';
+export const RULES_VERSION = '1.2';
 
 /** Longest tool name kept, in UTF-8 bytes. */
 const MAX_TOOL_LENGTH = 100;

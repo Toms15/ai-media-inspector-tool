@@ -50,9 +50,9 @@ imprinta --version
 
 Folders are scanned with their subfolders. Hidden files and folders and symlinks inside them are skipped, and files that are not images are ignored. Texts are in Italian or English, following `LC_ALL`, `LC_MESSAGES` or `LANG`.
 
-**One file, named alone,** is shown in detail: what IPTC and C2PA each declare, the signal that decided the status, the other AI markers and information found, the state of the signature, and the text fields that could not be read. A folder always gives the list and the counts, even when it holds one image. Long values from the file are split over more lines, each further in than the first, except the address of Content Credentials kept online: `--json` has them all whole.
+**One file, named alone,** is shown in detail: what IPTC and C2PA each declare, the signal that decided the status, the other AI markers and information found, the state of the signature, and the metadata that could not be read and was skipped. A folder always gives the list and the counts, even when it holds one image. Long values from the file are split over more lines, each further in than the first, except the address of Content Credentials kept online: `--json` has them all whole.
 
-**The counts** are by status, by provenance metadata (IPTC, C2PA, both or neither) and by AI tool mentioned. Metadata that is there does not declare AI by itself, an image not read in full, or whose IPTC Digital Source Type could not be read, is not counted under "neither", and a name does not prove that a tool was used. At most ten tools are listed, those mentioned in most images first and equal ones by name.
+**The counts** are by status, by provenance metadata (IPTC, C2PA, both or neither) and by AI tool mentioned. Metadata that is there does not declare AI by itself, an image not read in full, or whose IPTC Digital Source Type, or the XMP that may hold it, could not be read, is not counted under "neither", and a name does not prove that a tool was used. At most ten tools are listed, those mentioned in most images first and equal ones by name.
 
 The tool makes no network request. When a file only has the address of Content Credentials kept online, it says so and shows the address, but does not read them: they may say more. In a scan of many files these images are listed too, whatever their status, with a line under the name; they do not change the exit code. Check them with a tool that reads Content Credentials online.
 
@@ -60,13 +60,15 @@ The tool makes no network request. When a file only has the address of Content C
 
 `--csv` and `--json` print every image, also those with no marker and those in error; `--all` adds nothing to them, and they cannot be used together. Folders that could not be read and a Report cut short by Ctrl-C are told on standard error. The exit codes are the same.
 
-- **`--csv`** is for a spreadsheet, in Italian or English. Its columns are file (the path from the current folder), status, status code, error, IPTC, C2PA, signature, AI tool, deciding signal, confidence and Rules version. "None found" is said only of a file read in full, otherwise "Not known", which IPTC also says when its Digital Source Type could not be read, and neither means "not AI". It holds no text read from the files and no address of a remote manifest, and a file name cannot run as a formula.
+- **`--csv`** is for a spreadsheet, in Italian or English. Its columns are file (the path from the current folder), status, status code, error, IPTC, C2PA, signature, AI tool, deciding signal, confidence and Rules version. "None found" is said only of a file read in full, otherwise "Not known", which IPTC also says when its Digital Source Type, or the XMP that may hold it, could not be read, and neither means "not AI". It holds no text read from the files and no address of a remote manifest, and a file name cannot run as a formula.
 - **`--json`** is for a script, and is the same in every language:
+
+  Rules version 1.2 comes with the next release: 1.0.0 on npm states 1.1.
 
   ```json
   {
     "detector_version": "1.0.0",
-    "rules_version": "1.1",
+    "rules_version": "1.2",
     "files": [{ "path": "photos/a.jpg", "status": "generated", "signals": [] }],
     "unreadable_folders": [],
     "partial": false
