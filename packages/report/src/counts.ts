@@ -37,7 +37,7 @@ function countStatus(counts: StatusCounts, status: DetectedStatus): StatusCounts
   return { ...counts, [status]: counts[status] + 1 };
 }
 
-/** Most AI tools a Report lists. */
+/** Most AI tools the command lists. */
 const TOP_TOOLS = 10;
 
 /** What the images of a Scan are counted by. Its size does not grow with them: the names of AI tools come from the core's own lists. */
@@ -80,8 +80,13 @@ export function countImage(counts: Counts, result: DetectionResult): Counts {
   };
 }
 
-/** The AI tools mentioned in most images with their counts, at most TOP_TOOLS: equal ones by name, whatever the letter case. */
-export function topTools({ tools }: Counts): readonly (readonly [tool: string, images: number])[] {
+/** Every AI tool mentioned with its images, those mentioned in most first: equal ones by name, whatever the letter case. */
+export function toolsByImages({ tools }: Counts): readonly (readonly [tool: string, images: number])[] {
   const byName = (a: string, b: string) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1);
-  return [...tools].sort(([a, m], [b, n]) => n - m || byName(a, b)).slice(0, TOP_TOOLS);
+  return [...tools].sort(([a, m], [b, n]) => n - m || byName(a, b));
+}
+
+/** The first of `toolsByImages`, at most TOP_TOOLS. */
+export function topTools(counts: Counts): readonly (readonly [tool: string, images: number])[] {
+  return toolsByImages(counts).slice(0, TOP_TOOLS);
 }

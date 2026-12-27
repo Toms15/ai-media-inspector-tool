@@ -14,6 +14,7 @@ A good test checks behaviour from the outside and survives a rewrite of the insi
 | The `imprinta` command | Vitest, the command run on a temporary folder | Output, JSON, CSV, exit codes, language, hidden files and symlinks. Also covers the module shared with the page |
 | The web page | Playwright, Chromium | Only what needs a browser. One test per user flow, not per variation |
 
+- **What only the page uses of `packages/report`** is tested in Vitest through that package's public interface, without a browser.
 - **No tests of inner modules** such as a parser: reach them through a seam.
 - **No meta-tests.** Don't test the tooling, the workflows, the configuration, the README or the build. A broken workflow fails CI.
 - **Variations go down, not up.** Edge cases (corrupt lengths, encodings) belong to the core, never in a new browser test.

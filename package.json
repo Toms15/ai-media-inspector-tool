@@ -18,7 +18,7 @@
     "build:cli": "npm run build -w packages/cli",
     "check": "run-p --continue-on-error --print-label typecheck test test:web build:cli",
     "test": "vitest run",
-    "typecheck": "tsc -b packages/core packages/core/test packages/report packages/cli packages/cli/test packages/web packages/web/test",
+    "typecheck": "tsc -b packages/core packages/core/test packages/report packages/report/test packages/cli packages/cli/test packages/web packages/web/test",
     "pretest:web": "playwright install --only-shell chromium",
     "test:web": "npm run build -w packages/web && playwright test -c packages/web"
   },

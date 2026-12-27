@@ -88,11 +88,12 @@ The tool makes no network request. When a file only has the address of Content C
 
 ## The web page
 
-Open <https://toms15.github.io/imprinta-tool/> in Safari 16.4, Chrome 111 or Firefox 128, or later. Choose a folder or files, or drop them on the page: it gives the same Report as the command, in Italian or English. Nothing is saved, so closing the tab loses the result.
+Open <https://toms15.github.io/imprinta-tool/> in Safari 16.4, Chrome 111 or Firefox 128, or later. Choose a folder or files, or drop them on the page: it gives the same results as the command, in Italian or English, arranged around what needs a look. Nothing is saved, so closing the tab loses the result.
 
-- **Filters:** by status and by provenance metadata, also together. "C2PA online only" finds the images whose Content Credentials are only online.
-- **Details:** choose a file name to see why the image has its status, in the same words as `imprinta scan photo.jpg`.
-- **CSV:** the same as `imprinta scan --csv`, always with every image, whatever the filters. A chosen or dropped folder gives the paths the command gives when run from the folder that holds it; files chosen or dropped one by one have their name only. After a cancelled scan the file is named `imprinta-report-partial.csv` (`imprinta-report-parziale.csv` in Italian), since nothing inside it says that it is partial.
+- **Three sections,** each image in one place only: "To look at" (to review, in error, with Content Credentials only online, or with metadata read only in part), "Declare AI" (generated or edited, by the AI tools named) and "The rest" (no marker found, which does not mean "not AI", and unsupported formats). The three numbers at the top lead to them. Their groups open and close, and say what they mean and what to do.
+- **Figures and filters:** "Figures for all the images" opens the counts by status, provenance metadata and AI tool, for the whole Report. Every figure is a filter, and they work together with each other and with the search by name or folder.
+- **Details:** choose an image to see why it has its status, in the same words as `imprinta scan photo.jpg`. The left and right arrow keys go through its group.
+- **CSV:** the same as `imprinta scan --csv`, always with every image, whatever the filters: it is also the way to sort them. A chosen or dropped folder gives the paths the command gives when run from the folder that holds it; files chosen or dropped one by one have their name only. After a cancelled scan the file is named `imprinta-report-partial.csv` (`imprinta-report-parziale.csv` in Italian), since nothing inside it says that it is partial.
 - **How it works:** what is read, and what the tool cannot tell.
 
 The files are read in the browser and never leave the computer: once loaded, the page makes no network request. As a second safeguard, a rule written in the page, its Content Security Policy, tells the browser to block the usual ways of sending data out: background requests, forms, embedded pages and images from the web. That rule has limits. It does not block opening another address, direct connections to other computers (WebRTC), connecting to a site in advance (`preconnect`, in some browsers) or loading scripts and styles from the page's own site. The page's code does none of these once loaded.
@@ -115,7 +116,7 @@ npm run check
 | Folder | Contents |
 | --- | --- |
 | `packages/core` | The detector: bytes in, Detection result out |
-| `packages/report` | The Report's counts, image details, texts and CSV, shared by the command and the page |
+| `packages/report` | The Report's counts, groups, image details, texts and CSV, shared by the command and the page |
 | `packages/cli` | The `imprinta` command and npm package |
 | `packages/web` | The static web page |
 | `vendor/ai-media-inspector` | The plugin repo, a git submodule used only for its fixture corpus. The folder keeps the plugin's former name |

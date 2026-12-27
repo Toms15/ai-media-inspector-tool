@@ -74,7 +74,7 @@ export function App() {
           </p>
           <div className="empty:hidden">
             {report && (
-              // Another Scan has its own: no filter, page or open details are left from the one before.
+              // Another Scan has its own: no filter, open group or details are left from the one before.
               <ReportSection key={report.id} report={report} isRunning={running !== null} heading={reportHeading} />
             )}
           </div>
