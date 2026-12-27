@@ -5,7 +5,7 @@ import {
   type Signal,
   type SignatureState,
   type Verdict,
-} from '@ai-media-inspector/core';
+} from '@imprinta/core';
 
 /*
  * What the provenance metadata of a file tells, by the rules of plugin ADR 0017.

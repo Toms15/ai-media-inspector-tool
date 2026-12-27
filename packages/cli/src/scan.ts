@@ -1,7 +1,7 @@
 import { openAsBlob } from 'node:fs';
 import { basename } from 'node:path';
-import { detect, UNREADABLE, type DetectionResult } from '@ai-media-inspector/core';
-import { countImage, DETECTED_STATUSES, isIgnored, needsALook, NO_COUNTS } from '@ai-media-inspector/report';
+import { detect, UNREADABLE, type DetectionResult } from '@imprinta/core';
+import { countImage, DETECTED_STATUSES, isIgnored, needsALook, NO_COUNTS } from '@imprinta/report';
 import { findFiles, type NamedPath } from './files.ts';
 import type { Format } from './formats.ts';
 import { print } from './terminal.ts';

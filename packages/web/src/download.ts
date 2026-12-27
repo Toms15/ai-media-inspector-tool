@@ -1,4 +1,4 @@
-import { csvHeader, csvRow, type Texts } from '@ai-media-inspector/report';
+import { csvHeader, csvRow, type Texts } from '@imprinta/report';
 import type { ScannedImage } from './scan.ts';
 
 /** The address of the last CSV made. */

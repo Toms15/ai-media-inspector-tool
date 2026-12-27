@@ -1,4 +1,4 @@
-import type { DetectedStatus } from '@ai-media-inspector/core';
+import type { DetectedStatus } from '@imprinta/core';
 import { useTexts } from './language.ts';
 import { classNames } from './ui/class-names.ts';
 

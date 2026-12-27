@@ -8,10 +8,13 @@ import type {
   Scope,
   SignalKind,
   SignatureState,
-} from '@ai-media-inspector/core';
+} from '@imprinta/core';
 import type { Declaration, ProvenanceCombination } from './provenance.ts';
 import type { Reading } from './reading.ts';
 import type { InformationReason } from './signal-groups.ts';
+
+/** The tool's full name, the same in every language. */
+export const TOOL_NAME = 'Imprinta – AI Image Provenance';
 
 /** The languages every text exists in. */
 export type Language = 'en' | 'it';
@@ -386,7 +389,7 @@ const en: Texts = {
     ...(['Signature', 'AI tool', 'Deciding signal', 'Confidence', 'Rules version'] as const),
   ],
   command: {
-    usage: 'Usage: aimi scan [--all] [--json | --csv] <file or folder>...',
+    usage: 'Usage: imprinta scan [--all] [--json | --csv] <file or folder>...',
     help: `\
 Finds the AI-generation markers that image files declare in their metadata.
 
@@ -398,10 +401,10 @@ Options:
   --help  Show this help
 
 To see why one image has its status, name that file alone:
-  aimi scan photo.jpg
+  imprinta scan photo.jpg
 
 With --json and --csv, warnings go to standard error. To save the Report:
-  aimi scan --csv photos > report.csv`,
+  imprinta scan --csv photos > report.csv`,
     jsonOrCsv: 'Use either --json or --csv, not both.',
     unknownOption: (option) => `Unknown option: ${option}`,
     notFound: (path) => `Not found: ${path}`,
@@ -436,8 +439,8 @@ With --json and --csv, warnings go to standard error. To save the Report:
     onlineOnly: 'C2PA online only',
     downloadCsv: 'Download CSV',
     csvHolds: 'The CSV has every image of this Report, whatever the filters.',
-    csvFile: 'aimi-report.csv',
-    partialCsvFile: 'aimi-report-partial.csv',
+    csvFile: 'imprinta-report.csv',
+    partialCsvFile: 'imprinta-report-partial.csv',
     openDetails: 'Choose a file name to see why the image has its status.',
     imageDetails: 'Image details',
     close: 'Close',
@@ -658,7 +661,7 @@ const it: Texts = {
     ...(['Firma', 'Strumento IA', 'Segnale decisivo', 'Affidabilità', 'Versione delle regole'] as const),
   ],
   command: {
-    usage: 'Uso: aimi scan [--all] [--json | --csv] <file o cartella>...',
+    usage: 'Uso: imprinta scan [--all] [--json | --csv] <file o cartella>...',
     help: `\
 Trova i marcatori di generazione con IA che i file immagine dichiarano nei metadati.
 
@@ -670,10 +673,10 @@ Opzioni:
   --help  Mostra questo aiuto
 
 Per vedere perché un’immagine ha il suo stato, indica solo quel file:
-  aimi scan foto.jpg
+  imprinta scan foto.jpg
 
 Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
-  aimi scan --csv foto > report.csv`,
+  imprinta scan --csv foto > report.csv`,
     jsonOrCsv: 'Usa --json oppure --csv, non entrambi.',
     unknownOption: (option) => `Opzione sconosciuta: ${option}`,
     notFound: (path) => `Non trovato: ${path}`,
@@ -708,8 +711,8 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     onlineOnly: 'C2PA solo online',
     downloadCsv: 'Scarica il CSV',
     csvHolds: 'Il CSV contiene tutte le immagini di questo Report, qualunque siano i filtri.',
-    csvFile: 'aimi-report.csv',
-    partialCsvFile: 'aimi-report-parziale.csv',
+    csvFile: 'imprinta-report.csv',
+    partialCsvFile: 'imprinta-report-parziale.csv',
     openDetails: 'Scegli il nome di un file per vedere perché l’immagine ha il suo stato.',
     imageDetails: 'Dettagli dell’immagine',
     close: 'Chiudi',

@@ -1,5 +1,5 @@
 {
-  "name": "@ai-media-inspector/web",
+  "name": "@imprinta/web",
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
@@ -9,9 +9,9 @@
     "dev": "vite"
   },
   "devDependencies": {
-    "@ai-media-inspector/core": "0.0.0",
-    "@ai-media-inspector/report": "0.0.0",
     "@base-ui/react": "^1.10.0",
+    "@imprinta/core": "0.0.0",
+    "@imprinta/report": "0.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

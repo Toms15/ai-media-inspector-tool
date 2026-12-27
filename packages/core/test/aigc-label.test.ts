@@ -1,6 +1,6 @@
 import { constants, crc32, deflateSync } from 'node:zlib';
 import { expect, test } from 'vitest';
-import { detect } from '@ai-media-inspector/core';
+import { detect } from '@imprinta/core';
 
 /* Rules and limits of the AIGC label that the corpus does not cover. Every file is generated here. */
 

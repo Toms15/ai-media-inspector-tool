@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { crc32 } from 'node:zlib';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { detect } from '@ai-media-inspector/core';
+import { detect } from '@imprinta/core';
 
 const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
 const corpus = new URL('../../../vendor/ai-media-inspector/tests/corpus/', import.meta.url);
@@ -69,7 +69,7 @@ const NAMES_TOOLS = jpegWithXmp(
 let root: string;
 
 beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), 'aimi-'));
+  root = await mkdtemp(join(tmpdir(), 'imprinta-'));
 });
 
 afterAll(() => rm(root, { recursive: true }));
@@ -91,7 +91,7 @@ interface Run {
   readonly stderr: string;
 }
 
-function aimi(
+function imprinta(
   cwd: string,
   args: string[],
   { locale = { LC_ALL: 'en_US.UTF-8' } as Record<string, string>, atFirstLine = '', preload = '' } = {},
@@ -146,7 +146,7 @@ test.concurrent('scans a folder and its subfolders, and --all lists every image'
   // Opening a pipe would never end.
   await promisify(execFile)('mkfifo', [join(folder, 'photos/pipe.jpg')]);
 
-  expect(await aimi(folder, ['scan', '--all', 'photos'])).toEqual({
+  expect(await imprinta(folder, ['scan', '--all', 'photos'])).toEqual({
     code: 1,
     stderr: '',
     stdout: `\
@@ -208,7 +208,7 @@ test.concurrent('lists only the images that need a look, in Italian on an Italia
     'l.png': await withSkippedProperty('png/c2pa-reference-loop.png', SOURCE_TYPE),
   });
 
-  expect(await aimi(folder, ['scan', '.'], {
+  expect(await imprinta(folder, ['scan', '.'], {
     // Empty variables count as unset.
     locale: { LC_ALL: '', LC_MESSAGES: '', LANG: 'it_IT.UTF-8' },
   })).toEqual({
@@ -272,7 +272,7 @@ Versione delle regole: 1.1
 `,
   });
   // On its own, since others above also give 1.
-  expect(await aimi(folder, ['scan', 'e.jpg'])).toMatchObject({ code: 1 });
+  expect(await imprinta(folder, ['scan', 'e.jpg'])).toMatchObject({ code: 1 });
 });
 
 test.concurrent('one file named alone says why it has its status', async () => {
@@ -301,21 +301,21 @@ test.concurrent('one file named alone says why it has its status', async () => {
 
   const it = { locale: { LC_ALL: 'it_IT.UTF-8' } };
   const [agent, conflict, mention, online, unreadable, watermark, disclosure, traces, composite, partly, xmpOnly, label, both, onlyOne, skipped] = await Promise.all([
-    aimi(folder, ['scan', 'agent.png']),
-    aimi(folder, ['scan', '--all', 'conflict.png'], it),
-    aimi(folder, ['scan', 'mention.webp']),
-    aimi(folder, ['scan', 'online.jpg'], it),
-    aimi(folder, ['scan', 'unreadable.webp']),
-    aimi(folder, ['scan', 'watermark.png']),
-    aimi(folder, ['scan', 'disclosure.png']),
-    aimi(folder, ['scan', 'traces.png']),
-    aimi(folder, ['scan', 'composite.jpg']),
-    aimi(folder, ['scan', 'partly.png']),
-    aimi(folder, ['scan', 'xmp-only.jpg']),
-    aimi(folder, ['scan', 'label.jpg']),
-    aimi(folder, ['scan', 'both.png']),
-    aimi(folder, ['scan', 'photos']),
-    aimi(folder, ['scan', 'skipped.png']),
+    imprinta(folder, ['scan', 'agent.png']),
+    imprinta(folder, ['scan', '--all', 'conflict.png'], it),
+    imprinta(folder, ['scan', 'mention.webp']),
+    imprinta(folder, ['scan', 'online.jpg'], it),
+    imprinta(folder, ['scan', 'unreadable.webp']),
+    imprinta(folder, ['scan', 'watermark.png']),
+    imprinta(folder, ['scan', 'disclosure.png']),
+    imprinta(folder, ['scan', 'traces.png']),
+    imprinta(folder, ['scan', 'composite.jpg']),
+    imprinta(folder, ['scan', 'partly.png']),
+    imprinta(folder, ['scan', 'xmp-only.jpg']),
+    imprinta(folder, ['scan', 'label.jpg']),
+    imprinta(folder, ['scan', 'both.png']),
+    imprinta(folder, ['scan', 'photos']),
+    imprinta(folder, ['scan', 'skipped.png']),
   ]);
 
   expect(agent).toEqual({
@@ -461,8 +461,8 @@ test.concurrent('no text of a file can pass for a line of the details, or drive 
   });
 
   const [wide, narrow] = await Promise.all([
-    aimi(folder, ['scan', name]),
-    aimi(folder, ['scan', name], { preload: 'process.stdout.columns = 50;' }),
+    imprinta(folder, ['scan', name]),
+    imprinta(folder, ['scan', name], { preload: 'process.stdout.columns = 50;' }),
   ]);
 
   for (const [{ stdout }, columns] of [[wide, 80], [narrow, 50]] as const) {
@@ -480,7 +480,7 @@ test.concurrent('no text of a file can pass for a line of the details, or drive 
 test.concurrent('exits 0 when no image needs a look', async () => {
   const folder = await folderWith({ 'a.jpg': NO_MARKER, 'b.gif': GIF, 'c.jpg': 'jpeg/remote-reference.jpg' });
 
-  const { code, stdout } = await aimi(folder, ['scan', '.']);
+  const { code, stdout } = await imprinta(folder, ['scan', '.']);
 
   expect(code).toBe(0);
   // Listed all the same: what it has online was not read.
@@ -491,7 +491,7 @@ test.concurrent('exits 0 when no image needs a look', async () => {
 test.concurrent('says so when there is no image, and exits 0', async () => {
   const folder = await folderWith({ 'notes.txt': GIF });
 
-  const { code, stdout } = await aimi(folder, ['scan', 'notes.txt']);
+  const { code, stdout } = await imprinta(folder, ['scan', 'notes.txt']);
 
   expect(code).toBe(0);
   expect(stdout).toMatch(/Total +0\n\nNo images were found in what was read\.\n/);
@@ -505,7 +505,7 @@ test.concurrent('what becomes a symlink during the Scan is not followed', async 
     'outside/a.jpg': GENERATED,
   });
 
-  const { stdout } = await aimi(folder, ['scan', 'photos'], {
+  const { stdout } = await imprinta(folder, ['scan', 'photos'], {
     atFirstLine: `
       fs.rmSync('photos/b.jpg');
       fs.symlinkSync('../outside/a.jpg', 'photos/b.jpg');
@@ -522,7 +522,7 @@ test.concurrent('a path named directly is read even when hidden or a symlink, an
   const folder = await folderWith({ 'photos/a.jpg': GENERATED, 'photos/.hidden.jpg': GENERATED });
   await symlink('photos/a.jpg', join(folder, 'link.jpg'));
 
-  const { code, stdout } = await aimi(folder, ['scan', 'link.jpg', 'photos/.hidden.jpg', 'photos', 'photos/a.jpg']);
+  const { code, stdout } = await imprinta(folder, ['scan', 'link.jpg', 'photos/.hidden.jpg', 'photos', 'photos/a.jpg']);
 
   expect(code).toBe(1);
   expect(stdout.split('\n\n')[0]).toBe('Generated with AI   link.jpg\nGenerated with AI   photos/.hidden.jpg');
@@ -533,19 +533,19 @@ test.concurrent('a usage error exits 2 before anything is read', async () => {
   const folder = await folderWith({ 'a.jpg': GENERATED });
 
   const [missing, pipe, option, noPath, both] = await Promise.all([
-    aimi(folder, ['scan', 'a.jpg', 'missing\u001b[2J.jpg']),
-    aimi(folder, ['scan', '/dev/null'], { locale: { LC_ALL: 'it_IT.UTF-8' } }),
-    aimi(folder, ['scan', '--al\u001bl', 'a.jpg']),
-    aimi(folder, ['scan']),
-    aimi(folder, ['scan', '--json', '--csv', 'a.jpg']),
+    imprinta(folder, ['scan', 'a.jpg', 'missing\u001b[2J.jpg']),
+    imprinta(folder, ['scan', '/dev/null'], { locale: { LC_ALL: 'it_IT.UTF-8' } }),
+    imprinta(folder, ['scan', '--al\u001bl', 'a.jpg']),
+    imprinta(folder, ['scan']),
+    imprinta(folder, ['scan', '--json', '--csv', 'a.jpg']),
   ]);
 
-  const usage = 'Usage: aimi scan [--all] [--json | --csv] <file or folder>...\n';
+  const usage = 'Usage: imprinta scan [--all] [--json | --csv] <file or folder>...\n';
   expect(missing).toEqual({ code: 2, stdout: '', stderr: `Not found: missing\uFFFD[2J.jpg\n${usage}` });
   expect(pipe).toEqual({
     code: 2,
     stdout: '',
-    stderr: 'Non è un file né una cartella: /dev/null\nUso: aimi scan [--all] [--json | --csv] <file o cartella>...\n',
+    stderr: 'Non è un file né una cartella: /dev/null\nUso: imprinta scan [--all] [--json | --csv] <file o cartella>...\n',
   });
   expect(option).toEqual({ code: 2, stdout: '', stderr: `Unknown option: --al\uFFFDl\n${usage}` });
   expect(noPath).toEqual({ code: 2, stdout: '', stderr: usage });
@@ -553,10 +553,10 @@ test.concurrent('a usage error exits 2 before anything is read', async () => {
 });
 
 test.concurrent('--help explains the options and exits 0', async () => {
-  const { code, stdout, stderr } = await aimi(root, ['scan', '--help']);
+  const { code, stdout, stderr } = await imprinta(root, ['scan', '--help']);
 
   expect({ code, stderr }).toEqual({ code: 0, stderr: '' });
-  expect(stdout).toMatch(/^Usage: aimi scan .*--json .*--csv /s);
+  expect(stdout).toMatch(/^Imprinta – AI Image Provenance\n\nUsage: imprinta scan .*--json .*--csv /s);
 });
 
 // Characters that JSON.stringify leaves as they are, and that a terminal would obey.
@@ -572,9 +572,9 @@ test.concurrent('--json gives the core\'s result for every file, the same in eve
   const folder = await folderWith({ ...images, 'photos/notes.txt': GIF });
 
   const [english, italian, nothing] = await Promise.all([
-    aimi(folder, ['scan', '--json', join(folder, 'photos')]),
-    aimi(folder, ['scan', '--json', join(folder, 'photos')], { locale: { LC_ALL: 'it_IT.UTF-8' } }),
-    aimi(folder, ['scan', '--json', 'photos/notes.txt']),
+    imprinta(folder, ['scan', '--json', join(folder, 'photos')]),
+    imprinta(folder, ['scan', '--json', join(folder, 'photos')], { locale: { LC_ALL: 'it_IT.UTF-8' } }),
+    imprinta(folder, ['scan', '--json', 'photos/notes.txt']),
   ]);
 
   const files = await Promise.all(
@@ -617,9 +617,9 @@ test.concurrent('--csv has the words of the plugin, a line for every file, and n
 
   // Named by its full path, and still shown by the one from the current folder.
   const [english, italian] = await Promise.all([
-    aimi(folder, ['scan', '--csv', await realpath(folder)]),
+    imprinta(folder, ['scan', '--csv', await realpath(folder)]),
     // From the folder above, so that no path starts with a sign.
-    aimi(root, ['scan', '--csv', basename(folder)], { locale: { LC_ALL: 'it_IT.UTF-8' } }),
+    imprinta(root, ['scan', '--csv', basename(folder)], { locale: { LC_ALL: 'it_IT.UTF-8' } }),
   ]);
 
   const c2pa = 'Present (provenance information, not a sign of AI by itself)';
@@ -657,7 +657,7 @@ test.concurrent('--csv has the words of the plugin, a line for every file, and n
 test.concurrent('--csv on a terminal does not let a file name drive it', async () => {
   const folder = await folderWith({ '\uff20\u001b[2J\n.jpg': NO_MARKER });
 
-  const { stdout } = await aimi(folder, ['scan', '--csv', '.'], { preload: 'process.stdout.isTTY = true;' });
+  const { stdout } = await imprinta(folder, ['scan', '--csv', '.'], { preload: 'process.stdout.isTTY = true;' });
 
   expect(stdout).toContain('\r\n"\'\uff20\uFFFD[2J\uFFFD.jpg",');
 });
@@ -665,7 +665,7 @@ test.concurrent('--csv on a terminal does not let a file name drive it', async (
 test.concurrent('a file name cannot drive the terminal or fake a line', async () => {
   const folder = await folderWith({ 'a\u001b[2J\nNo marker found  b\u202e.jpg': GENERATED });
 
-  const { stdout } = await aimi(folder, ['scan', '.']);
+  const { stdout } = await imprinta(folder, ['scan', '.']);
 
   expect(stdout.split('\n')[0]).toBe('Generated with AI   a\uFFFD[2J\uFFFDNo marker found  b\uFFFD.jpg');
 });
@@ -678,10 +678,10 @@ test.skipIf(process.getuid?.() === 0).concurrent('what cannot be read is reporte
 
   try {
     const [file, subfolder, json, csv] = await Promise.all([
-      aimi(folder, ['scan', '\uff0dfile']),
-      aimi(folder, ['scan', 'folder']),
-      aimi(folder, ['scan', '--json', '.']),
-      aimi(folder, ['scan', '--csv', '.']),
+      imprinta(folder, ['scan', '\uff0dfile']),
+      imprinta(folder, ['scan', 'folder']),
+      imprinta(folder, ['scan', '--json', '.']),
+      imprinta(folder, ['scan', '--csv', '.']),
     ]);
 
     expect(file.code).toBe(1);
@@ -710,9 +710,9 @@ test.concurrent('Ctrl-C ends with the partial Report', async () => {
 
   const atFirstLine = "process.kill(process.pid, 'SIGINT');";
   const [{ code, stdout }, json, csv] = await Promise.all([
-    aimi(folder, ['scan', '.'], { atFirstLine }),
-    aimi(folder, ['scan', '--json', '.'], { atFirstLine }),
-    aimi(folder, ['scan', '--csv', '.'], { atFirstLine }),
+    imprinta(folder, ['scan', '.'], { atFirstLine }),
+    imprinta(folder, ['scan', '--json', '.'], { atFirstLine }),
+    imprinta(folder, ['scan', '--csv', '.'], { atFirstLine }),
   ]);
 
   expect(code).toBe(130);

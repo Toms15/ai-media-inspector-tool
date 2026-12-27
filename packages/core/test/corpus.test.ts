@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { applySignatureOutcome, detect, type DetectionResult, type SignatureOutcome } from '@ai-media-inspector/core';
+import { applySignatureOutcome, detect, type DetectionResult, type SignatureOutcome } from '@imprinta/core';
 
 /*
  * The detector against the shared corpus of the plugin. The format of a case,

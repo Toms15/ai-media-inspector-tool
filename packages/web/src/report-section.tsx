@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode, type RefObject } from 'react';
-import { RULES_VERSION } from '@ai-media-inspector/core';
-import { DETECTED_STATUSES, topTools, type Counts } from '@ai-media-inspector/report';
+import { RULES_VERSION } from '@imprinta/core';
+import { DETECTED_STATUSES, topTools, type Counts } from '@imprinta/report';
 import { downloadCsv } from './download.ts';
 import { NO_FILTERS, ProvenanceFilter, StatusFilter, type Filters } from './filters.tsx';
 import { ImageList } from './image-list.tsx';

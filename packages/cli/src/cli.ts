@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
-import { languageOf, printable, TEXTS } from '@ai-media-inspector/report';
+import { languageOf, printable, TEXTS, TOOL_NAME } from '@imprinta/report';
 import { lookUp } from './files.ts';
 import { csvFormat, detailsFormat, jsonFormat, textFormat, type Format } from './formats.ts';
 import { scan } from './scan.ts';
@@ -45,7 +45,7 @@ async function main(args: string[]): Promise<number> {
   }
 
   if (values.help === true) {
-    await print(`${texts.command.usage}\n\n${texts.command.help}\n\n${texts.noMarkerWarning}\n`);
+    await print(`${TOOL_NAME}\n\n${texts.command.usage}\n\n${texts.command.help}\n\n${texts.noMarkerWarning}\n`);
     return EXIT.nothingToLookAt;
   }
   if (values.json === true && values.csv === true) return usageError(texts.command.jsonOrCsv);
@@ -97,7 +97,7 @@ function usageError(...messages: string[]): number {
   return EXIT.usageError;
 }
 
-// The reader of the Report is gone, as after `aimi scan photos | head`, or the disk is full.
+// The reader of the Report is gone, as after `imprinta scan photos | head`, or the disk is full.
 process.stdout.on('error', (error: NodeJS.ErrnoException) => {
   if (error.code !== 'EPIPE') console.error(printable(error.message));
   process.exit(EXIT.outputClosed);

@@ -6,7 +6,7 @@ import {
   type DetectionResult,
   type Signal,
   type SignalKind,
-} from '@ai-media-inspector/core';
+} from '@imprinta/core';
 import { decidingVerdict, isSourceType } from './provenance.ts';
 
 /** Why a Signal is only other information. */

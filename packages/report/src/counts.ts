@@ -1,4 +1,4 @@
-import type { DetectedStatus, DetectionResult } from '@ai-media-inspector/core';
+import type { DetectedStatus, DetectionResult } from '@imprinta/core';
 import { combinationOf, isC2paOnline, type ProvenanceCombination } from './provenance.ts';
 
 /** Images per Detected status. */

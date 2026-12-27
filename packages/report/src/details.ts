@@ -1,4 +1,4 @@
-import { aiSourceType, type DetectionResult, type Signal, type SignalKind } from '@ai-media-inspector/core';
+import { aiSourceType, type DetectionResult, type Signal, type SignalKind } from '@imprinta/core';
 import { printable } from './printable.ts';
 import { c2paDeclaration, decidingVerdict, iptcDeclaration, isReadInFull } from './provenance.ts';
 import { groupSignals, type InformationReason } from './signal-groups.ts';

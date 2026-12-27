@@ -12,7 +12,7 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Close**: `gh issue close <number> --comment "..."`
 
-The repo is `Toms15/ai-media-inspector-tool`. `gh` infers it from `git remote -v` automatically when run inside a clone.
+The repo is `Toms15/imprinta-tool`. `gh` infers it from `git remote -v` automatically when run inside a clone.
 
 ## Pull requests as a triage surface
 

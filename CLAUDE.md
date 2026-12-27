@@ -4,7 +4,7 @@
 
 ### Issue tracker
 
-Issues live in GitHub Issues for `Toms15/ai-media-inspector-tool` (via the `gh` CLI). See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues for `Toms15/imprinta-tool` (via the `gh` CLI). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
@@ -16,7 +16,7 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 
 ## Ground rules for every agent
 
-- **Clean room:** write original code only; never copy code from metadata parsers or C2PA libraries. Porting our own PHP detector (`Toms15/ai-media-inspector`) is allowed.
+- **Clean room:** write original code only; never copy code from metadata parsers or C2PA libraries. Porting our own PHP detector (`Toms15/imprinta-ai-image-provenance`) is allowed.
 - **Never claim compliance:** the tool does not guarantee AI Act compliance. "No marker found" never means "not AI".
 - **Untrusted input:** image metadata is hostile input: bounded reads, checked lengths and offsets, capped decompression, no external entities, no network requests to anything named in metadata.
 - **Secrets:** keep any credentials in a git-ignored `.env`; read it only programmatically, and keep its values out of output, logs and commits.

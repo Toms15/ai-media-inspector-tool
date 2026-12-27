@@ -1,6 +1,11 @@
-# AI Media Inspector
+# Imprinta – AI Image Provenance
 
-A command-line tool (`aimi`) and a web page that find the AI-generation markers image files declare in their metadata, on your own computer. It uses the same detection rules as the [AI Media Inspector plugin](https://github.com/Toms15/ai-media-inspector) for WordPress.
+Finds the AI-generation markers that image files declare in their metadata, on your own computer. Two separate products have this name:
+
+- **This one is a command, `imprinta`, and a web page.** They check files and folders on your computer, without WordPress.
+- **For the images of a WordPress site,** you need the [Imprinta plugin for WordPress](https://github.com/Toms15/imprinta-ai-image-provenance) instead.
+
+Both use the same detection rules.
 
 **Under construction:** the tool reads JPEG, PNG, WebP, AVIF and HEIC files, and not yet every marker in them; it does not read any other image format. The page is not online yet.
 
@@ -12,12 +17,12 @@ A command-line tool (`aimi`) and a web page that find the AI-generation markers 
 ## Usage
 
 ```sh
-aimi scan photos            # the images that need a look or a second check, then the counts
-aimi scan photo.jpg         # one file: why it has its status
-aimi scan --all photos a.jpg
-aimi scan --csv photos > report.csv
-aimi scan --json photos > report.json
-aimi scan --help
+imprinta scan photos            # the images that need a look or a second check, then the counts
+imprinta scan photo.jpg         # one file: why it has its status
+imprinta scan --all photos a.jpg
+imprinta scan --csv photos > report.csv
+imprinta scan --json photos > report.json
+imprinta scan --help
 ```
 
 Folders are scanned with their subfolders. Hidden files and folders and symlinks inside them are skipped, and files that are not images are ignored. Texts are in Italian or English, following `LC_ALL`, `LC_MESSAGES` or `LANG`.
@@ -45,7 +50,7 @@ The tool makes no network request. When a file only has the address of Content C
   }
   ```
 
-  Each file has its path, as it was named, and all the keys of the [corpus result format](https://github.com/Toms15/ai-media-inspector/blob/main/tests/corpus/README.md#expected-result) except `file`, `description` and `assume` (the example leaves most of them out); `ai_tools` and `skipped_text` are always there, even empty. `partial` is `true` after Ctrl-C. It never holds a prompt or other free text, but it does hold short values the file declares, such as the software name and the address of a remote manifest: treat them as untrusted.
+  Each file has its path, as it was named, and all the keys of the [corpus result format](https://github.com/Toms15/imprinta-ai-image-provenance/blob/main/tests/corpus/README.md#expected-result) except `file`, `description` and `assume` (the example leaves most of them out); `ai_tools` and `skipped_text` are always there, even empty. `partial` is `true` after Ctrl-C. It never holds a prompt or other free text, but it does hold short values the file declares, such as the software name and the address of a remote manifest: treat them as untrusted.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -59,8 +64,8 @@ The tool makes no network request. When a file only has the address of Content C
 Choose a folder or files, or drop them on the page: it gives the same Report as the command, in Italian or English. Nothing is saved, so closing the tab loses the result.
 
 - **Filters:** by status and by provenance metadata, also together. "C2PA online only" finds the images whose Content Credentials are only online.
-- **Details:** choose a file name to see why the image has its status, in the same words as `aimi scan photo.jpg`.
-- **CSV:** the same as `aimi scan --csv`, always with every image, whatever the filters. A chosen or dropped folder gives the paths the command gives when run from the folder that holds it; files chosen or dropped one by one have their name only. After a cancelled scan the file is named `aimi-report-partial.csv` (`aimi-report-parziale.csv` in Italian), since nothing inside it says that it is partial.
+- **Details:** choose a file name to see why the image has its status, in the same words as `imprinta scan photo.jpg`.
+- **CSV:** the same as `imprinta scan --csv`, always with every image, whatever the filters. A chosen or dropped folder gives the paths the command gives when run from the folder that holds it; files chosen or dropped one by one have their name only. After a cancelled scan the file is named `imprinta-report-partial.csv` (`imprinta-report-parziale.csv` in Italian), since nothing inside it says that it is partial.
 - **How it works:** what is read, and what the tool cannot tell.
 
 The files are read in the browser and never leave the computer: once loaded, the page makes no network request. As a second safeguard, a rule written in the page, its Content Security Policy, tells the browser to block the usual ways of sending data out: background requests, forms, embedded pages and images from the web. That rule has limits. It does not block opening another address, direct connections to other computers (WebRTC), connecting to a site in advance (`preconnect`, in some browsers) or loading scripts and styles from the page's own site. The page's code does none of these once loaded.
@@ -77,21 +82,21 @@ npm exec -w packages/web -- vite preview
 You need Node 24 LTS, 24.15 or later (`.nvmrc`).
 
 ```sh
-git clone --recurse-submodules https://github.com/Toms15/ai-media-inspector-tool.git
-cd ai-media-inspector-tool
+git clone --recurse-submodules https://github.com/Toms15/imprinta-tool.git
+cd imprinta-tool
 npm ci
 npm run check
 ```
 
-`npm run check` runs the typecheck, Vitest and the Playwright test of the built page side by side, as CI does; the first time, it downloads the Chromium that Playwright drives. `npm run build` builds the command and the page. In a clone or worktree without the submodule, run `git submodule update --init` first.
+`npm run check` runs the typecheck, Vitest and the Playwright test of the built page side by side, as CI does; the first time, it downloads the Chromium that Playwright drives. `npm run build` builds the command and the page. In a clone or worktree without the submodule, run `git submodule update --init` first. In one made before the plugin's repo changed its name, run `git submodule sync` to take the new address.
 
 | Folder | Contents |
 | --- | --- |
 | `packages/core` | The detector: bytes in, Detection result out |
 | `packages/report` | The Report's counts, image details, texts and CSV, shared by the command and the page |
-| `packages/cli` | The `aimi` command, npm package `ai-media-inspector` |
+| `packages/cli` | The `imprinta` command and npm package |
 | `packages/web` | The static web page |
-| `vendor/ai-media-inspector` | The plugin repo, a git submodule used only for its fixture corpus |
+| `vendor/ai-media-inspector` | The plugin repo, a git submodule used only for its fixture corpus. The folder keeps the plugin's former name |
 
 To update the submodule: `git -C vendor/ai-media-inspector fetch && git -C vendor/ai-media-inspector checkout <commit>`, then commit `vendor/ai-media-inspector`.
 

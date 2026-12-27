@@ -1,5 +1,5 @@
 import { memo, useMemo, useRef, useState } from 'react';
-import { errorText, isC2paOnline, printable } from '@ai-media-inspector/report';
+import { errorText, isC2paOnline, printable } from '@imprinta/report';
 import { isChosen, provenanceName, type Filters } from './filters.tsx';
 import { ImageDetails } from './image-details.tsx';
 import { useTexts } from './language.ts';
