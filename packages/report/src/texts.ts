@@ -482,7 +482,7 @@ With --json and --csv, warnings go to standard error. To save the Report:
       },
       declared: {
         title: 'Declare AI',
-        lead: 'The file itself says so. Before you publish them, decide how to tell whoever sees them.',
+        lead: 'The file itself says so. Before you publish them, decide whether and how to tell whoever sees them.',
         none: 'No image declares AI in what was read. This does not mean that none is AI.',
       },
       rest: {
@@ -502,7 +502,7 @@ With --json and --csv, warnings go to standard error. To save the Report:
     },
     groupAdvice: {
       review: 'Something suggests AI, but does not say it clearly. Look at the image, and ask whoever made it.',
-      online: 'The file only points to information kept online, which was not read and may say more. Check it with a tool that reads Content Credentials online.',
+      online: 'The file only points to information kept online, which was not read and may say more. Check the file with a tool that reads Content Credentials online.',
       partly_read: 'Part of the metadata could not be read and may say more. Look for the original file, or ask whoever sent it.',
       error: 'The file could not be read in full, and may hold a marker that is not shown here. Open it, or get a new copy of the original.',
       c2pa: 'The Content Credentials declare AI. Their signature was not checked.',
@@ -515,8 +515,8 @@ With --json and --csv, warnings go to standard error. To save the Report:
     noMarkerElsewhere: (images) => `More images with this status are under “To look at”, because part of what they carry was not read: ${images}.`,
     onlineElsewhere: (images) => `More images with Content Credentials only online are in other groups, by their status: ${images}.`,
     reasons: {
-      c2pa: 'The Content Credentials say so',
-      ingredient: 'The Content Credentials say it of an image used to make this one',
+      c2pa: 'The Content Credentials say so (signature not checked)',
+      ingredient: 'The Content Credentials declare AI for an image used to make this one',
       iptc: 'The IPTC field says so',
       unclearSource: 'The field on how it was made does not clearly say AI',
       aigc: 'The AIGC label says so',
@@ -822,7 +822,7 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
       },
       declared: {
         title: 'Dichiarano IA',
-        lead: 'Lo dice il file stesso. Prima di pubblicarle, decidi come dirlo a chi le vedrà.',
+        lead: 'Lo dice il file stesso. Prima di pubblicarle, valuta se e come dirlo a chi le vedrà.',
         none: 'Nessuna immagine dichiara IA in ciò che è stato letto. Questo non significa che nessuna sia IA.',
       },
       rest: {
@@ -842,7 +842,7 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     },
     groupAdvice: {
       review: 'Qualcosa fa pensare all’IA, ma non lo dice chiaramente. Guarda l’immagine e chiedi a chi l’ha creata.',
-      online: 'Il file rimanda soltanto a informazioni conservate online, che non sono state lette e potrebbero dire altro. Controllale con uno strumento che legge le Content Credentials online.',
+      online: 'Il file rimanda soltanto a informazioni conservate online, che non sono state lette e potrebbero dire altro. Controlla il file con uno strumento che legge le Content Credentials online.',
       partly_read: 'Non è stato possibile leggere una parte dei metadati, che potrebbe dire altro. Cerca il file originale, o chiedi a chi te l’ha mandato.',
       error: 'Il file non è stato letto per intero e potrebbe contenere un marcatore che qui non compare. Aprilo, o procurati una nuova copia dell’originale.',
       c2pa: 'Le Content Credentials dichiarano IA. La loro firma non è stata controllata.',
@@ -850,15 +850,15 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
       parameters: 'Le impostazioni del generatore sono nel file e possono contenere il prompt: tienine conto prima di pubblicarle.',
       aigc: 'Portano l’etichetta che i fornitori cinesi scrivono sui contenuti IA.',
       no_marker: 'Questo non significa che non siano IA: i metadati si perdono facilmente. Se hai un dubbio, chiedi da dove vengono.',
-      unsupported: 'Questo strumento non vi ha cercato marcatori. Se esiste, controlla l’originale in JPEG, PNG, WebP, AVIF o HEIC.',
+      unsupported: 'In questi file lo strumento non ha cercato marcatori. Se esiste, controlla l’originale in JPEG, PNG, WebP, AVIF o HEIC.',
     },
     noMarkerElsewhere: (images) => `Altre immagini con questo stato sono in “Da guardare”, perché una parte di ciò che contengono non è stata letta: ${images}.`,
     onlineElsewhere: (images) => `Altre immagini con Content Credentials solo online sono in altri gruppi, secondo il loro stato: ${images}.`,
     reasons: {
-      c2pa: 'Lo dicono le Content Credentials',
-      ingredient: 'Le Content Credentials lo dicono di un’immagine usata per creare questa',
+      c2pa: 'Lo dicono le Content Credentials (firma non controllata)',
+      ingredient: 'Le Content Credentials dichiarano IA per un’immagine usata per creare questa',
       iptc: 'Lo dice il campo IPTC',
-      unclearSource: 'Il campo su come è stata creata non dice chiaramente IA',
+      unclearSource: 'Il campo su come è stata creata non indica chiaramente l’IA',
       aigc: 'Lo dice l’etichetta AIGC',
       unclearAigc: 'Ha un’etichetta AIGC poco chiara',
       parameters: 'Contiene le impostazioni di un generatore IA',
@@ -873,7 +873,7 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     yes: 'sì',
     no: 'no',
     provenanceNote:
-      'Che i metadati ci siano non significa che dichiarino IA, e “Né IPTC né C2PA” non significa che un’immagine non sia IA. “Non noto”: non è stato trovato nulla, ma l’immagine non è supportata o non è stata letta per intero. Quelle con C2PA solo online sono contate anche in “C2PA: sì”.',
+      'La presenza di metadati non significa che dichiarino IA, e “Né IPTC né C2PA” non significa che un’immagine non sia IA. “Non noto”: non è stato trovato nulla, ma l’immagine non è supportata o non è stata letta per intero. Quelle con C2PA solo online sono contate anche in “C2PA: sì”.',
     toolsNote:
       'Un nome non prova che lo strumento sia stato usato. Un’immagine conta una volta per ogni strumento che menziona, qualunque sia il suo stato: per questo i numeri possono essere diversi da quelli dei gruppi.',
     search: 'Cerca per nome o cartella',

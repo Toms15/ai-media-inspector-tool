@@ -29,6 +29,8 @@ export function ReportSection({ report, isRunning, heading }: ReportSectionProps
         <h2 ref={heading} id={`${id}report`} tabIndex={-1} className="text-xl font-semibold tracking-tight">
           {page.report}
         </h2>
+        {/* Before the button that saves the result, and under it on a phone. */}
+        <p className="min-w-0 text-sm text-muted-foreground max-sm:order-last max-sm:basis-full sm:flex-1 sm:text-right">{page.resultLost}</p>
         {images.length > 0 && (
           <Button
             size="sm"
@@ -58,7 +60,7 @@ export function ReportSection({ report, isRunning, heading }: ReportSectionProps
 
       <p className="text-sm text-muted-foreground">
         {images.length > 0 && <span id={`${id}csv`}>{page.csvHolds} </span>}
-        {page.resultLost} {texts.rulesVersion(RULES_VERSION)}
+        {texts.rulesVersion(RULES_VERSION)}
       </p>
     </section>
   );
