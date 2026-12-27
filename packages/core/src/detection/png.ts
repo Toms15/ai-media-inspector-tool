@@ -164,7 +164,7 @@ async function readChunk(file: BoundedReader, chunk: Chunk, payloads: MetadataPa
   const { type, start, length } = chunk;
   if (type === 'eXIf') {
     const block = await readChecked(file, chunk, MAX_EXIF_LENGTH);
-    if (block) payloads.exif.push(payloads.admit(block));
+    if (block !== null) payloads.exif.push(payloads.admit(block));
     else payloads.skippedTexts.push({ container: 'exif', field: type });
   } else if (type === 'caBX') {
     payloads.hasC2pa = true;
@@ -241,7 +241,7 @@ async function readText(
   const profile = RAW_PROFILES.get(keyword);
   if (profile) {
     const data = await readRawProfile(file, chunk, profile.max, payloads, walk);
-    if (data) (profile.kind === 'iptc' ? walk.iptcProfiles : payloads[profile.kind]).push(data);
+    if (data !== null) (profile.kind === 'iptc' ? walk.iptcProfiles : payloads[profile.kind]).push(data);
     else payloads.skippedTexts.push({ container: profile.kind, field: keyword });
     return;
   }
@@ -249,7 +249,7 @@ async function readText(
   const isXmp = keyword === XMP_KEYWORD;
   if (!isXmp && keyword !== SOFTWARE_KEYWORD) return;
   const text = await readWholeText(file, chunk, isXmp ? MAX_XMP_LENGTH : MAX_SOFTWARE_LENGTH, payloads, walk);
-  if (text) (isXmp ? payloads.xmp : payloads.pngSoftware).push(text);
+  if (text !== null) (isXmp ? payloads.xmp : payloads.pngSoftware).push(text);
   else payloads.skippedTexts.push({ container: isXmp ? 'xmp' : 'png_text', field: keyword });
 }
 
