@@ -12,14 +12,14 @@ interface ScanNoticeProps {
 }
 
 /**
- * At the bottom of the window, wherever the page is scrolled, and under the menu
- * of the theme. It has its own room at the end of the page, so that nothing is
- * under it there. The status is always there, so that what it says is announced.
+ * At the bottom of the window, wherever the page is scrolled. It has its own
+ * room at the end of the page, so that nothing is under it there. The status is
+ * always there, so that what it says is announced.
  */
 export function ScanNotice({ text, onSeeReport, onClose }: ScanNoticeProps) {
   const { page } = useTexts();
   return (
-    <div role="status" className="pointer-events-none sticky bottom-0 z-30 flex justify-center px-4">
+    <div role="status" className="pointer-events-none sticky bottom-0 z-40 flex justify-center px-4">
       {text !== null && (
         <div ref={keepNoticeHeight} className="pb-4">
           <div className="pointer-events-auto flex items-center gap-3 rounded-xl border border-input bg-popover py-2 pr-2 pl-4 text-sm text-popover-foreground shadow-lg">

@@ -115,6 +115,7 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     await page.getByRole('button', { name: 'Tema: Sistema' }).press('Enter');
     await expect(page.getByRole('menuitemradio', { name: 'Sistema', checked: true })).toBeFocused();
     await page.keyboard.press('ArrowUp');
+    await expect(page.getByRole('menuitemradio', { name: 'Scuro' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('button', { name: 'Tema: Scuro' })).toBeFocused();
     const dark = await colours(page);

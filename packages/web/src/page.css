@@ -1,5 +1,7 @@
 /* Only the classes named in this folder, and not words found elsewhere in the repo. */
 @import 'tailwindcss' source('./');
+/* The animations of shadcn/ui's components. */
+@import 'tw-animate-css';
 
 /* A window with room for the header to stay. In rem, so that it counts how large the browser's text is too. */
 @custom-variant tall (@media (min-height: 30rem));
@@ -29,6 +31,8 @@
   --primary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.955 0 0);
   --muted-foreground: oklch(0.47 0 0);
+  --accent: oklch(0.955 0 0);
+  --accent-foreground: oklch(0.205 0 0);
   --border: oklch(0.9 0 0);
   --input: oklch(0.62 0 0);
   --ring: oklch(0.4 0 0);
@@ -51,6 +55,8 @@
     --primary-foreground: oklch(0.205 0 0);
     --muted: oklch(0.269 0 0);
     --muted-foreground: oklch(0.75 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
     --border: oklch(0.32 0 0);
     --input: oklch(0.56 0 0);
     --ring: oklch(0.8 0 0);
@@ -72,6 +78,8 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

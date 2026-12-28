@@ -4,7 +4,7 @@ import { thirdPartyNotices } from '../../build/third-party-notices.ts';
 
 export default defineConfig({
   // No plugin for React: Vite compiles JSX by itself, and the CSP leaves no use for Fast Refresh.
-  plugins: [tailwindcss(), thirdPartyNotices({ alsoUsed: ['tailwindcss'], publish: true })],
+  plugins: [tailwindcss(), thirdPartyNotices({ alsoUsed: ['tailwindcss', 'tw-animate-css'], publish: true })],
   // Relative, so that the page works in a subfolder too, as on GitHub Pages.
   base: './',
   build: {
