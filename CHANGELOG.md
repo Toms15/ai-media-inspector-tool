@@ -12,6 +12,10 @@ Not on npm or on the web page yet.
 
 - **The version on the web page,** next to the title. ([#121](https://github.com/Toms15/imprinta-tool/pull/121))
 
+### Changed
+
+- **On the web page, the details of an image say at once when it cannot be marked,** and why, as with C2PA (Content Credentials), instead of only after you fill in the form. ([#122](https://github.com/Toms15/imprinta-tool/pull/122))
+
 ## 1.2.0 (2026-12-28)
 
 ### Can affect your scripts

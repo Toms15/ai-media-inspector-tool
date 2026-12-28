@@ -1,18 +1,55 @@
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
-import { isAiSystemName, type Declaration, type MarkOutcome } from '@imprinta/core';
+import { isAiSystemName, type Declaration, type MarkOutcome, type Refused } from '@imprinta/core';
 import { downloadedCopyName, printable } from '@imprinta/report';
 import { download } from './download.ts';
 import { FileText } from './image-details.tsx';
 import { useTexts } from './language.ts';
-import { markImage } from './mark-image.ts';
-import type { ListedImage } from './report-images.ts';
+import { markImage, refusalOf } from './mark-image.ts';
+import type { ScannedImage } from './scan.ts';
 import { Button } from './ui/button.tsx';
 import { DownloadIcon } from './ui/icons.tsx';
 
 const ORIGINS: readonly Declaration['origin'][] = ['generated', 'edited'];
 
+/**
+ * Marker writing for one image: the form, or why it cannot be marked whatever is
+ * declared. It looks when it is first shown, and not during the Scan, which
+ * would read every image twice. Another image needs another `key`.
+ */
+export function MarkSection({ image }: { readonly image: ScannedImage }) {
+  const { page } = useTexts();
+  const id = useId();
+  const [refusal, setRefusal] = useState<Refused | 'looking' | null>('looking');
+  useEffect(() => {
+    let isShown = true;
+    void refusalOf(image).then((found) => isShown && setRefusal(found));
+    return () => {
+      isShown = false;
+    };
+  }, [image]);
+
+  const isLooking = refusal === 'looking';
+  return (
+    <section aria-labelledby={id} aria-busy={isLooking} className="mt-5 border-t pt-4">
+      <h3 id={id} className="font-semibold">
+        {page.declare.title}
+      </h3>
+      {refusal === null || isLooking ? (
+        // Its place is kept while it looks, so that nothing moves when the form comes. Hidden, it takes no focus.
+        <div className={isLooking ? 'invisible' : undefined}>
+          <MarkForm image={image} />
+        </div>
+      ) : (
+        <div className="mt-1">
+          <Refusal refused={refusal} />
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** A person declares the origin of one image and downloads its Marked copy. The rules are the core's. */
-export function MarkForm({ image }: { readonly image: ListedImage }) {
+function MarkForm({ image }: { readonly image: ScannedImage }) {
   const texts = useTexts();
   const { declare } = texts.page;
   const id = useId();
@@ -62,10 +99,7 @@ export function MarkForm({ image }: { readonly image: ListedImage }) {
   const isWorking = state === 'working';
   const copy = downloadedCopyName(image.path.slice(image.path.lastIndexOf('/') + 1));
   return (
-    <section aria-labelledby={`${id}title`} className="mt-5 border-t pt-4">
-      <h3 id={`${id}title`} className="font-semibold">
-        {declare.title}
-      </h3>
+    <>
       <p className="mt-1 text-muted-foreground">{declare.lead}</p>
       <form noValidate onSubmit={onSubmit} className="mt-4 grid justify-items-start gap-4">
         <fieldset
@@ -134,7 +168,7 @@ export function MarkForm({ image }: { readonly image: ListedImage }) {
       <div ref={status} role="status" className="mt-3 min-h-5 scroll-mb-4">
         {isWorking ? <p>{declare.working}</p> : state && <Outcome outcome={state} copy={copy} />}
       </div>
-    </section>
+    </>
   );
 }
 
@@ -158,7 +192,11 @@ function Outcome({ outcome, copy }: { readonly outcome: MarkOutcome; readonly co
       </div>
     );
   }
-  const { reason, existing } = outcome;
+  return <Refusal refused={outcome} />;
+}
+
+function Refusal({ refused: { reason, existing } }: { readonly refused: Refused }) {
+  const { marking } = useTexts();
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-1 wrap-anywhere">
       <p className="font-semibold">{marking.outcomes.refused}</p>

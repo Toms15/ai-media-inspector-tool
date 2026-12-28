@@ -13,9 +13,9 @@ import {
   uint24,
 } from '../detection/webp.ts';
 import type { Dimensions } from '../domain/dimensions.ts';
-import type { Declaration, Part } from './mark.ts';
+import type { Writer } from './mark.ts';
 import { Refusal } from './refusal.ts';
-import { markPacket, MAX_PACKET_LENGTH } from './xmp-packet.ts';
+import { MAX_PACKET_LENGTH, packetWriter } from './xmp-packet.ts';
 
 /** Flags in the first byte of a `VP8X` chunk. */
 const ALPHA = 0x10;
@@ -48,30 +48,32 @@ interface Layout {
 }
 
 /**
- * Marks a WebP. Its one `XMP ` chunk takes the new text; without one, a new
+ * The writer of a WebP. Its one `XMP ` chunk takes the new text; without one, a new
  * chunk goes after the image data and any EXIF. A simple-format file becomes an
  * extended one, with the size its own image data gives (plugin ADR 0018).
  */
-export async function markWebp(file: BoundedReader, declaration: Declaration): Promise<readonly Part[] | null> {
+export async function webpWriter(file: BoundedReader): Promise<Writer> {
   const { vp8x, bodyAt, xmp, insertAt } = await readLayout(file);
   if (xmp && xmp.length > MAX_PACKET_LENGTH) throw new Refusal('too_large');
 
-  const text = xmp ? await file.read(xmp.from + CHUNK_HEADER_LENGTH, xmp.length) : new Uint8Array();
-  const packet = markPacket(text, declaration);
-  if (packet === null) return null;
+  const writePacket = await packetWriter(xmp ? await file.read(xmp.from + CHUNK_HEADER_LENGTH, xmp.length) : new Uint8Array());
+  return (declaration) => {
+    const packet = writePacket(declaration);
+    if (packet === null) return null;
 
-  const { from, to } = xmp ?? { from: insertAt, to: insertAt };
-  const header = concatBytes([latin1Bytes('WEBP'), chunk('VP8X', vp8x)]);
-  const added = chunk('XMP ', packet);
-  const length = header.length + (from - bodyAt) + added.length + (file.size - to);
-  if (length > MAX_RIFF_LENGTH) throw new Refusal('too_large');
+    const { from, to } = xmp ?? { from: insertAt, to: insertAt };
+    const header = concatBytes([latin1Bytes('WEBP'), chunk('VP8X', vp8x)]);
+    const added = chunk('XMP ', packet);
+    const length = header.length + (from - bodyAt) + added.length + (file.size - to);
+    if (length > MAX_RIFF_LENGTH) throw new Refusal('too_large');
 
-  return [
-    concatBytes([latin1Bytes('RIFF'), uint32(length), header]),
-    { from: bodyAt, to: from },
-    added,
-    { from: to, to: file.size },
-  ];
+    return [
+      concatBytes([latin1Bytes('RIFF'), uint32(length), header]),
+      { from: bodyAt, to: from },
+      added,
+      { from: to, to: file.size },
+    ];
+  };
 }
 
 /**
