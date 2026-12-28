@@ -19,7 +19,7 @@ Changes to paths, JSON, CSV, exit codes or texts are under **Can affect your scr
 - **On the web page, the browser's Back button closes the details of an image** and leaves you at the same place in the Report. ([#125](https://github.com/Toms15/imprinta-tool/pull/125))
 - **On the web page, one button changes the language,** in place of the list. It shows the language it changes to, `IT` or `EN`. ([#125](https://github.com/Toms15/imprinta-tool/pull/125))
 - **"Declare AI" in the Report of the web page is now "AI already declared"** (in Italian "IA già dichiarata", it was "Dichiarano IA"): "Declare AI" is now the section where you declare it yourself. The command, the JSON and the CSV do not change. ([#125](https://github.com/Toms15/imprinta-tool/pull/125))
-- **A new look for the web page,** with the components of [shadcn/ui](https://ui.shadcn.com), from the menu to the Report and the details of an image. Everything you could do before is still there. If your device asks for less motion, nothing on the page moves. ([#129](https://github.com/Toms15/imprinta-tool/pull/129), [#130](https://github.com/Toms15/imprinta-tool/pull/130))
+- **A new look for the web page,** with the components of [shadcn/ui](https://ui.shadcn.com), from the menu to the Report and the details of an image. Everything you could do before is still there. If your device asks for less motion, the page has no animations. ([#129](https://github.com/Toms15/imprinta-tool/pull/129), [#130](https://github.com/Toms15/imprinta-tool/pull/130))
 
 ### Fixed
 
