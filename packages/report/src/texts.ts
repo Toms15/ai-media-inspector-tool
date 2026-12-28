@@ -162,6 +162,8 @@ export interface Texts {
   /** What only the web page says. Its numbers come already formatted. */
   readonly page: {
     readonly language: string;
+    /** The badge next to the title, for a screen reader. */
+    readonly version: (version: string) => string;
     readonly intro: string;
     readonly chooseFolder: string;
     readonly chooseFiles: string;
@@ -537,6 +539,7 @@ With --json and --csv, warnings go to standard error. To save the Report:
   },
   page: {
     language: 'Language',
+    version: (version) => `Version ${version}`,
     intro: 'Find the AI-generation markers that image files declare in their metadata.',
     chooseFolder: 'Choose a folder',
     chooseFiles: 'Choose files',
@@ -941,6 +944,7 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
   },
   page: {
     language: 'Lingua',
+    version: (version) => `Versione ${version}`,
     intro: 'Trova i marcatori di generazione con IA che i file immagine dichiarano nei metadati.',
     chooseFolder: 'Scegli una cartella',
     chooseFiles: 'Scegli dei file',

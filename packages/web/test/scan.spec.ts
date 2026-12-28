@@ -86,6 +86,11 @@ test('scans a chosen folder without any network request', async ({ page }, testI
 
     await page.getByLabel('Language').selectOption('it');
     await expect(page.locator('html')).toHaveAttribute('lang', 'it');
+    // The version is read out in words, and is not part of the heading.
+    await expect(page.getByRole('banner')).toMatchAriaSnapshot(`
+      - heading "Imprinta – AI Image Provenance" [level=1]
+      - paragraph: /^Versione \\d+\\.\\d+\\.\\d+$/
+    `);
     await expect(rows).toContainText('Modificata con IA');
     await page.getByRole('searchbox').fill('altrove');
     await expect(page.getByText('Nessuna immagine corrisponde a questi filtri.')).toBeVisible();

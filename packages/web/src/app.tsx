@@ -9,6 +9,7 @@ import { classNames } from './ui/class-names.ts';
 import { NativeSelect } from './ui/native-select.tsx';
 import { useFileDrop } from './use-file-drop.ts';
 import { useScan } from './use-scan.ts';
+import { VersionBadge } from './version-badge.tsx';
 
 export function App() {
   const [language, setLanguage] = useState<Language>(() => languageOf(navigator.language));
@@ -29,8 +30,11 @@ export function App() {
   return (
     <TextsContext value={texts}>
       <div className="mx-auto grid max-w-6xl gap-4 px-4 pt-3 pb-12 sm:px-6">
-        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b pb-3">
-          <h1 className="text-lg font-semibold tracking-tight">{TOOL_NAME}</h1>
+        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b pb-3">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h1 className="text-lg font-semibold tracking-tight">{TOOL_NAME}</h1>
+            <VersionBadge />
+          </div>
           <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between">
             {/* Another Scan, from files dropped over it, closes it. The id stays to the end of a Scan, and so does what is being read. */}
             <HowItWorks key={report?.id} />
