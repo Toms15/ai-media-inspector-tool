@@ -1,5 +1,6 @@
 import { detect, isMarkable, UNREADABLE, type DetectionResult } from '@imprinta/core';
 import { countImage, isIgnored, NO_COUNTS, type Counts } from '@imprinta/report';
+import { versionOf, type FileVersion } from './file-version.ts';
 import type { FoundFile } from './files.ts';
 
 /** Shortest time between two updates of the page, in milliseconds. */
@@ -10,8 +11,8 @@ export interface ScannedImage {
   /** The file itself, for its thumbnail and its Marked copy: it is held as long as the Report. */
   readonly open: FoundFile['open'];
   readonly result: DetectionResult;
-  /** What tells whether the file is still the one that was read, when Marker writing is offered for it. Null when it is not. */
-  readonly markable: { readonly size: number; readonly lastModified: number } | null;
+  /** The file as it was read, when Marker writing is offered for it. Null when it is not. */
+  readonly markable: FileVersion | null;
 }
 
 export interface ScanOutcome {
@@ -65,8 +66,7 @@ async function read(open: FoundFile['open']): Promise<Pick<ScannedImage, 'result
     return { result: UNREADABLE, markable: null };
   }
   const result = await detect(file);
-  const { size, lastModified } = file;
-  return { result, markable: (await isMarkable(file, result)) ? { size, lastModified } : null };
+  return { result, markable: (await isMarkable(file, result)) ? await versionOf(file) : null };
 }
 
 /**

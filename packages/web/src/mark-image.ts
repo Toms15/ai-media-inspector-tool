@@ -1,4 +1,5 @@
 import { mark, type Declaration, type MarkOutcome } from '@imprinta/core';
+import { isSameVersion } from './file-version.ts';
 import type { ScannedImage } from './scan.ts';
 
 const UNREADABLE: MarkOutcome = { outcome: 'refused', reason: 'unreadable', existing: null };
@@ -6,10 +7,10 @@ const UNREADABLE: MarkOutcome = { outcome: 'refused', reason: 'unreadable', exis
 /** Makes the Marked copy of an image of the Report, if its file is still the one that was scanned. */
 export async function markImage({ open, markable }: ScannedImage, declaration: Declaration): Promise<MarkOutcome> {
   try {
-    // A dropped file is opened anew, and can be another one by now. One from a picker fails when it is read.
     const file = await open();
-    if (file.size !== markable?.size || file.lastModified !== markable.lastModified) return UNREADABLE;
-    return await mark(file, declaration);
+    const outcome = await mark(file, declaration);
+    // After, so that a change while it was being marked counts too.
+    return markable && (await isSameVersion(file, markable)) ? outcome : UNREADABLE;
   } catch {
     return UNREADABLE;
   }
