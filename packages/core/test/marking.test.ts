@@ -279,8 +279,9 @@ test('the limits of a PNG outside its iTXt packet are exact', async () => {
 });
 
 test('nested values take little time and memory, in every packet of a PNG', async () => {
-  const chain = `<i:AISystemUsed>`.repeat(240) + 'T'.repeat(4096) + '</i:AISystemUsed>'.repeat(240);
-  const nested = packet(` xmlns:i="${IPTC}"`, chain.repeat(80));
+  // Text in many pieces, as an engine may keep each of them.
+  const chain = `<i:AISystemUsed>`.repeat(240) + 'T<a/>'.repeat(256) + '</i:AISystemUsed>'.repeat(240);
+  const nested = packet(` xmlns:i="${IPTC}"`, chain.repeat(110));
   expect(await refusal(png(itxt(deflated(nested), '\x01\0\0\0') + profile(nested) + ztxt(XMP_KEYWORD, nested)))).toBe(`${'T'.repeat(255)}…`);
 });
 

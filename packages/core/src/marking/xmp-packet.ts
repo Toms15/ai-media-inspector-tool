@@ -295,8 +295,13 @@ function addTo(element: OpenElement, text: string): void {
   element.isCut ||= trimAscii(more.slice(room)) !== '';
 }
 
+/**
+ * The value of an element that ends, as one new string. V8 keeps text added
+ * piece by piece as a chain of the pieces, which can take 30 times the memory,
+ * and nested elements can leave tens of thousands of values.
+ */
 function valueOf({ text, isCut }: Pick<OpenElement, 'text' | 'isCut'>): string {
-  return isCut ? `${text}…` : trimAscii(text);
+  return [...(isCut ? `${text}…` : trimAscii(text))].join('');
 }
 
 /** A value read whole, trimmed and cut in the same way. */
