@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { imageReasons, printable } from '@imprinta/report';
 import { DeclarationFields, useDeclarationForm, type DeclarationForm } from './declaration-fields.tsx';
@@ -36,16 +36,20 @@ export function DeclareSection({ chosen, isDropping }: DeclareSectionProps) {
       event.stopPropagation();
     }
   };
+  const onKeyDown = (event: KeyboardEvent) => {
+    // The same, for Enter held down.
+    if (event.repeat && event.key === 'Enter') event.preventDefault();
+  };
   const startAgain = () => {
     flushSync(clear);
     chooseButton.current?.focus();
   };
   const cannot = image?.obstacle === 'declared' ? words.already : image?.obstacle && declare.cannot;
   return (
-    <div onClickCapture={onClick} onChangeCapture={forgetWrongDrops} className="grid grid-cols-[minmax(0,1fr)] gap-4">
+    <div onClickCapture={onClick} onKeyDownCapture={onKeyDown} onChangeCapture={forgetWrongDrops} className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <p>{words.lead}</p>
-      {/* Both always there, so that they are announced. The second is in sight in the steps. */}
-      <div role="status" className="text-sm font-medium empty:hidden">
+      {/* Both always there, so that they are announced: empty, the first takes no room, but is not hidden. The second is in sight in the steps. */}
+      <div role="status" className="text-sm font-medium empty:absolute">
         {wrongDrops > 0 && <WrongDrop key={wrongDrops} />}
       </div>
       <p role="status" className="sr-only">
@@ -207,8 +211,8 @@ function ImageSteps({ image, onAnother }: { readonly image: ChosenImage; readonl
                   <DownloadIcon />
                   {declare.submit}
                 </Button>
-                {/* Always there, so that what comes of it is announced. */}
-                <div role="status" className="empty:hidden">
+                {/* Always there, so that what comes of it is announced: empty, it takes no room, but is not hidden. */}
+                <div role="status" className="empty:absolute">
                   {isWorking ? <p>{declare.working}</p> : state && <Outcome outcome={state} copy={copy} downloading={words.downloading} />}
                 </div>
               </>

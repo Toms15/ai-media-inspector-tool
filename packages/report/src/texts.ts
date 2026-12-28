@@ -707,7 +707,7 @@ With --json and --csv, warnings go to standard error. To save the Report:
       next: 'Next',
       noAiSystem: 'No AI system named',
       change: 'Change',
-      notChecked: 'It records what you declare: this tool does not check it. The file you chose stays as it is.',
+      notChecked: 'The copy records what you declare: this tool does not check it. The file you chose stays as it is.',
       downloading: 'It is ready: look for it in your browser’s downloads. The original stays as it is.',
     },
     close: 'Close',

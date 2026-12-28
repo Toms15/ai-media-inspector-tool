@@ -19,7 +19,7 @@ Adding an IPTC Digital Source Type (`generated` or `edited`), and optionally the
 _Avoid_: Tagging, stamping, certifying
 
 **Declaration**:
-What a person says of one image in Marker writing: its origin (`generated` or `edited`) and, if they want, the AI system used. The tool records it and never checks it. What a file already says in its metadata is not one: that is a Marker.
+What a person says of one image in Marker writing: its origin (`generated` or `edited`) and, if they want, the AI system used. The tool records it and never checks it. What a file already says in its metadata is not one, even when it says that AI was used: that is a Marker.
 _Avoid_: Verification, confirmation, certificate
 
 **Marked copy**:
