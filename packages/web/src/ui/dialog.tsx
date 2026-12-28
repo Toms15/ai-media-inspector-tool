@@ -6,7 +6,6 @@ import { classNames } from './class-names.ts';
 import { CloseIcon } from './icons.tsx';
 
 export const Dialog = DialogPrimitive.Root;
-export const DialogTrigger = DialogPrimitive.Trigger;
 
 interface DialogContentProps extends Pick<ComponentProps<typeof DialogPrimitive.Popup>, 'finalFocus' | 'onKeyDown'> {
   readonly title: string;
@@ -17,7 +16,11 @@ interface DialogContentProps extends Pick<ComponentProps<typeof DialogPrimitive.
   readonly children: ReactNode;
 }
 
-/** The content is new each time it opens, so it always starts from the top. */
+/**
+ * The content is new each time it opens, so it always starts from the top. Who
+ * uses it takes the content away as it closes: closed with its content, it is
+ * only hidden, and keeps what was entered.
+ */
 export function DialogContent({ title, bar, contentKey, finalFocus, onKeyDown, children }: DialogContentProps) {
   const texts = useTexts();
   const popup = useRef<HTMLDivElement>(null);
@@ -25,7 +28,7 @@ export function DialogContent({ title, bar, contentKey, finalFocus, onKeyDown, c
     if (popup.current) popup.current.scrollTop = 0;
   }, [contentKey]);
   return (
-    <DialogPrimitive.Portal>
+    <DialogPrimitive.Portal keepMounted>
       <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-black/50" />
       <DialogPrimitive.Popup
         ref={popup}

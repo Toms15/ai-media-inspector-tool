@@ -1,6 +1,9 @@
 /* Only the classes named in this folder, and not words found elsewhere in the repo. */
 @import 'tailwindcss' source('./');
 
+/* A window with room for the header to stay. In rem, so that it counts how large the browser's text is too. */
+@custom-variant tall (@media (min-height: 30rem));
+
 /* The neutral theme of shadcn/ui. Where it is too faint for WCAG 2.1 AA, on borders of controls and soft text, it is darker. */
 :root {
   color-scheme: light dark;
@@ -66,6 +69,19 @@
 }
 
 @layer base {
+  /*
+   * What is gone to, or takes the focus, stops clear of what is over the page,
+   * and of its own outline. Not a scroll-padding of the root: the page would
+   * move when the focus gets to the header.
+   */
+  :is(main, footer) * {
+    scroll-margin-block: 0.5rem calc(var(--notice-height, 0px) + 0.5rem);
+
+    @variant tall {
+      scroll-margin-top: calc(var(--header-height, 0px) + 0.5rem);
+    }
+  }
+
   * {
     @apply border-border;
   }

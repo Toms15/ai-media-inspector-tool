@@ -11,10 +11,18 @@ Not on npm or on the web page yet.
 ### Added
 
 - **The version on the web page,** next to the title. ([#121](https://github.com/Toms15/imprinta-tool/pull/121))
+- **A menu on the web page,** in a header that stays at the top: "Scan" and "How it works", each with its own address. Changing section loses nothing, and if a scan ends while you are in the other one, a notice says so. Files dropped on "How it works" are scanned too. ([#125](https://github.com/Toms15/imprinta-tool/pull/125))
 
 ### Changed
 
 - **On the web page, the details of an image say at once when it cannot be marked,** and why, as with C2PA (Content Credentials), instead of only after you fill in the form. ([#122](https://github.com/Toms15/imprinta-tool/pull/122))
+- **On the web page, the browser's Back button closes the details of an image** and leaves you at the same place in the Report. ([#125](https://github.com/Toms15/imprinta-tool/pull/125))
+- **On the web page, one button changes the language:** `IT` or `EN`, in place of the list. ([#125](https://github.com/Toms15/imprinta-tool/pull/125))
+- **"Declare AI" in the Report of the web page is now "AI already declared"** (in Italian "IA già dichiarata", it was "Dichiarano IA"). The command, the JSON and the CSV do not change. ([#125](https://github.com/Toms15/imprinta-tool/pull/125))
+
+### Fixed
+
+- **On a narrow phone with very large text,** the web page no longer scrolls sideways. ([#125](https://github.com/Toms15/imprinta-tool/pull/125))
 
 ## 1.2.0 (2026-12-28)
 

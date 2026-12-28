@@ -53,7 +53,7 @@ export function Section({ section, count, lead, children }: SectionProps) {
   return (
     <section aria-labelledby={id} className="grid gap-2">
       <div>
-        <h3 id={id} tabIndex={-1} className="w-fit scroll-mt-4 text-lg font-semibold tracking-tight">
+        <h3 id={id} tabIndex={-1} className="w-fit text-lg font-semibold tracking-tight">
           {page.sections[section].title} <span className="font-normal whitespace-nowrap tabular-nums">({count})</span>
         </h3>
         <p className="text-sm text-muted-foreground">{lead}</p>
@@ -174,7 +174,7 @@ function Row({ image, hasStatus, onOpen }: RowProps) {
         aria-haspopup="dialog"
         onClick={onOpen}
         // Outlined also when a mouse closed the details, to find the row again.
-        className="group/row flex w-full scroll-my-16 cursor-pointer items-start gap-3 px-4 py-2 text-left text-sm hover:bg-muted/60 focus:outline-2 focus:-outline-offset-2 focus:outline-ring sm:items-center"
+        className="group/row flex w-full cursor-pointer items-start gap-3 px-4 py-2 text-left text-sm hover:bg-muted/60 focus:outline-2 focus:-outline-offset-2 focus:outline-ring sm:items-center"
       >
         <Thumbnail image={image} />
         <span className="grid min-w-0 flex-1 gap-x-4 gap-y-1 sm:grid-cols-2 sm:items-center">

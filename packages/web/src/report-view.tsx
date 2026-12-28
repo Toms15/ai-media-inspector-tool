@@ -5,6 +5,7 @@ import { activeFilters, isChosen, NO_FILTERS, type Filters } from './filters.ts'
 import { ImageDialog } from './image-dialog.tsx';
 import { FIRST_ROWS, Group, Rows, Section, sectionId } from './image-groups.tsx';
 import { useTexts } from './language.ts';
+import { changeDetails, closeDetails, openDetails, usePlace } from './navigation.ts';
 import { Overview } from './overview.tsx';
 import { isFound, listedImages, wordsOf, type ShownGroup } from './report-images.ts';
 import type { ScannedImage } from './scan.ts';
@@ -41,7 +42,8 @@ export function ReportView({ images, counts }: ReportViewProps) {
   const texts = useTexts();
   const { number, page } = texts;
   const [view, setView] = useState(FIRST_VIEW);
-  const [opened, setOpened] = useState<{ readonly group: string; readonly index: number } | null>(null);
+  const { opened } = usePlace();
+  const [lastOpened, setLastOpened] = useState(opened);
   const searchBox = useRef<HTMLInputElement>(null);
   const { filters, search } = view;
   useEffect(() => () => thumbnails.clear(), []);
@@ -86,14 +88,16 @@ export function ReportView({ images, counts }: ReportViewProps) {
   };
 
   const showRows = useCallback((group: string, rows: number) => setView((old) => ({ ...old, rows: { ...old.rows, [group]: rows } })), []);
-  const open = useCallback((group: string, index: number) => setOpened({ group, index }), []);
-  const openedGroup = groups.find(({ key }) => key === opened?.group);
-  const position = openedGroup?.images.findIndex(({ index }) => index === opened?.index) ?? -1;
-  const close = () => {
-    setOpened(null);
+  const open = useCallback((group: string, index: number) => openDetails({ group, index }), []);
+  // Those seen last too, as the details close: also by Back, which does not ask this component.
+  const details = opened ?? lastOpened;
+  const openedGroup = groups.find(({ key }) => key === details?.group);
+  const position = openedGroup?.images.findIndex(({ index }) => index === details?.index) ?? -1;
+  if (opened !== lastOpened) {
+    setLastOpened(opened);
     // The row of the image seen last has to be there, to take the focus.
-    if (openedGroup && position >= (view.rows[openedGroup.key] ?? FIRST_ROWS)) showRows(openedGroup.key, position + 1);
-  };
+    if (!opened && openedGroup && position >= (view.rows[openedGroup.key] ?? FIRST_ROWS)) showRows(openedGroup.key, position + 1);
+  }
 
   // Images that a figure of the page counts under the name of a group, and that are in another one: of those shown, as all the numbers of the groups.
   const elsewhere = (id: GroupId, isCounted: (result: DetectionResult) => boolean) =>
@@ -148,7 +152,7 @@ export function ReportView({ images, counts }: ReportViewProps) {
 
       <Overview counts={counts} total={images.length} filters={filters} onChange={(filters) => filter({ filters })} />
 
-      <div className="grid gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <input
             ref={searchBox}
@@ -159,7 +163,7 @@ export function ReportView({ images, counts }: ReportViewProps) {
             onChange={({ target }) => filter({ search: target.value })}
             className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-sm placeholder:text-muted-foreground max-sm:basis-full sm:max-w-sm"
           />
-          <span className="flex gap-2 sm:ml-auto">
+          <span className="flex flex-wrap gap-2 sm:ml-auto">
             <Button size="sm" variant="outline" onClick={() => toggleAll(true)}>
               {page.openAll}
             </Button>
@@ -223,12 +227,12 @@ export function ReportView({ images, counts }: ReportViewProps) {
       </p>
 
       <ImageDialog
-        opened={openedGroup && position !== -1 ? { group: openedGroup, position } : null}
+        opened={opened && openedGroup && position !== -1 ? { group: openedGroup, position } : null}
         onGoTo={(next) => {
           const image = openedGroup?.images[next];
-          if (openedGroup && image) open(openedGroup.key, image.index);
+          if (openedGroup && image) changeDetails({ group: openedGroup.key, index: image.index });
         }}
-        onClose={close}
+        onClose={closeDetails}
       />
     </div>
   );
