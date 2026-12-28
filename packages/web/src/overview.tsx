@@ -102,7 +102,12 @@ interface FigureToggleProps {
 function FigureToggle({ isOn, images, onToggle, children }: FigureToggleProps) {
   const { number } = useTexts();
   return (
-    <Toggle variant="outline" pressed={isOn} onPressedChange={onToggle} className={images === 0 ? 'text-muted-foreground' : undefined}>
+    <Toggle
+      variant="outline"
+      pressed={isOn}
+      onPressedChange={onToggle}
+      className={cn('max-[20rem]:flex-wrap max-[20rem]:justify-start', images === 0 && 'text-muted-foreground')}
+    >
       {children} <span className="tabular-nums">{number(images)}</span>
     </Toggle>
   );
@@ -117,6 +122,9 @@ interface ProvenanceProps {
 
 /** On a phone with the text at 200% there is room for little more than the words. */
 const HEAD = 'max-[16rem]:px-1 max-[16rem]:text-xs';
+/** With large text on a narrow screen, the name of a row goes over its two numbers. */
+const ROW = 'max-[20rem]:grid max-[20rem]:grid-cols-2';
+const ROW_HEAD = cn(HEAD, 'max-[20rem]:col-span-2 max-[20rem]:content-center');
 
 /** IPTC across and C2PA down. Under them, what has no cell of its own. */
 function Provenance({ counts, total, chosen, onChoose }: ProvenanceProps) {
@@ -134,7 +142,7 @@ function Provenance({ counts, total, chosen, onChoose }: ProvenanceProps) {
           aria-label={`${provenanceName(texts, combination)}: ${images}`}
           title={provenanceName(texts, combination)}
           onPressedChange={() => onChoose(combination)}
-          className="min-h-9 w-full text-sm tabular-nums max-[16rem]:px-1"
+          className="min-h-9 w-full text-sm tabular-nums max-[20rem]:px-0"
         >
           {images}
         </Toggle>
@@ -149,20 +157,20 @@ function Provenance({ counts, total, chosen, onChoose }: ProvenanceProps) {
     <>
       <Table className="table-fixed">
         <TableHeader>
-          <TableRow>
-            <td className="w-24 max-[16rem]:w-2/5" />
+          <TableRow className={ROW}>
+            <td className="w-24 max-[20rem]:hidden" />
             <TableHead scope="col" className={HEAD}>IPTC: {page.yes}</TableHead>
             <TableHead scope="col" className={HEAD}>IPTC: {page.no}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          <TableRow>
-            <TableHead scope="row" className={HEAD}>C2PA: {page.yes}</TableHead>
+          <TableRow className={ROW}>
+            <TableHead scope="row" className={ROW_HEAD}>C2PA: {page.yes}</TableHead>
             {cell('iptc_and_c2pa')}
             {cell('c2pa_only')}
           </TableRow>
-          <TableRow>
-            <TableHead scope="row" className={HEAD}>C2PA: {page.no}</TableHead>
+          <TableRow className={ROW}>
+            <TableHead scope="row" className={ROW_HEAD}>C2PA: {page.no}</TableHead>
             {cell('iptc_only')}
             {cell('neither')}
           </TableRow>

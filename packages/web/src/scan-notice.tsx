@@ -25,7 +25,8 @@ export function ScanNotice({ text, onSeeReport, onClose }: ScanNoticeProps) {
       {text !== null && (
         <div ref={keepNoticeHeight} className="w-full max-w-sm pb-4">
           <Alert className="pointer-events-auto bg-popover text-popover-foreground shadow-lg">
-            <InfoIcon />
+            {/* With the text at 200% on a phone, a long word needs its room. */}
+            <InfoIcon className="max-[16rem]:hidden" />
             <AlertTitle>{text}</AlertTitle>
             <AlertDescription>
               <Button variant="link" size="sm" className="px-0 underline" onClick={onSeeReport}>

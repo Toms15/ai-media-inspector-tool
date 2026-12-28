@@ -55,7 +55,7 @@ export function Section({ section, count, lead, children }: SectionProps) {
     <section aria-labelledby={id} className="grid gap-2">
       <div>
         <h3 id={id} tabIndex={-1} className="w-fit text-lg font-semibold tracking-tight">
-          {page.sections[section].title} <span className="font-normal whitespace-nowrap text-muted-foreground tabular-nums">({count})</span>
+          {page.sections[section].title} <span className="font-normal whitespace-nowrap max-[20rem]:whitespace-normal text-muted-foreground tabular-nums">({count})</span>
         </h3>
         <p className="text-sm text-muted-foreground">{lead}</p>
       </div>
@@ -85,7 +85,7 @@ export function Group({ group, count, advice, isStill, onToggle, children }: Gro
       <div className="relative">
         <AccordionTrigger aria-describedby={advice.length > 0 ? adviceId : undefined} className="px-4 after:absolute after:inset-0">
           <span className="min-w-0 wrap-anywhere">
-            {groupTitle(texts, group)} <span className="font-normal whitespace-nowrap text-muted-foreground tabular-nums">({count})</span>
+            {groupTitle(texts, group)} <span className="font-normal whitespace-nowrap max-[20rem]:whitespace-normal text-muted-foreground tabular-nums">({count})</span>
           </span>
         </AccordionTrigger>
         {advice.length > 0 && (
