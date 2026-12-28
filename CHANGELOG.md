@@ -14,6 +14,7 @@ Not on npm or on the web page yet.
 - **Exit code 1 instead of 0,** in one rare case: you name a file and then a path that cannot be read, because its `..` comes after a folder you cannot enter, and the two looked like the same file. The second was left out without a word; now it is listed as an error. ([#112](https://github.com/Toms15/imprinta-tool/pull/112))
 - **Three or more spaces in a row in a path,** or other blank or invisible characters, are shown as `[…]` in the list, in messages and in a CSV shown in the terminal, so that they cannot make a name look like another row. The JSON, and a CSV saved to a file, keep the exact path. ([#110](https://github.com/Toms15/imprinta-tool/pull/110))
 - **The help and the usage message** have new text, for `imprinta mark`. ([#105](https://github.com/Toms15/imprinta-tool/pull/105))
+- **The reason why XMP metadata could not be read** can be a different one, on screen and in the `Error` column of the CSV: "The XMP metadata is corrupt" instead of "The metadata is larger than the analysis limit", or the other way round. It happens only when the XMP has several faults or a very long name, and the reason is now the one the WordPress plugin gives, except in rare cases. The status and the JSON do not change. ([#116](https://github.com/Toms15/imprinta-tool/pull/116))
 
 ### Added
 
@@ -25,7 +26,6 @@ Not on npm or on the web page yet.
 
 - **`imprinta scan link/..`,** where `link` is a symlink to a folder, could read files of another folder with the same names, or say that files and subfolders could not be read. It now reads the right ones. ([#108](https://github.com/Toms15/imprinta-tool/pull/108))
 - **A path that cannot be read no longer hides another file** named after it in the same `imprinta scan`. Both are listed. ([#112](https://github.com/Toms15/imprinta-tool/pull/112))
-- **The reason why XMP metadata could not be read,** as "The XMP metadata is corrupt" or "The metadata is larger than the analysis limit", now matches the one of the WordPress plugin when the XMP has several faults or a very long name. ([#116](https://github.com/Toms15/imprinta-tool/pull/116))
 
 ## 1.1.0 (2026-12-27)
 
