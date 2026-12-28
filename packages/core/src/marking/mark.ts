@@ -51,7 +51,7 @@ export function isAiSystemName(name: string): boolean {
  * still refuse the file, and says why.
  */
 export async function isMarkable(source: Blob, { status }: DetectionResult): Promise<boolean> {
-  if (isDeclared(status)) return false;
+  if (isDeclared(status) || status === 'unsupported') return false;
   try {
     return (await findWriter(new BoundedReader(source))) !== null;
   } catch (error) {

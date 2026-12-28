@@ -146,10 +146,10 @@ export interface Texts {
     readonly missingValue: (option: string) => string;
     readonly noFolders: (path: string) => string;
     readonly originNeeded: string;
+    readonly badAiSystem: string;
   };
   /** The outcomes of Marker writing. */
   readonly marking: {
-    readonly badAiSystem: string;
     readonly outcomes: Readonly<Record<'marked' | 'unchanged' | 'refused', string>>;
     /** The path comes last, so that the page can show it in a frame of its own. */
     readonly copy: (path: string) => string;
@@ -248,6 +248,7 @@ export interface Texts {
       readonly origin: string;
       readonly originNeeded: string;
       readonly aiSystem: string;
+      readonly badAiSystem: string;
       readonly submit: string;
       readonly working: string;
       /** After the name of the copy. The page cannot know whether the browser saved it. */
@@ -499,9 +500,9 @@ With --json and --csv, warnings go to standard error. To save the Report:
     missingValue: (option) => `${option} needs a value.`,
     noFolders: (path) => `This is a folder: ${path}. Name the images one by one: each marking is a declaration about that image.`,
     originNeeded: 'Say what to declare: --origin generated or --origin edited.',
+    badAiSystem: 'The name of the AI system must be plain text, not empty and at most 200 bytes long.',
   },
   marking: {
-    badAiSystem: 'The name of the AI system must be plain text, not empty and at most 200 bytes long.',
     outcomes: { marked: 'Marked', unchanged: 'Already marked', refused: 'Not marked' },
     copy: (path) => `Marked copy: ${path}`,
     inPlace: 'The file itself was changed.',
@@ -640,9 +641,10 @@ With --json and --csv, warnings go to standard error. To save the Report:
       origin: 'What do you declare?',
       originNeeded: 'Choose what you declare.',
       aiSystem: 'AI system used (optional)',
+      badAiSystem: 'The name of the AI system must be plain text, at most 200 bytes long. To leave it out, leave the field empty.',
       submit: 'Download the marked copy',
       working: 'Preparing the copy…',
-      downloading: 'It is ready: look for it in your browser’s downloads. This Report does not include it.',
+      downloading: 'It is ready: look for it in your browser’s downloads. It does not appear in this Report.',
     },
     close: 'Close',
     thirdPartyLicences: 'Third-party licences (opens in a new tab)',
@@ -900,9 +902,9 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     missingValue: (option) => `${option} richiede un valore.`,
     noFolders: (path) => `Questa è una cartella: ${path}. Indica le immagini una per una: ogni marcatura è una dichiarazione su quell’immagine.`,
     originNeeded: 'Indica che cosa dichiarare: --origin generated (generata) oppure --origin edited (modificata).',
+    badAiSystem: 'Il nome del sistema IA deve essere testo semplice, non vuoto e lungo al massimo 200 byte.',
   },
   marking: {
-    badAiSystem: 'Il nome del sistema IA deve essere testo semplice, non vuoto e lungo al massimo 200 byte.',
     outcomes: { marked: 'Marcata', unchanged: 'Già marcata', refused: 'Non marcata' },
     copy: (path) => `Copia marcata: ${path}`,
     inPlace: 'È stato modificato il file stesso.',
@@ -1043,9 +1045,10 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
       origin: 'Che cosa dichiari?',
       originNeeded: 'Scegli che cosa dichiari.',
       aiSystem: 'Sistema IA usato (facoltativo)',
+      badAiSystem: 'Il nome del sistema IA deve essere testo semplice, lungo al massimo 200 byte. Se non vuoi indicarlo, lascia il campo vuoto.',
       submit: 'Scarica la copia marcata',
       working: 'Preparazione della copia…',
-      downloading: 'È pronta: cercala tra i download del browser. Questo Report non la comprende.',
+      downloading: 'È pronta: cercala tra i download del browser. Non compare in questo Report.',
     },
     close: 'Chiudi',
     thirdPartyLicences: 'Licenze di terze parti (si apre in una nuova scheda)',

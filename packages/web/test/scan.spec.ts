@@ -162,15 +162,15 @@ test('declares the origin of an image in a copy, which is then read as declared'
     // The arrows choose, and do not go to the other image.
     await generated.press('ArrowRight');
     await expect(dialog.getByRole('radio', { name: 'Edited with AI' })).toBeChecked();
+    await submit.press('ArrowRight');
     await expect(dialog).toContainText('1 of 2');
 
     await name.fill('DALL-E');
     const downloading = page.waitForEvent('download');
     await name.press('Enter');
     const download = await downloading;
-    await expect(dialog.getByRole('status')).toContainText('<i>photo-ai.png');
-    // The browser changes what a file system may not take.
-    expect(download.suggestedFilename()).toMatch(/photo-ai\.png$/);
+    await expect(dialog.getByRole('status')).toContainText('_i_photo-ai.png');
+    expect(download.suggestedFilename()).toBe('_i_photo-ai.png');
     const copy = testInfo.outputPath('copy.png');
     await download.saveAs(copy);
     expect((await readFile(source)).equals(onePixelPng())).toBe(true);

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { isAiSystemName, type Declaration, type MarkOutcome } from '@imprinta/core';
-import { copyName, printable } from '@imprinta/report';
+import { downloadedCopyName, printable } from '@imprinta/report';
 import { download } from './download.ts';
 import { FileText } from './image-details.tsx';
 import { useTexts } from './language.ts';
@@ -55,12 +55,12 @@ export function MarkForm({ image }: { readonly image: ListedImage }) {
     setState('working');
     const outcome = await markImage(image, { origin, aiSystem: aiSystem === '' ? null : aiSystem });
     if (!isShown.current) return;
-    if (outcome.outcome === 'marked') download(outcome.file, copyName(fileName));
+    if (outcome.outcome === 'marked') download(outcome.file, copy);
     setState(outcome);
   };
 
   const isWorking = state === 'working';
-  const fileName = image.path.slice(image.path.lastIndexOf('/') + 1);
+  const copy = downloadedCopyName(image.path.slice(image.path.lastIndexOf('/') + 1));
   return (
     <section aria-labelledby={`${id}title`} className="mt-5 border-t pt-4">
       <h3 id={`${id}title`} className="font-semibold">
@@ -122,7 +122,7 @@ export function MarkForm({ image }: { readonly image: ListedImage }) {
             }}
             className="mt-1 block h-8 w-full rounded-lg border border-input bg-background px-3 aria-invalid:border-error"
           />
-          {isNameWrong && <FieldError id={`${id}nameError`} text={texts.marking.badAiSystem} />}
+          {isNameWrong && <FieldError id={`${id}nameError`} text={declare.badAiSystem} />}
         </div>
 
         <Button type="submit" aria-disabled={isWorking}>
@@ -132,7 +132,7 @@ export function MarkForm({ image }: { readonly image: ListedImage }) {
       </form>
       {/* Always there, so that what comes of it is announced. */}
       <div ref={status} role="status" className="mt-3 min-h-5 scroll-mb-4">
-        {isWorking ? <p>{declare.working}</p> : state && <Outcome outcome={state} copy={copyName(fileName)} />}
+        {isWorking ? <p>{declare.working}</p> : state && <Outcome outcome={state} copy={copy} />}
       </div>
     </section>
   );

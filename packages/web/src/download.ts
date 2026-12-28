@@ -11,7 +11,8 @@ let last: string | null = null;
 export function download(file: Blob, name: string): void {
   // Only now, so that no download is cut short, and at most one file stays in memory.
   if (last !== null) URL.revokeObjectURL(last);
-  last = URL.createObjectURL(file);
+  // To a file of no known type, such as one without an extension, browsers add an extension of their own.
+  last = URL.createObjectURL(file.type === '' ? new Blob([file], { type: 'application/octet-stream' }) : file);
 
   const link = document.createElement('a');
   link.href = last;

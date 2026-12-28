@@ -28,8 +28,8 @@ export function ImageDialog({ opened, onGoTo, onClose }: ImageDialogProps) {
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    // There the arrows move the cursor, or the choice.
-    if (event.target instanceof HTMLInputElement) return;
+    // There the arrows move the cursor or the choice, and another image would discard what was entered.
+    if (event.target instanceof Element && event.target.closest('form')) return;
     if (event.key === 'ArrowLeft') goBy(-1);
     else if (event.key === 'ArrowRight') goBy(1);
   };
