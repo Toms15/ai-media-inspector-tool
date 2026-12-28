@@ -3,7 +3,7 @@ import { useTexts } from './language.ts';
 /** What is read, what the tool cannot tell, and how to declare the use of AI. */
 export function HowItWorks() {
   const texts = useTexts();
-  const { intro, privacy, uploadPrompt, howItWorks } = texts.page;
+  const { intro, privacy, uploadPrompt, theme, howItWorks } = texts.page;
   const [onMetadata, onPixels, onLoss, onOnline, onCompliance] = howItWorks.limits;
   const { notVerified } = texts.details.explanations;
   return (
@@ -13,6 +13,7 @@ export function HowItWorks() {
         <p>{intro}</p>
         <p>{privacy}</p>
         <p>{uploadPrompt}</p>
+        <p>{theme.stored}</p>
       </div>
       <Points title={howItWorks.readTitle} points={howItWorks.read} />
       <Points

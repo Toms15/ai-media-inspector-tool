@@ -28,10 +28,10 @@ _Avoid_: Duplicate, clone
 
 ## Left out
 
-These plugin terms have no meaning here, because the tool stores nothing, has no users and publishes no images:
+These plugin terms have no meaning here, because the tool stores nothing about images, has no users and publishes no images:
 
 - **Manual choice** and **Effective status**: the tool shows the Detected status alone. It can never say `not_ai`.
 - **Label** and **Status icon**: there is no site to show them on.
-- **Library scan**, **Analysis**, **Stale analysis**, **Earlier-rules analysis** and **Provisional analysis**: nothing is stored, so nothing goes stale. The status `not_scanned` does not occur.
+- **Library scan**, **Analysis**, **Stale analysis**, **Earlier-rules analysis** and **Provisional analysis**: no result is stored, so none goes stale. The status `not_scanned` does not occur.
 - **Original file**, **Rewritten file** and **Replacement**: the tool reads the file it is given and knows no earlier version of it.
 - **Write record**: Marker writing leaves no trace besides the written file.

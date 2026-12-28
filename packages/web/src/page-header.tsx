@@ -3,6 +3,7 @@ import { TOOL_NAME, type Language } from '@imprinta/report';
 import { keepHeight } from './keep-height.ts';
 import { useTexts } from './language.ts';
 import { goTo, SECTIONS, usePlace, type SectionName } from './navigation.ts';
+import { ThemeMenu } from './theme-menu.tsx';
 import { classNames } from './ui/class-names.ts';
 import { VersionBadge } from './version-badge.tsx';
 
@@ -26,6 +27,7 @@ export function PageHeader({ language, onLanguage, isScanning }: PageHeaderProps
             <VersionBadge />
           </div>
           <div className="ml-auto flex shrink-0 gap-2">
+            <ThemeMenu />
             <LanguageButton language={language} onLanguage={onLanguage} />
           </div>
         </div>
