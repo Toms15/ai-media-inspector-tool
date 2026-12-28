@@ -6,8 +6,12 @@ export async function print(text: string): Promise<void> {
   if (text !== '' && !process.stdout.write(text)) await once(process.stdout, 'drain');
 }
 
-/** Three or more characters in a row that show nothing: white space, format characters, fillers and the blank Braille pattern. */
-const BLANKS = /[\s\p{Cf}\p{Default_Ignorable_Code_Point}\u2800\u{1D159}]{3,}/gu;
+/** What shows nothing: white space, format characters, fillers, and the blank Braille pattern, musical notehead and Egyptian signs. */
+const BLANK = String.raw`[\s\p{Cf}\p{Default_Ignorable_Code_Point}\u2800\u{1D159}\u{13441}\u{13442}]`;
+/** Some characters are both blanks and marks. Apart here, so that there is one way to match and the time stays linear. */
+const MARKS = String.raw`[\p{M}--${BLANK}]*`;
+/** Three or more blanks in a row, also with combining marks on them. The marks do not count: an emoji keycap ends with one. */
+const BLANKS = new RegExp(`${BLANK}(?:${MARKS}${BLANK}){2,}${MARKS}`, 'gv');
 
 /**
  * A path made safe to print in a row. It is not split, so that it can be copied

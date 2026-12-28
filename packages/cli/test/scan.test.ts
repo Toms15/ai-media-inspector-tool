@@ -658,13 +658,13 @@ test.concurrent('--csv on a terminal does not let a file name drive it', async (
 });
 
 test.concurrent('a file name cannot drive the terminal or fake a line', async () => {
-  const long = `${'long name '.repeat(12)} with  two spaces.jpg`;
+  const long = `${'long name '.repeat(12)} with  e\u0301 two spaces, 1\uFE0F\u20E3 keycap.jpg`;
   const folder = await folderWith({
     'a\u001b[2J\nNo marker found  b\u202e.jpg': GENERATED,
     // At 80 columns, a terminal would start a line with the forged row.
     [`b.jpg${' '.repeat(55)}Generated with AI   other.jpg`]: GENERATED,
-    // Blanks that are not spaces.
-    'c\u00a0\u3000\u200b\u3164\u2800\u00add.jpg': GENERATED,
+    // Blanks that are not spaces, and spaces under combining marks.
+    'c\u00a0\u3000\u200b\u3164\u2800\u00add  \u0301  \u0301e\u{13441}\u{13442}\u{13441}f.jpg': GENERATED,
     [long]: GENERATED,
   });
 
@@ -673,7 +673,7 @@ test.concurrent('a file name cannot drive the terminal or fake a line', async ()
   expect(stdout.split('\n\n')[0]).toBe(`\
 Generated with AI   a\uFFFD[2J\uFFFDNo marker found  b\uFFFD.jpg
 Generated with AI   b.jpg[…]Generated with AI[…]other.jpg
-Generated with AI   c[…]d.jpg
+Generated with AI   c[…]d[…]e[…]f.jpg
 Generated with AI   ${long}`);
 });
 
