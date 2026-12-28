@@ -201,7 +201,7 @@ function Tools({ counts, chosen, onChoose }: ToolsProps) {
       role="list"
       translate="no"
       // Down the first column and then the second, as they are read out.
-      className={cn('-mx-2.5 grid gap-x-3 gap-y-0.5', isLong && 'grid-flow-col grid-cols-2')}
+      className={cn('-mx-2.5 grid gap-x-3 gap-y-0.5 max-[16rem]:mx-0', isLong && 'grid-flow-col grid-cols-2')}
       style={isLong ? { gridTemplateRows: `repeat(${Math.ceil(tools.length / 2)}, auto)` } : undefined}
     >
       {tools.map(([tool, images]) => (
@@ -212,7 +212,7 @@ function Tools({ counts, chosen, onChoose }: ToolsProps) {
             className={cn(
               'grid w-full',
               // On a phone two columns leave no room for the bars: the numbers say the same.
-              isLong ? 'grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[7.5rem_minmax(0,1fr)_auto]' : 'grid-cols-[7.5rem_minmax(0,1fr)_auto]',
+              isLong ? 'grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[7.5rem_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_auto]',
             )}
           >
             <span className="wrap-anywhere">{tool}</span>

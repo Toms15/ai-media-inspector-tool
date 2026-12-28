@@ -34,8 +34,14 @@ export function StatusBadge({ status, count }: StatusBadgeProps) {
   return (
     <Badge variant="outline" className="items-start gap-1.5 text-left">
       <Dot status={status} />
-      {texts.statuses[status]}
-      {count !== undefined && <span className="tabular-nums"> {count}</span>}
+      {count === undefined ? (
+        texts.statuses[status]
+      ) : (
+        // In one line of text, so that the number goes under a long word instead of past the edge.
+        <span className="min-w-0">
+          {texts.statuses[status]} <span className="ml-0.5 tabular-nums">{count}</span>
+        </span>
+      )}
     </Badge>
   );
 }
