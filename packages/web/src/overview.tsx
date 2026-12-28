@@ -150,7 +150,7 @@ function Provenance({ counts, total, chosen, onChoose }: ProvenanceProps) {
       <Table className="table-fixed">
         <TableHeader>
           <TableRow>
-            <td className="w-20 max-[16rem]:w-2/5" />
+            <td className="w-24 max-[16rem]:w-2/5" />
             <TableHead scope="col" className={HEAD}>IPTC: {page.yes}</TableHead>
             <TableHead scope="col" className={HEAD}>IPTC: {page.no}</TableHead>
           </TableRow>

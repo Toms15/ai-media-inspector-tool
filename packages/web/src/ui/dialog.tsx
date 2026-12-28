@@ -5,10 +5,10 @@ import { cn } from 'cn';
 /*
  * The Dialog of shadcn/ui (base-nova), with the parts in use. Changed: it stays
  * at the top, so that it does not move as its content changes, and scrolls when
- * it is higher than the window; its padding is that of its parts, and the header
- * stays in sight; the button that closes it is left to who uses it, which has
- * others beside it. The content is kept while it is hidden, with what was
- * entered in it.
+ * it is higher than the window; it closes at once, without motion; its padding is
+ * that of its parts, and the header stays in sight; the button that closes it is
+ * left to who uses it, which has others beside it. The content is kept while it
+ * is hidden, with what was entered in it.
  */
 
 export const Dialog = DialogPrimitive.Root;

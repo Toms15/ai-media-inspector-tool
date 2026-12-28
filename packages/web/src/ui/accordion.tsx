@@ -6,8 +6,9 @@ import { cn } from 'cn';
  * The Accordion of shadcn/ui (base-nova), with the parts in use. Changed: the
  * title is an `h4`, its place in the Report; one chevron turns, in place of two;
  * the trigger is not positioned, so that a larger head can be pressed; the
- * content reaches the edges, for rows that are Items; and it can open and close
- * at once, with `isStill`, when it is long.
+ * content reaches the edges, for rows that are Items; the content is a group and
+ * not a landmark, since there can be dozens; and it can open and close at once,
+ * with `isStill`, when it is long.
  */
 
 export function Accordion<Value>({ className, ...props }: AccordionPrimitive.Root.Props<Value>) {
@@ -41,6 +42,7 @@ export function AccordionContent({ className, isStill = false, ...props }: Accor
     <AccordionPrimitive.Panel
       data-slot="accordion-content"
       className={cn('overflow-hidden text-sm', !isStill && 'data-open:animate-accordion-down data-closed:animate-accordion-up', className)}
+      role="group"
       {...props}
     />
   );

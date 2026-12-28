@@ -21,7 +21,7 @@ Not on npm or on the web page yet.
 - **On the web page, the browser's Back button closes the details of an image** and leaves you at the same place in the Report. ([#125](https://github.com/Toms15/imprinta-tool/pull/125))
 - **On the web page, one button changes the language:** `IT` or `EN`, in place of the list. ([#125](https://github.com/Toms15/imprinta-tool/pull/125))
 - **"Declare AI" in the Report of the web page is now "AI already declared"** (in Italian "IA già dichiarata", it was "Dichiarano IA"). The command, the JSON and the CSV do not change. ([#125](https://github.com/Toms15/imprinta-tool/pull/125))
-- **A new look for the web page,** with the components of [shadcn/ui](https://ui.shadcn.com), from the menu to the Report and the details of an image. It does all it did before. With very large text on a phone, nothing goes past the edge any more. If your device asks for less motion, nothing on the page moves. ([#129](https://github.com/Toms15/imprinta-tool/pull/129), [#130](https://github.com/Toms15/imprinta-tool/pull/130))
+- **A new look for the web page,** with the components of [shadcn/ui](https://ui.shadcn.com), from the menu to the Report and the details of an image. Everything you could do before is still there. With very large text on a phone, names, numbers and buttons are no longer cut. If your device asks for less motion, nothing on the page moves. ([#129](https://github.com/Toms15/imprinta-tool/pull/129), [#130](https://github.com/Toms15/imprinta-tool/pull/130))
 
 ### Fixed
 

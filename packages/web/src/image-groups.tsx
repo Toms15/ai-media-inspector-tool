@@ -89,7 +89,7 @@ export function Group({ group, count, advice, isStill, onToggle, children }: Gro
           </span>
         </AccordionTrigger>
         {advice.length > 0 && (
-          <div id={adviceId} className="-mt-1.5 pr-10 pb-2.5 pl-4 text-sm text-muted-foreground">
+          <div id={adviceId} className="-mt-1.5 pr-10 pb-2.5 pl-4.25 text-sm text-muted-foreground">
             {advice.map((text) => (
               <p key={text}>{text}</p>
             ))}

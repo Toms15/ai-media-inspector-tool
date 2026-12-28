@@ -125,7 +125,8 @@ export function ReportView({ images, counts }: ReportViewProps) {
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-      <nav aria-label={page.goTo} className="grid grid-cols-3 gap-2 sm:gap-3">
+      {/* One under the other when large text leaves no room for a number of five figures: at normal size, below 320 px. */}
+      <nav aria-label={page.goTo} className="grid grid-cols-3 gap-2 max-[20rem]:grid-cols-1 sm:gap-3">
         {sections.map(({ section, images, total }) => {
           const isThere = visible.some((other) => other.section === section);
           return (

@@ -3,8 +3,8 @@ import { cn } from 'cn';
 
 /*
  * The Table of shadcn/ui (base-nova), with the parts in use. Changed: its rows
- * have no line and no colour under the mouse, since what can be pressed is each
- * cell; and a long heading wraps, for text at 200% on a phone.
+ * are lower, and have no line and no colour under the mouse, since what can be
+ * pressed is each cell; and a long heading wraps, for text at 200% on a phone.
  */
 
 export function Table({ className, ...props }: ComponentProps<'table'>) {
