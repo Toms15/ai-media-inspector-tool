@@ -4,6 +4,14 @@ What changes for the people who use the `imprinta` command or [the web page](htt
 
 Changes to paths, JSON, CSV, exit codes or texts are under **Can affect your scripts**.
 
+## Unreleased
+
+Not on npm or on the web page yet.
+
+### Added
+
+- **The version on the web page,** next to the title. ([#121](https://github.com/Toms15/imprinta-tool/pull/121))
+
 ## 1.2.0 (2026-12-28)
 
 ### Can affect your scripts
