@@ -1,6 +1,6 @@
 import { useTexts } from './language.ts';
 
-/** What is read, and what the tool cannot tell. */
+/** What is read, what the tool cannot tell, and how to declare the use of AI. */
 export function HowItWorks() {
   const texts = useTexts();
   const { intro, privacy, uploadPrompt, howItWorks } = texts.page;
@@ -19,6 +19,12 @@ export function HowItWorks() {
         title={howItWorks.limitsTitle}
         points={[onMetadata, onPixels, onLoss, texts.noMarkerWarning, onOnline, notVerified, onCompliance]}
       />
+      <div className="grid gap-2">
+        <h3 className="font-semibold">{howItWorks.declareTitle}</h3>
+        {howItWorks.declare.map((text) => (
+          <p key={text}>{text}</p>
+        ))}
+      </div>
     </div>
   );
 }

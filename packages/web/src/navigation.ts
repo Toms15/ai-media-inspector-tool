@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /** The sections of the page, in the order of its menu. Each has its name as its address, such as `#how`. */
-export const SECTIONS = ['scan', 'how'] as const;
+export const SECTIONS = ['scan', 'declare', 'how'] as const;
 export type SectionName = (typeof SECTIONS)[number];
 
 /** The image whose details are open. */

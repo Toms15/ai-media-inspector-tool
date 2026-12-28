@@ -170,7 +170,7 @@ async function isConfirmed(file: Blob, declaration: Declaration): Promise<boolea
 }
 
 /** Whether a Detected status already says what Marker writing would add. */
-function isDeclared(status: DetectedStatus): boolean {
+export function isDeclared(status: DetectedStatus): boolean {
   return status === 'generated' || status === 'edited';
 }
 

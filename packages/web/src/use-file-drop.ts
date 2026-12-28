@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
-import { droppedItems, listDropped } from './files.ts';
-import type { ListFiles } from './use-scan.ts';
+import { droppedItems } from './files.ts';
 
 /**
- * Scans what is dropped anywhere on the page: a file dropped beside a smaller
- * target would open in the tab, and the result would be lost. Gives whether
- * files are being dragged over the page.
+ * Takes what is dropped anywhere on the page: a file dropped beside a smaller
+ * target would open in the tab, and what the page holds would be lost. Gives
+ * whether files are being dragged over the page.
  */
-export function useFileDrop(isEnabled: boolean, start: (list: ListFiles) => Promise<void>): boolean {
+export function useFileDrop(isEnabled: boolean, take: (items: ReturnType<typeof droppedItems>) => void): boolean {
   const [isDropping, setIsDropping] = useState(false);
 
   useEffect(() => {
@@ -27,13 +26,13 @@ export function useFileDrop(isEnabled: boolean, start: (list: ListFiles) => Prom
       if (!event.dataTransfer?.types.includes('Files')) return;
       event.preventDefault();
       const items = droppedItems(event.dataTransfer);
-      if (isEnabled && items.length > 0) void start((signal) => listDropped(items, signal));
+      if (isEnabled && items.length > 0) take(items);
     };
     window.addEventListener('dragover', onDragOver, { signal });
     window.addEventListener('dragleave', onDragLeave, { signal });
     window.addEventListener('drop', onDrop, { signal });
     return () => listeners.abort();
-  }, [isEnabled, start]);
+  }, [isEnabled, take]);
 
   return isDropping;
 }

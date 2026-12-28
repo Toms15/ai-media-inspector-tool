@@ -45,7 +45,7 @@ async function decode(file: Blob, { width, height }: Dimensions): Promise<ImageB
 }
 
 interface ThumbnailProps {
-  readonly image: ListedImage;
+  readonly image: Pick<ListedImage, 'name' | 'open' | 'result'>;
 }
 
 /**
