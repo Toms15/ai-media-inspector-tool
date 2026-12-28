@@ -1,6 +1,6 @@
 # Imprinta – AI Image Provenance
 
-Finds the AI-generation markers that image files declare in their metadata, on your own computer. The command can also write one, when you know that an image was made or edited with AI and the file does not say so. Two separate products have this name:
+Finds the AI-generation markers that image files declare in their metadata, on your own computer. It can also write one, when you know that an image was made or edited with AI and the file does not say so. Two separate products have this name:
 
 - **This one is a command, `imprinta`, and a web page.** They check files and folders on your computer, without WordPress.
 - **For the images of a WordPress site,** you need the [Imprinta plugin for WordPress](https://github.com/Toms15/imprinta-ai-image-provenance) instead.
@@ -118,6 +118,7 @@ Open <https://toms15.github.io/imprinta-tool/> in Safari 16.4, Chrome 111 or Fir
 - **Thumbnails:** each row shows the image, drawn by the browser on your device, only to help you recognise it. The status comes from the metadata: the tool does not look at what the image shows. In place of the picture there is an icon with the format when the file is not supported or was not read in full, is an animated AVIF or a HEIC sequence, is very large (over 50 megapixels or 100 MB) or very long and narrow, or when the browser cannot show it, such as HEIC outside Safari.
 - **Figures and filters:** "Figures for all the images" opens the counts by status, provenance metadata and AI tool, for the whole Report. Every figure is a filter, and they work together with each other and with the search by name or folder.
 - **Details:** choose an image to see why it has its status, in the same words as `imprinta scan photo.jpg`. The left and right arrow keys go through its group.
+- **Declare the use of AI:** in the details of a JPEG, PNG or WebP not already detected as generated or edited, say whether it was made or edited with AI and, if you want, with which AI system. Not in version 1.1.0: it comes with the next release. You download a marked copy, with the suffix `-ai`; the file you chose stays as it is. The rules and the refusals are those of [`imprinta mark`](#writing-a-marker), for one image at a time. The browser saves the copy, and decides what to do when its name is taken. If the image has changed since the scan, scan it again first.
 - **CSV:** the same as `imprinta scan --csv`, always with every image, whatever the filters: it is also the way to sort them. A chosen or dropped folder gives the paths the command gives when run from the folder that holds it; files chosen or dropped one by one have their name only. After a cancelled scan the file is named `imprinta-report-partial.csv` (`imprinta-report-parziale.csv` in Italian), since nothing inside it says that it is partial.
 - **How it works:** what is read, and what the tool cannot tell.
 

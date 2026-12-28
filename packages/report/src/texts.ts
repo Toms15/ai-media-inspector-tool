@@ -146,15 +146,16 @@ export interface Texts {
     readonly missingValue: (option: string) => string;
     readonly noFolders: (path: string) => string;
     readonly originNeeded: string;
-    readonly badAiSystem: string;
   };
   /** The outcomes of Marker writing. */
   readonly marking: {
+    readonly badAiSystem: string;
     readonly outcomes: Readonly<Record<'marked' | 'unchanged' | 'refused', string>>;
+    /** The path comes last, so that the page can show it in a frame of its own. */
     readonly copy: (path: string) => string;
     readonly inPlace: string;
     readonly nothingToWrite: string;
-    /** Why a file was refused. `existing` is the value in the file that differs, or the path of the file in the way. */
+    /** Why a file was refused. `existing` is the value in the file that differs, or the path of the file in the way: it comes last, as in `copy`. */
     readonly refusals: Readonly<Record<RefusalReason | 'copy_exists' | 'not_saved', (existing: string) => string>>;
     readonly interrupted: string;
   };
@@ -240,6 +241,18 @@ export interface Texts {
     /** The same, of a partial Report: nothing in the CSV itself says so. */
     readonly partialCsvFile: string;
     readonly imageDetails: string;
+    /** Marker writing, in the details of one image. It never says that the source file changes. */
+    readonly declare: {
+      readonly title: string;
+      readonly lead: string;
+      readonly origin: string;
+      readonly originNeeded: string;
+      readonly aiSystem: string;
+      readonly submit: string;
+      readonly working: string;
+      /** After the name of the copy. The page cannot know whether the browser saved it. */
+      readonly downloading: string;
+    };
     readonly close: string;
     readonly thirdPartyLicences: string;
     readonly howItWorks: {
@@ -486,9 +499,9 @@ With --json and --csv, warnings go to standard error. To save the Report:
     missingValue: (option) => `${option} needs a value.`,
     noFolders: (path) => `This is a folder: ${path}. Name the images one by one: each marking is a declaration about that image.`,
     originNeeded: 'Say what to declare: --origin generated or --origin edited.',
-    badAiSystem: 'The name of the AI system must be plain text, not empty and at most 200 bytes long.',
   },
   marking: {
+    badAiSystem: 'The name of the AI system must be plain text, not empty and at most 200 bytes long.',
     outcomes: { marked: 'Marked', unchanged: 'Already marked', refused: 'Not marked' },
     copy: (path) => `Marked copy: ${path}`,
     inPlace: 'The file itself was changed.',
@@ -621,6 +634,16 @@ With --json and --csv, warnings go to standard error. To save the Report:
     csvFile: 'imprinta-report.csv',
     partialCsvFile: 'imprinta-report-partial.csv',
     imageDetails: 'Image details',
+    declare: {
+      title: 'Declare the use of AI',
+      lead: 'If you know that this image was generated or edited with AI, you can write it in the metadata of a copy. It records what you declare: this tool does not check it. The file you chose stays as it is.',
+      origin: 'What do you declare?',
+      originNeeded: 'Choose what you declare.',
+      aiSystem: 'AI system used (optional)',
+      submit: 'Download the marked copy',
+      working: 'Preparing the copy…',
+      downloading: 'It is ready: look for it in your browser’s downloads. This Report does not include it.',
+    },
     close: 'Close',
     thirdPartyLicences: 'Third-party licences (opens in a new tab)',
     howItWorks: {
@@ -877,9 +900,9 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     missingValue: (option) => `${option} richiede un valore.`,
     noFolders: (path) => `Questa è una cartella: ${path}. Indica le immagini una per una: ogni marcatura è una dichiarazione su quell’immagine.`,
     originNeeded: 'Indica che cosa dichiarare: --origin generated (generata) oppure --origin edited (modificata).',
-    badAiSystem: 'Il nome del sistema IA deve essere testo semplice, non vuoto e lungo al massimo 200 byte.',
   },
   marking: {
+    badAiSystem: 'Il nome del sistema IA deve essere testo semplice, non vuoto e lungo al massimo 200 byte.',
     outcomes: { marked: 'Marcata', unchanged: 'Già marcata', refused: 'Non marcata' },
     copy: (path) => `Copia marcata: ${path}`,
     inPlace: 'È stato modificato il file stesso.',
@@ -1014,6 +1037,16 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     csvFile: 'imprinta-report.csv',
     partialCsvFile: 'imprinta-report-parziale.csv',
     imageDetails: 'Dettagli dell’immagine',
+    declare: {
+      title: 'Dichiara l’uso dell’IA',
+      lead: 'Se sai che questa immagine è stata generata o modificata con IA, puoi scriverlo nei metadati di una copia. Viene registrato ciò che dichiari tu: lo strumento non lo controlla. Il file che hai scelto resta com’è.',
+      origin: 'Che cosa dichiari?',
+      originNeeded: 'Scegli che cosa dichiari.',
+      aiSystem: 'Sistema IA usato (facoltativo)',
+      submit: 'Scarica la copia marcata',
+      working: 'Preparazione della copia…',
+      downloading: 'È pronta: cercala tra i download del browser. Questo Report non la comprende.',
+    },
     close: 'Chiudi',
     thirdPartyLicences: 'Licenze di terze parti (si apre in una nuova scheda)',
     howItWorks: {

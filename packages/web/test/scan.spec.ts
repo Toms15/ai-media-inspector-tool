@@ -3,7 +3,7 @@ import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { preview } from 'vite';
 
 const corpus = new URL('../../../vendor/ai-media-inspector/tests/corpus/', import.meta.url);
@@ -24,6 +24,11 @@ function onePixelPng(): Buffer {
   return Buffer.concat([signature, chunk('IHDR', header), chunk('IDAT', deflateSync(Buffer.from([0, 128]))), chunk('IEND', Buffer.alloc(0))]);
 }
 
+/** The built page, on any free port. */
+function servePage() {
+  return preview({ root: fileURLToPath(new URL('..', import.meta.url)), preview: { port: 0 }, logLevel: 'error' });
+}
+
 test('scans a chosen folder without any network request', async ({ page }, testInfo) => {
   const folder = testInfo.outputPath('photos');
   const files = {
@@ -41,12 +46,7 @@ test('scans a chosen folder without any network request', async ({ page }, testI
   await writeFile(join(folder, 'notes.txt'), 'Not an image');
   await writeFile(join(folder, 'plain.png'), onePixelPng());
 
-  // The built page, on any free port.
-  const server = await preview({
-    root: fileURLToPath(new URL('..', import.meta.url)),
-    preview: { port: 0 },
-    logLevel: 'error',
-  });
+  const server = await servePage();
   try {
     await page.goto(server.resolvedUrls?.local[0] ?? '');
     const requests: string[] = [];
@@ -132,3 +132,63 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     await server.close();
   }
 });
+
+test('declares the origin of an image in a copy, which is then read as declared', async ({ page }, testInfo) => {
+  const source = testInfo.outputPath('<i>photo.png');
+  await writeFile(source, onePixelPng());
+  const other = testInfo.outputPath('zebra.png');
+  await writeFile(other, onePixelPng());
+
+  const server = await servePage();
+  try {
+    await page.goto(server.resolvedUrls?.local[0] ?? '');
+    const requests: string[] = [];
+    // The address of the copy is that of bytes the page holds.
+    page.on('request', (request) => request.url().startsWith('blob:') || requests.push(request.url()));
+    await choose(page, [source, other]);
+    await page.getByRole('button', { name: '<i>photo.png' }).press('Enter');
+
+    // By keyboard. Nothing is chosen for the person, and each mistake is told at its field.
+    const dialog = page.getByRole('dialog', { name: 'Image details' });
+    const name = dialog.getByRole('textbox', { name: 'AI system used (optional)' });
+    const submit = dialog.getByRole('button', { name: 'Download the marked copy' });
+    await expect(dialog.getByRole('radio', { checked: true })).toHaveCount(0);
+    await name.fill('x'.repeat(201));
+    await submit.press('Enter');
+    const generated = dialog.getByRole('radio', { name: 'Generated with AI' });
+    await expect(generated).toBeFocused();
+    await expect(generated).toHaveAccessibleDescription('Choose what you declare.');
+    await expect(name).toHaveAccessibleDescription(/at most 200 bytes/);
+    // The arrows choose, and do not go to the other image.
+    await generated.press('ArrowRight');
+    await expect(dialog.getByRole('radio', { name: 'Edited with AI' })).toBeChecked();
+    await expect(dialog).toContainText('1 of 2');
+
+    await name.fill('DALL-E');
+    const downloading = page.waitForEvent('download');
+    await name.press('Enter');
+    const download = await downloading;
+    await expect(dialog.getByRole('status')).toContainText('<i>photo-ai.png');
+    // The browser changes what a file system may not take.
+    expect(download.suggestedFilename()).toMatch(/photo-ai\.png$/);
+    const copy = testInfo.outputPath('copy.png');
+    await download.saveAs(copy);
+    expect((await readFile(source)).equals(onePixelPng())).toBe(true);
+    await page.keyboard.press('Escape');
+
+    await choose(page, [copy]);
+    await page.getByRole('button', { name: 'copy.png' }).press('Enter');
+    await expect(dialog).toContainText(/Edited with AI.*DALL-E/s);
+    await expect(submit).toHaveCount(0);
+    expect(requests).toEqual([]);
+  } finally {
+    await server.close();
+  }
+});
+
+async function choose(page: Page, files: string[]): Promise<void> {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose files' }).click();
+  await (await chooser).setFiles(files);
+  await expect(page.getByRole('status').first()).toHaveText(`Scan complete. Images: ${files.length}.`);
+}

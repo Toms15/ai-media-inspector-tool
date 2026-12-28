@@ -59,7 +59,7 @@ function Rows({ rows }: { readonly rows: readonly DetailRow[] }) {
  * file name is in the list. An address is never a link: one click selects all of
  * it, to copy it.
  */
-function FileText({ text, isAddress }: { readonly text: string; readonly isAddress: boolean }) {
+export function FileText({ text, isAddress }: { readonly text: string; readonly isAddress: boolean }) {
   return (
     <code
       dir="auto"

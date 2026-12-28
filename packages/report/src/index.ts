@@ -8,6 +8,7 @@ export {
   topTools,
   type Counts,
 } from './counts.ts';
+export { copyName } from './copy-name.ts';
 export { csvHeader, csvRow } from './csv.ts';
 export { imageDetails, type DetailRow } from './details.ts';
 export { isIgnored } from './ignored.ts';

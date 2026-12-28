@@ -114,7 +114,7 @@ async function runMark(
   const folders = named.filter(({ kind }) => kind === 'folder');
   if (folders.length > 0) return usageError(...folders.map(({ path }) => texts.command.noFolders(path)));
   if (origin !== 'generated' && origin !== 'edited') return usageError(texts.command.originNeeded);
-  if (aiSystem !== undefined && !isAiSystemName(aiSystem)) return usageError(texts.command.badAiSystem);
+  if (aiSystem !== undefined && !isAiSystemName(aiSystem)) return usageError(texts.marking.badAiSystem);
 
   // Stops at once: what was being written is removed on exit, and each file changes in one step.
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {

@@ -1,4 +1,4 @@
-import { detect, UNREADABLE, type DetectionResult } from '@imprinta/core';
+import { detect, isMarkable, UNREADABLE, type DetectionResult } from '@imprinta/core';
 import { countImage, isIgnored, NO_COUNTS, type Counts } from '@imprinta/report';
 import type { FoundFile } from './files.ts';
 
@@ -7,9 +7,11 @@ const UPDATE_INTERVAL = 100;
 
 export interface ScannedImage {
   readonly path: string;
-  /** The file itself, for its thumbnail: it is held as long as the Report. */
+  /** The file itself, for its thumbnail and its Marked copy: it is held as long as the Report. */
   readonly open: FoundFile['open'];
   readonly result: DetectionResult;
+  /** What tells whether the file is still the one that was read, when Marker writing is offered for it. Null when it is not. */
+  readonly markable: { readonly size: number; readonly lastModified: number } | null;
 }
 
 export interface ScanOutcome {
@@ -37,10 +39,10 @@ export async function scan(
   for (const { path, open } of files) {
     if (signal.aborted) return { images, counts, isPartial: true };
 
-    const result = await read(open);
+    const { result, markable } = await read(open);
     filesRead++;
     if (!isIgnored(path.slice(path.lastIndexOf('/') + 1), result)) {
-      images.push({ path, open, result });
+      images.push({ path, open, result, markable });
       counts = countImage(counts, result);
     }
 
@@ -53,16 +55,18 @@ export async function scan(
   return { images, counts, isPartial: false };
 }
 
-async function read(open: FoundFile['open']): Promise<DetectionResult> {
+async function read(open: FoundFile['open']): Promise<Pick<ScannedImage, 'result' | 'markable'>> {
   let file: File;
   try {
     file = await open();
     // Chromium gives a size of 0 to a file that is gone too: only reading it tells.
-    if (file.size === 0 && !(await isEmpty(file))) return UNREADABLE;
+    if (file.size === 0 && !(await isEmpty(file))) return { result: UNREADABLE, markable: null };
   } catch {
-    return UNREADABLE;
+    return { result: UNREADABLE, markable: null };
   }
-  return detect(file);
+  const result = await detect(file);
+  const { size, lastModified } = file;
+  return { result, markable: (await isMarkable(file, result)) ? { size, lastModified } : null };
 }
 
 /**
