@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { cn } from 'cn';
-import { XIcon } from 'lucide-react';
+import { ArrowDownIcon, SearchIcon, XIcon } from 'lucide-react';
 import type { DetectionResult } from '@imprinta/core';
 import { groupImages, isC2paOnline, type Counts, type GroupId, type SectionId } from '@imprinta/report';
 import { activeFilters, isChosen, NO_FILTERS, type Filters } from './filters.ts';
@@ -12,7 +11,10 @@ import { Overview } from './overview.tsx';
 import { isFound, listedImages, wordsOf, type ShownGroup } from './report-images.ts';
 import type { ScannedImage } from './scan.ts';
 import { thumbnails } from './thumbnail.tsx';
+import { Accordion } from './ui/accordion.tsx';
 import { Button } from './ui/button.tsx';
+import { InputGroup, InputGroupAddon, InputGroupInput } from './ui/input-group.tsx';
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from './ui/item.tsx';
 
 const SECTIONS: readonly SectionId[] = ['look', 'declared', 'rest'];
 
@@ -127,25 +129,31 @@ export function ReportView({ images, counts }: ReportViewProps) {
         {sections.map(({ section, images, total }) => {
           const isThere = visible.some((other) => other.section === section);
           return (
-            <button
+            <Item
               key={section}
-              type="button"
+              variant="outline"
+              render={<button type="button" />}
               aria-disabled={!isThere}
               onClick={() => {
                 const title = document.getElementById(sectionId(section));
                 title?.focus({ preventScroll: true });
                 title?.scrollIntoView({ block: 'start' });
               }}
-              className="grid cursor-pointer content-start rounded-xl border bg-card p-2 text-left hover:border-control aria-disabled:cursor-default aria-disabled:border-dashed aria-disabled:text-muted-foreground sm:px-4 sm:py-3"
+              className="items-start bg-card aria-disabled:border-dashed aria-disabled:text-muted-foreground max-sm:px-2"
             >
-              <span className="tabular-nums">
-                <span className="text-2xl font-semibold sm:text-3xl">{number(images)}</span>
-                {isFiltered && <span className="text-sm text-muted-foreground"> {page.ofTotal(number(total))}</span>}
-              </span>{' '}
-              <span className={cn('text-xs sm:text-sm', isThere && 'underline decoration-control underline-offset-3')}>
-                {page.sections[section].title}
-              </span>
-            </button>
+              <ItemContent className="min-w-0">
+                <ItemTitle className="text-2xl leading-none tabular-nums">
+                  {number(images)}
+                  {isFiltered && <span className="text-sm font-normal text-muted-foreground"> {page.ofTotal(number(total))}</span>}
+                </ItemTitle>{' '}
+                <ItemDescription className="wrap-anywhere max-sm:text-xs">{page.sections[section].title}</ItemDescription>
+              </ItemContent>
+              {isThere && (
+                <ItemActions className="max-sm:hidden">
+                  <ArrowDownIcon className="size-4 text-muted-foreground" />
+                </ItemActions>
+              )}
+            </Item>
           );
         })}
       </nav>
@@ -154,15 +162,19 @@ export function ReportView({ images, counts }: ReportViewProps) {
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            ref={searchBox}
-            type="search"
-            aria-label={page.search}
-            placeholder={page.search}
-            value={search}
-            onChange={({ target }) => filter({ search: target.value })}
-            className="h-8 min-w-0 flex-1 rounded-lg border border-control bg-background px-3 text-sm placeholder:text-muted-foreground max-sm:basis-full sm:max-w-sm"
-          />
+          <InputGroup className="flex-1 max-sm:basis-full sm:max-w-sm">
+            <InputGroupAddon>
+              <SearchIcon />
+            </InputGroupAddon>
+            <InputGroupInput
+              ref={searchBox}
+              type="search"
+              aria-label={page.search}
+              placeholder={page.search}
+              value={search}
+              onChange={({ target }) => filter({ search: target.value })}
+            />
+          </InputGroup>
           <span className="flex flex-wrap gap-2 sm:ml-auto">
             <Button size="sm" variant="outline" onClick={() => toggleAll(true)}>
               {page.openAll}
@@ -174,23 +186,23 @@ export function ReportView({ images, counts }: ReportViewProps) {
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {/* Always there, so that what filters leave is announced. */}
-          <p role="status" className="font-semibold tabular-nums">
+          <p role="status" className="font-medium tabular-nums">
             {isFiltered && (shown === 0 ? page.noneWithFilters : page.shownImages(number(shown), number(images.length)))}
           </p>
           {active.map(([key, name]) => (
-            <button
+            <Button
               key={key}
-              type="button"
+              size="sm"
+              variant="secondary"
               aria-label={page.removeFilter(name)}
               onClick={() => unfilter({ filters: { ...filters, [key]: null } })}
-              className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-muted px-2 text-left font-medium hover:outline"
             >
               {name}
-              <XIcon className="size-3 shrink-0" />
-            </button>
+              <XIcon data-icon="inline-end" />
+            </Button>
           ))}
           {isFiltered && (
-            <Button size="sm" variant="outline" onClick={() => unfilter({ filters: NO_FILTERS, search: '' })}>
+            <Button size="sm" variant="ghost" onClick={() => unfilter({ filters: NO_FILTERS, search: '' })}>
               {page.clearFilters}
             </Button>
           )}
@@ -202,20 +214,20 @@ export function ReportView({ images, counts }: ReportViewProps) {
       {visible.map(({ section, groups, images, total }) => (
         <Section key={section} section={section} count={count(images, total)} lead={leadOf(section, groups)}>
           {groups.length > 0 && (
-            <div className="divide-y overflow-hidden rounded-xl border">
+            <Accordion multiple value={groups.map(({ key }) => key).filter(isOpen)} className="rounded-lg border">
               {groups.map((group) => (
                 <Group
                   key={group.key}
                   group={group}
                   count={count(group.images.length, group.total)}
                   advice={adviceOf(group)}
-                  isOpen={isOpen(group.key)}
+                  isStill={groups.length > FEW || view.rows[group.key] !== undefined}
                   onToggle={(isNowOpen) => toggle([group.key], isNowOpen)}
                 >
                   <Rows group={group} rows={view.rows[group.key] ?? FIRST_ROWS} onMore={showRows} onOpen={open} />
                 </Group>
               ))}
-            </div>
+            </Accordion>
           )}
         </Section>
       ))}

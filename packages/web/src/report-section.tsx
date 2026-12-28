@@ -6,9 +6,10 @@ import { downloadCsv } from './download.ts';
 import { useTexts } from './language.ts';
 import { ReportView } from './report-view.tsx';
 import { StatusBar } from './status-bar.tsx';
-import { StatusLabel } from './status-label.tsx';
+import { StatusBadge } from './status-label.tsx';
 import { Alert, AlertTitle } from './ui/alert.tsx';
 import { Button } from './ui/button.tsx';
+import { Card, CardContent, CardHeader, CardTitle } from './ui/card.tsx';
 import type { Report } from './use-scan.ts';
 
 interface ReportSectionProps {
@@ -74,16 +75,22 @@ export function ReportSection({ report, isRunning, heading }: ReportSectionProps
 function CountsSoFar({ counts }: { readonly counts: Counts }) {
   const { number, page } = useTexts();
   return (
-    <div className="grid gap-3 text-sm">
-      <h3 className="font-semibold">{page.soFar}</h3>
-      <StatusBar statuses={counts.statuses} />
-      <ul role="list" className="flex flex-wrap gap-x-6 gap-y-1">
-        {DETECTED_STATUSES.map((status) => (
-          <li key={status} className="flex gap-2">
-            <StatusLabel status={status} /> <span className="tabular-nums">{number(counts.statuses[status])}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h3>{page.soFar}</h3>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-3">
+        <StatusBar statuses={counts.statuses} />
+        <ul role="list" className="flex flex-wrap gap-2">
+          {DETECTED_STATUSES.map((status) => (
+            <li key={status} className="flex max-w-full">
+              <StatusBadge status={status} count={number(counts.statuses[status])} />
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
   );
 }

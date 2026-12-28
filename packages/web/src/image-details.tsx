@@ -17,8 +17,8 @@ export function ImageDetails({ path, result }: ImageDetailsProps) {
     <>
       <Rows rows={[file, ...rows]} />
       {groups.map(({ title, signals }) => (
-        <section key={title} className="mt-5 border-t pt-4">
-          <h3 className="font-semibold">{title}</h3>
+        <section key={title} className="mt-4 border-t pt-4">
+          <h3 className="font-medium">{title}</h3>
           {signals.map(({ kind, meaning, rows }, index) => (
             // Two Signals can be equal in everything, and their order never changes.
             <div key={index} className="mt-4">
@@ -29,7 +29,7 @@ export function ImageDetails({ path, result }: ImageDetailsProps) {
           ))}
         </section>
       ))}
-      <p className="mt-5 border-t pt-4 text-muted-foreground">{texts.rulesVersion(result.rules_version)}</p>
+      <p className="mt-4 border-t pt-4 text-muted-foreground">{texts.rulesVersion(result.rules_version)}</p>
     </>
   );
 }
@@ -55,7 +55,7 @@ function Rows({ rows }: { readonly rows: readonly DetailRow[] }) {
 }
 
 /**
- * Text of the file, framed so that nobody takes it for ours, and isolated, as a
+ * Text of the file, framed as shadcn/ui frames code, so that nobody takes it for ours, and isolated, as a
  * file name is in the list. An address is never a link: one click selects all of
  * it, to copy it.
  */
@@ -65,7 +65,7 @@ export function FileText({ text, isAddress }: { readonly text: string; readonly 
       dir="auto"
       translate="no"
       className={cn(
-        'block w-fit max-w-full rounded-sm border border-control px-1.5 py-0.5 text-xs/5 whitespace-pre-wrap',
+        'block w-fit max-w-full rounded-md border border-control bg-muted px-1.5 py-0.5 text-xs/5 whitespace-pre-wrap text-foreground',
         isAddress && 'select-all',
       )}
     >

@@ -28,8 +28,8 @@ export function MarkSection({ image }: { readonly image: ScannedImage }) {
 
   const isLooking = refusal === 'looking';
   return (
-    <section aria-labelledby={id} aria-busy={isLooking} className="mt-5 border-t pt-4">
-      <h3 id={id} className="font-semibold">
+    <section aria-labelledby={id} aria-busy={isLooking} className="mt-4 border-t pt-4">
+      <h3 id={id} className="font-medium">
         {page.declare.title}
       </h3>
       {refusal === null || isLooking ? (

@@ -14,7 +14,7 @@ export function Input({ className, ...props }: ComponentProps<'input'>) {
     <InputPrimitive
       data-slot="input"
       className={cn(
-        'h-8 w-full min-w-0 rounded-lg border border-control bg-transparent px-2.5 py-1 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 focus-visible:aria-invalid:ring-ring/50 dark:aria-invalid:ring-destructive/40 dark:focus-visible:aria-invalid:ring-ring/50',
+        'h-8 w-full min-w-0 rounded-lg border border-control bg-transparent px-2.5 py-1 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 focus-visible:aria-invalid:ring-ring/50 dark:aria-invalid:ring-destructive/40 dark:focus-visible:aria-invalid:ring-ring/50',
         className,
       )}
       {...props}

@@ -16,20 +16,26 @@ const DOTS: Readonly<Record<DetectedStatus, string>> = {
 export function StatusLabel({ status }: { readonly status: DetectedStatus }) {
   const texts = useTexts();
   return (
-    <span className="inline-flex gap-2">
+    <span className="flex min-w-0 gap-2">
       <Dot status={status} />
       {texts.statuses[status]}
     </span>
   );
 }
 
-/** The status of one image, on its own. */
-export function StatusBadge({ status }: { readonly status: DetectedStatus }) {
+interface StatusBadgeProps {
+  readonly status: DetectedStatus;
+  /** How many images have it, when it is not said of one. */
+  readonly count?: string;
+}
+
+export function StatusBadge({ status, count }: StatusBadgeProps) {
   const texts = useTexts();
   return (
     <Badge variant="outline" className="items-start gap-1.5 text-left">
       <Dot status={status} />
       {texts.statuses[status]}
+      {count !== undefined && <span className="tabular-nums"> {count}</span>}
     </Badge>
   );
 }
