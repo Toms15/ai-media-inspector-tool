@@ -17,7 +17,8 @@ export function downloadedCopyName(name: string): string {
   return copyName(
     name
       .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Noncharacter_Code_Point}"%*:<>?\\|]/gu, '_')
-      .replace(/\p{Zs}+/gu, ' ')
+      // Every space but the ideographic one (U+3000), ordinary in Japanese names, which browsers keep.
+      .replace(/[ \u00a0\u1680\u2000-\u200a\u202f\u205f]+/g, ' ')
       .replace(/^[. ~]+|[. ]+$/g, ''),
   );
 }

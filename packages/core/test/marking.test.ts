@@ -288,7 +288,7 @@ test('writing is for a JPEG, a PNG or a WebP that is not already detected as gen
   for (const bytes of [generated, edited, heic, 'GIF89a\0\0\0\0\0\0', '']) expect(await offered(bytes ?? '')).toBe(false);
 });
 
-test('nested values take little time and memory, in every packet of a PNG', async () => {
+test('a value in many nested pieces is read and cut as one', async () => {
   // Text in many pieces, as an engine may keep each of them.
   const chain = `<i:AISystemUsed>`.repeat(240) + 'T<a/>'.repeat(256) + '</i:AISystemUsed>'.repeat(240);
   const nested = packet(` xmlns:i="${IPTC}"`, chain.repeat(5));
