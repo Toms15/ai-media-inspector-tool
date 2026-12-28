@@ -2,7 +2,9 @@ import { BoundedReader } from '../detection/bounded-reader.ts';
 import { Damage } from '../detection/damage.ts';
 import { detect } from '../detection/detect.ts';
 import { HEAD_LENGTH, isJpeg, isPng, isWebp } from '../detection/formats.ts';
+import type { DetectionResult } from '../domain/detection-result.ts';
 import { isOverUtf8, trimAscii } from '../domain/text.ts';
+import type { DetectedStatus } from '../domain/vocabulary.ts';
 import { markJpeg } from './jpeg.ts';
 import { markPng } from './png.ts';
 import { Refusal, type RefusalReason } from './refusal.ts';
@@ -44,6 +46,21 @@ export function isAiSystemName(name: string): boolean {
 }
 
 /**
+ * Whether Marker writing is for an image, by its Detection result and the format
+ * its first bytes tell: what there is to know before offering it. `mark` can
+ * still refuse the file, and says why.
+ */
+export async function isMarkable(source: Blob, { status }: DetectionResult): Promise<boolean> {
+  if (isDeclared(status) || status === 'unsupported') return false;
+  try {
+    return (await findWriter(new BoundedReader(source))) !== null;
+  } catch (error) {
+    if (error instanceof Damage) return false;
+    throw error;
+  }
+}
+
+/**
  * Marker writing (ADR 0003): adds the Digital Source Type a person declares,
  * and the AI system if named, to the XMP of a JPEG, a PNG or a WebP. It only
  * adds, by the rules of plugin ADR 0018, and never changes `source`: the marked
@@ -71,7 +88,7 @@ export async function mark(source: Blob, { origin, aiSystem }: Declaration): Pro
 /** The source with the values added, or null when it already carries them. */
 async function markedFile(source: Blob, declaration: Declaration): Promise<Blob | null> {
   const reader = new BoundedReader(source);
-  const write = writerFor(await reader.read(0, Math.min(HEAD_LENGTH, reader.size)));
+  const write = await findWriter(reader);
   if (!write) throw new Refusal('unsupported_format');
 
   const { status, c2pa, signals } = await detect(source);
@@ -81,7 +98,7 @@ async function markedFile(source: Blob, declaration: Declaration): Promise<Blob 
   // looks for C2PA itself: the detector finds none in a JPEG cut too early.
   const parts = await write(reader, declaration);
   if (parts === null && status === declaration.origin) return null;
-  if (status === 'generated' || status === 'edited') {
+  if (isDeclared(status)) {
     const hasName = signals.some(({ kind, value }) => kind === 'iptc_ai_field' && value === 'AISystemUsed');
     const lacksOnlyName = status === declaration.origin && declaration.aiSystem !== null && !hasName;
     throw new Refusal(lacksOnlyName ? 'already_marked_without_name' : 'already_marked');
@@ -104,7 +121,13 @@ async function isConfirmed(file: Blob, declaration: Declaration): Promise<boolea
   }
 }
 
-function writerFor(head: Uint8Array): FormatWriter | null {
+/** Whether a Detected status already says what Marker writing would add. */
+function isDeclared(status: DetectedStatus): boolean {
+  return status === 'generated' || status === 'edited';
+}
+
+async function findWriter(file: BoundedReader): Promise<FormatWriter | null> {
+  const head = await file.read(0, Math.min(HEAD_LENGTH, file.size));
   if (isJpeg(head)) return markJpeg;
   if (isPng(head)) return markPng;
   return isWebp(head) ? markWebp : null;

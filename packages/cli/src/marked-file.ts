@@ -13,8 +13,9 @@ import {
 } from 'node:fs';
 import { access, open, realpath, stat } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { dirname, format, join, parse } from 'node:path';
+import { basename, dirname, format, join, parse } from 'node:path';
 import { mark, type Declaration, type RefusalReason } from '@imprinta/core';
+import { copyName } from '@imprinta/report';
 
 /** What came of marking one file. `copy` is the path of the Marked copy, or null when the file itself was changed. */
 export type FileOutcome =
@@ -26,8 +27,6 @@ export type FileOutcome =
       readonly reason: RefusalReason | 'copy_exists' | 'not_saved';
       readonly existing: string | null;
     };
-
-const COPY_SUFFIX = '-ai';
 
 /** The temporary file being written, removed also when the command is stopped halfway. */
 let unfinished: string | null = null;
@@ -47,7 +46,7 @@ export async function markFile(path: string, declaration: Declaration, inPlace: 
   let target: string;
   try {
     // A symlink goes on pointing at its file, which is the one changed.
-    target = inPlace ? await realpath(path) : copyPath(path);
+    target = inPlace ? await realpath(path) : format({ ...parse(path), base: copyName(basename(path)) });
     before = await stat(path, { bigint: true });
     source = await openAsBlob(path);
   } catch {
@@ -81,12 +80,6 @@ export async function markFile(path: string, declaration: Declaration, inPlace: 
 
 function refused(reason: Extract<FileOutcome, { outcome: 'refused' }>['reason'], existing: string | null = null): FileOutcome {
   return { outcome: 'refused', reason, existing };
-}
-
-/** `photos/a.jpg` gives `photos/a-ai.jpg`. */
-function copyPath(path: string): string {
-  const { dir, name, ext } = parse(path);
-  return format({ dir, name: name + COPY_SUFFIX, ext });
 }
 
 /** Writes a file that must not exist, down to the disk. */

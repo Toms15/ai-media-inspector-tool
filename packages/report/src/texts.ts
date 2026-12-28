@@ -151,10 +151,11 @@ export interface Texts {
   /** The outcomes of Marker writing. */
   readonly marking: {
     readonly outcomes: Readonly<Record<'marked' | 'unchanged' | 'refused', string>>;
+    /** The path comes last, so that the page can show it in a frame of its own. */
     readonly copy: (path: string) => string;
     readonly inPlace: string;
     readonly nothingToWrite: string;
-    /** Why a file was refused. `existing` is the value in the file that differs, or the path of the file in the way. */
+    /** Why a file was refused. `existing` is the value in the file that differs, or the path of the file in the way: it comes last, as in `copy`. */
     readonly refusals: Readonly<Record<RefusalReason | 'copy_exists' | 'not_saved', (existing: string) => string>>;
     readonly interrupted: string;
   };
@@ -240,6 +241,19 @@ export interface Texts {
     /** The same, of a partial Report: nothing in the CSV itself says so. */
     readonly partialCsvFile: string;
     readonly imageDetails: string;
+    /** Marker writing, in the details of one image. It never says that the source file changes. */
+    readonly declare: {
+      readonly title: string;
+      readonly lead: string;
+      readonly origin: string;
+      readonly originNeeded: string;
+      readonly aiSystem: string;
+      readonly badAiSystem: string;
+      readonly submit: string;
+      readonly working: string;
+      /** After the name of the copy. The page cannot know whether the browser saved it. */
+      readonly downloading: string;
+    };
     readonly close: string;
     readonly thirdPartyLicences: string;
     readonly howItWorks: {
@@ -621,6 +635,17 @@ With --json and --csv, warnings go to standard error. To save the Report:
     csvFile: 'imprinta-report.csv',
     partialCsvFile: 'imprinta-report-partial.csv',
     imageDetails: 'Image details',
+    declare: {
+      title: 'Declare the use of AI',
+      lead: 'If you know that this image was generated or edited with AI, you can write it in the metadata of a copy. It records what you declare: this tool does not check it. The file you chose stays as it is.',
+      origin: 'What do you declare?',
+      originNeeded: 'Choose what you declare.',
+      aiSystem: 'AI system used (optional)',
+      badAiSystem: 'The name of the AI system must be plain text, at most 200 bytes long. To leave it out, leave the field empty.',
+      submit: 'Download the marked copy',
+      working: 'Preparing the copy…',
+      downloading: 'It is ready: look for it in your browser’s downloads. It does not appear in this Report.',
+    },
     close: 'Close',
     thirdPartyLicences: 'Third-party licences (opens in a new tab)',
     howItWorks: {
@@ -1014,6 +1039,17 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     csvFile: 'imprinta-report.csv',
     partialCsvFile: 'imprinta-report-parziale.csv',
     imageDetails: 'Dettagli dell’immagine',
+    declare: {
+      title: 'Dichiara l’uso dell’IA',
+      lead: 'Se sai che questa immagine è stata generata o modificata con IA, puoi scriverlo nei metadati di una copia. Viene registrato ciò che dichiari tu: lo strumento non lo controlla. Il file che hai scelto resta com’è.',
+      origin: 'Che cosa dichiari?',
+      originNeeded: 'Scegli che cosa dichiari.',
+      aiSystem: 'Sistema IA usato (facoltativo)',
+      badAiSystem: 'Il nome del sistema IA deve essere testo semplice, lungo al massimo 200 byte. Se non vuoi indicarlo, lascia il campo vuoto.',
+      submit: 'Scarica la copia marcata',
+      working: 'Preparazione della copia…',
+      downloading: 'È pronta: cercala tra i download del browser. Non compare in questo Report.',
+    },
     close: 'Chiudi',
     thirdPartyLicences: 'Licenze di terze parti (si apre in una nuova scheda)',
     howItWorks: {

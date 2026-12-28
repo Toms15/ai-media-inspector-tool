@@ -44,7 +44,7 @@ In [the repository's settings](https://github.com/Toms15/imprinta-tool/settings/
 
 ## Every release
 
-1. For a version after 1.0.0, change the number in a PR, and the example in the README. If a line above the example says that a Rules version comes with the next release, or the section on `imprinta mark` that it does, remove it:
+1. For a version after 1.0.0, change the number in a PR, and the example in the README. If a line above the example says that a Rules version comes with the next release, or that `imprinta mark` or the page's marked copies do, remove it:
 
    ```sh
    npm version 1.0.1 --workspaces --include-workspace-root --no-git-tag-version

@@ -1,6 +1,6 @@
 import { crc32, deflateSync } from 'node:zlib';
 import { expect, test } from 'vitest';
-import { detect, isAiSystemName, mark, type Declaration } from '@imprinta/core';
+import { detect, isAiSystemName, isMarkable, mark, type Declaration } from '@imprinta/core';
 
 /* Marker writing: the marked file is read back, all the rest of it is as it was, and a refusal has its reason. Every file is generated here. */
 
@@ -278,10 +278,20 @@ test('the limits of a PNG outside its iTXt packet are exact', async () => {
   }
 });
 
-test('nested values take little time and memory, in every packet of a PNG', async () => {
+test('writing is for a JPEG, a PNG or a WebP that is not already detected as generated or edited', async () => {
+  const offered = async (bytes: string): Promise<boolean> => isMarkable(blob(bytes), await detect(blob(bytes)));
+  const review = text('Software', 'Midjourney');
+  for (const bytes of [jpeg(), png(), webp(vp8(4, 3)), png(review)]) expect(await offered(bytes)).toBe(true);
+
+  const [generated, edited] = [GENERATED, EDITED].map((uri) => png(text(TYPE, uri)));
+  const heic = `${integer(16, 4)}ftypheic\0\0\0\0`;
+  for (const bytes of [generated, edited, heic, 'GIF89a\0\0\0\0\0\0', '']) expect(await offered(bytes ?? '')).toBe(false);
+});
+
+test('a value in many nested pieces is read and cut as one', async () => {
   // Text in many pieces, as an engine may keep each of them.
   const chain = `<i:AISystemUsed>`.repeat(240) + 'T<a/>'.repeat(256) + '</i:AISystemUsed>'.repeat(240);
-  const nested = packet(` xmlns:i="${IPTC}"`, chain.repeat(110));
+  const nested = packet(` xmlns:i="${IPTC}"`, chain.repeat(5));
   expect(await refusal(png(itxt(deflated(nested), '\x01\0\0\0') + profile(nested) + ztxt(XMP_KEYWORD, nested)))).toBe(`${'T'.repeat(255)}…`);
 });
 

@@ -1,6 +1,6 @@
 # The tool may add a Digital Source Type, to a copy by default and only to files named one by one
 
-Status: accepted (grilling of 2026-12-22), implemented for the command in #33. Meant for version 1.1.0, which was released without it. WebP added in #33, as in the plugin (plugin ADR 0018, its #151)
+Status: accepted (grilling of 2026-12-22), implemented for the command in #33 and for the web page in #34. Meant for version 1.1.0, which was released without it. WebP added in #33, as in the plugin (plugin ADR 0018, its #151)
 
 A person who knows that an image was made or edited with AI, when the file does not say so, needs to record it in the file. The plugin does this (plugin ADR 0018), and the owner wants it here too. So the tool is not read-only, and must not be described as such; what stays true is that files never leave the computer. It ships after the first, read-only release, so that every written file can be checked with a detector already proven on the corpus.
 
