@@ -116,7 +116,12 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     await expect(page.getByRole('menuitemradio', { name: 'Sistema', checked: true })).toBeFocused();
     await page.keyboard.press('ArrowUp');
     await expect(page.getByRole('menuitemradio', { name: 'Scuro' })).toBeFocused();
-    await page.keyboard.press('Enter');
+    // Held down: the menu closes and does not open again.
+    await page.keyboard.down('Enter');
+    await expect(page.getByRole('button', { name: 'Tema: Scuro' })).toBeFocused();
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(page.getByRole('menu')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Tema: Scuro' })).toBeFocused();
     const dark = await colours(page);
     const otherTab = await page.context().newPage();

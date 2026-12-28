@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
+import { DownloadIcon } from 'lucide-react';
 import type { Refused } from '@imprinta/core';
 import { DeclarationFields, useDeclarationForm } from './declaration-fields.tsx';
 import { useTexts } from './language.ts';
@@ -6,7 +7,6 @@ import { refusalOf } from './mark-image.ts';
 import { Outcome, Refusal } from './marking-outcome.tsx';
 import type { ScannedImage } from './scan.ts';
 import { Button } from './ui/button.tsx';
-import { DownloadIcon } from './ui/icons.tsx';
 import { useMarking } from './use-marking.ts';
 
 /**
@@ -38,7 +38,7 @@ export function MarkSection({ image }: { readonly image: ScannedImage }) {
           <MarkForm image={image} />
         </div>
       ) : (
-        <div className="mt-1">
+        <div className="mt-2">
           <Refusal heading={page.declare.cannot} refused={refusal} />
         </div>
       )}
@@ -70,10 +70,10 @@ function MarkForm({ image }: { readonly image: ScannedImage }) {
   return (
     <>
       <p className="mt-1 text-muted-foreground">{declare.lead}</p>
-      <form noValidate onSubmit={onSubmit} className="mt-4 grid justify-items-start gap-4">
+      <form noValidate onSubmit={onSubmit} className="mt-4 grid justify-items-start gap-5">
         <DeclarationFields form={form} isLocked={isWorking} onChange={clear} />
-        <Button type="submit" aria-disabled={isWorking}>
-          <DownloadIcon />
+        <Button type="submit" disabled={isWorking}>
+          <DownloadIcon data-icon="inline-start" />
           {declare.submit}
         </Button>
       </form>

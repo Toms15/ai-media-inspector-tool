@@ -1,4 +1,5 @@
 import type { KeyboardEvent } from 'react';
+import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { groupTitle, rowId } from './image-groups.tsx';
 import { ImageDetails } from './image-details.tsx';
 import { useTexts } from './language.ts';
@@ -7,7 +8,6 @@ import { usePlace } from './navigation.ts';
 import type { ShownGroup } from './report-images.ts';
 import { Button } from './ui/button.tsx';
 import { Dialog, DialogContent } from './ui/dialog.tsx';
-import { ChevronIcon } from './ui/icons.tsx';
 
 interface ImageDialogProps {
   /** The group whose images it goes through, and the place in it of the one shown. Null when it is closed. */
@@ -62,10 +62,9 @@ export function ImageDialog({ opened, onGoTo, onClose }: ImageDialogProps) {
                 </span>
               </p>
               <span className="flex shrink-0 gap-2">
-                {([[-1, page.previousImage, 'rotate-90'], [1, page.nextImage, '-rotate-90']] as const).map(([step, name, turn]) => (
-                  // Not `disabled`, which would drop the focus of whoever reaches the first or last image.
-                  <Button key={step} size="sm" variant="outline" aria-label={name} title={name} aria-disabled={!images[position + step]} onClick={() => goBy(step)}>
-                    <ChevronIcon className={turn} />
+                {([[-1, page.previousImage, ChevronLeftIcon], [1, page.nextImage, ChevronRightIcon]] as const).map(([step, name, Icon]) => (
+                  <Button key={step} size="icon" variant="outline" aria-label={name} title={name} disabled={!images[position + step]} onClick={() => goBy(step)}>
+                    <Icon />
                   </Button>
                 ))}
               </span>

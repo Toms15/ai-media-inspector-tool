@@ -1,13 +1,13 @@
 import { memo, useId, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { cn } from 'cn';
+import { ChevronDownIcon } from 'lucide-react';
 import { imageReasons, type SectionId, type Texts } from '@imprinta/report';
 import { useTexts } from './language.ts';
 import type { ListedImage, ShownGroup } from './report-images.ts';
 import { StatusLabel } from './status-label.tsx';
 import { Thumbnail } from './thumbnail.tsx';
 import { Button } from './ui/button.tsx';
-import { classNames } from './ui/class-names.ts';
-import { ChevronIcon } from './ui/icons.tsx';
 
 /** The rows a group shows at first, and those that each request adds: a Scan of any size leaves the page short and light. */
 export const FIRST_ROWS = 5;
@@ -78,7 +78,7 @@ export function Group({ group, count, advice, isOpen, onToggle, children }: Grou
   const adviceId = useId();
   return (
     <section>
-      <div className={classNames('relative py-2.5 pr-12 pl-4 text-sm hover:bg-muted/60', isOpen && 'border-b bg-card')}>
+      <div className={cn('relative py-2.5 pr-12 pl-4 text-sm hover:bg-muted/60', isOpen && 'border-b bg-card')}>
         <h4 className="font-semibold">
           {/* The whole head can be clicked, but only the title names the button. */}
           <button
@@ -98,7 +98,7 @@ export function Group({ group, count, advice, isOpen, onToggle, children }: Grou
             ))}
           </div>
         )}
-        <ChevronIcon className={classNames('absolute top-3 right-4', isOpen && 'rotate-180')} />
+        <ChevronDownIcon className={cn('absolute top-3 right-4 size-4', isOpen && 'rotate-180')} />
       </div>
       {isOpen && children}
     </section>
@@ -180,7 +180,7 @@ function Row({ image, hasStatus, onOpen }: RowProps) {
         <span className="grid min-w-0 flex-1 gap-x-4 gap-y-1 sm:grid-cols-2 sm:items-center">
           {/* A file name is hostile input: isolated, and shown with the spaces it has. */}
           <span translate="no" className="min-w-0">
-            <span className="block font-medium wrap-anywhere whitespace-pre-wrap underline decoration-input underline-offset-3 group-hover/row:decoration-foreground">
+            <span className="block font-medium wrap-anywhere whitespace-pre-wrap underline decoration-control underline-offset-3 group-hover/row:decoration-foreground">
               <bdi>{name}</bdi>
             </span>
             {folder !== '' && (

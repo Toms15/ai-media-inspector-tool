@@ -1,10 +1,14 @@
 import { useRef, type ChangeEvent } from 'react';
+import { cn } from 'cn';
+import { FileIcon, FolderIcon, ScanSearchIcon } from 'lucide-react';
 import { listPicked } from './files.ts';
 import { useTexts } from './language.ts';
 import { Button } from './ui/button.tsx';
-import { classNames } from './ui/class-names.ts';
-import { FileIcon, FolderIcon } from './ui/icons.tsx';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from './ui/empty.tsx';
 import type { ListFiles } from './use-scan.ts';
+
+/** What will take the files that are being dragged over the page. */
+export const DROPPING = 'rounded-xl bg-muted/50 ring-3 ring-ring/50';
 
 interface ChooseFilesProps {
   readonly start: (list: ListFiles) => Promise<void>;
@@ -34,35 +38,45 @@ export function ChooseFiles({ start, isCompact, isDropping }: ChooseFilesProps) 
     void start(() => listing);
   };
 
-  const iconClass = isCompact ? 'max-sm:hidden' : '';
-  return (
-    <div
-      className={classNames(
-        'grid gap-3',
-        !isCompact && 'justify-items-center rounded-xl border border-dashed border-input bg-card px-4 py-8 text-center sm:py-12',
-        isDropping && 'rounded-xl bg-muted outline-2 outline-offset-2 outline-primary',
-      )}
-    >
-      <div className={classNames('flex flex-wrap items-center gap-2', !isCompact && 'justify-center')}>
-        {HAS_FOLDER_PICKER && (
-          <Button
-            variant={isCompact ? 'outline' : 'default'}
-            size={isCompact ? 'sm' : 'default'}
-            onClick={() => folder.current?.click()}
-          >
-            <FolderIcon className={iconClass} />
-            {page.chooseFolder}
-          </Button>
-        )}
-        <Button variant="outline" size={isCompact ? 'sm' : 'default'} onClick={() => files.current?.click()}>
-          <FileIcon className={iconClass} />
-          {page.chooseFiles}
+  const buttons = (
+    <>
+      {HAS_FOLDER_PICKER && (
+        <Button variant={isCompact ? 'outline' : 'default'} onClick={() => folder.current?.click()}>
+          <FolderIcon data-icon="inline-start" />
+          {page.chooseFolder}
         </Button>
-        <p className={classNames('text-sm text-muted-foreground', isCompact ? 'max-md:hidden' : 'basis-full')}>{page.dropHint}</p>
-      </div>
-      {!isCompact && <p className="max-w-prose text-sm text-muted-foreground">{page.uploadPrompt}</p>}
+      )}
+      <Button variant="outline" onClick={() => files.current?.click()}>
+        <FileIcon data-icon="inline-start" />
+        {page.chooseFiles}
+      </Button>
       <input ref={folder} type="file" webkitdirectory="" hidden onChange={onChange} />
       <input ref={files} type="file" multiple hidden onChange={onChange} />
-    </div>
+    </>
+  );
+  if (isCompact) {
+    return (
+      <div className={cn('flex flex-wrap items-center gap-2', isDropping && DROPPING)}>
+        {buttons}
+        <p className="text-sm text-muted-foreground max-md:hidden">{page.dropHint}</p>
+      </div>
+    );
+  }
+  return (
+    <Empty className={cn('border sm:py-12', isDropping && DROPPING)}>
+      {/* Before the buttons, so that it is read before any file is chosen. */}
+      <EmptyHeader>
+        <EmptyMedia>
+          <ScanSearchIcon />
+        </EmptyMedia>
+        <EmptyTitle>{page.intro}</EmptyTitle>
+        <EmptyDescription>{page.privacy}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent className="flex-row flex-wrap justify-center gap-2">{buttons}</EmptyContent>
+      <EmptyDescription className="grid max-w-md gap-2">
+        <p>{page.dropHint}</p>
+        <p>{page.uploadPrompt}</p>
+      </EmptyDescription>
+    </Empty>
   );
 }

@@ -1,34 +1,36 @@
-import type { ComponentProps } from 'react';
-import { classNames } from './class-names.ts';
+import { Button as ButtonPrimitive } from '@base-ui/react/button';
+import { cva, type VariantProps } from 'class-variance-authority';
+import { cn } from 'cn';
 
-const VARIANTS = {
-  default: 'border-transparent bg-primary text-primary-foreground hover:bg-primary/85',
-  outline: 'border-input bg-background hover:bg-muted',
-} as const;
+/*
+ * The Button of shadcn/ui (base-nova), with the variants and sizes in use.
+ * Changed: a long text wraps, and the button grows with it, for text at 200% on
+ * a phone; and a disabled button keeps the focus of whoever is on it, so its
+ * look follows `aria-disabled`.
+ */
 
-const SIZES = {
-  default: 'min-h-10 px-4',
-  sm: 'min-h-8 px-3',
-} as const;
+const buttonVariants = cva(
+  "group/button inline-flex max-w-full shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  {
+    variants: {
+      variant: {
+        default: 'bg-primary text-primary-foreground hover:bg-primary/80',
+        outline:
+          'border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50',
+        ghost: 'hover:bg-muted hover:text-foreground dark:hover:bg-muted/50',
+        link: 'text-primary underline-offset-4 hover:underline',
+      },
+      size: {
+        default: 'min-h-8 gap-1.5 px-2.5 py-1 has-data-[icon=inline-start]:pl-2',
+        sm: "min-h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 py-0.5 text-[0.8rem] has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
+        icon: 'size-8',
+        'icon-sm': 'size-7 rounded-[min(var(--radius-md),12px)]',
+      },
+    },
+    defaultVariants: { variant: 'default', size: 'default' },
+  },
+);
 
-interface ButtonProps extends ComponentProps<'button'> {
-  readonly variant?: keyof typeof VARIANTS;
-  readonly size?: keyof typeof SIZES;
-}
-
-/** A button that `aria-disabled` turns off, and not `disabled`, keeps the focus of whoever is on it. */
-export function Button({ variant = 'default', size = 'default', className, ...props }: ButtonProps) {
-  return (
-    <button
-      type="button"
-      className={classNames(
-        'inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border py-1 text-sm font-medium transition-colors',
-        'aria-disabled:cursor-default aria-disabled:border-dashed aria-disabled:border-input aria-disabled:bg-transparent aria-disabled:text-muted-foreground',
-        VARIANTS[variant],
-        SIZES[size],
-        className,
-      )}
-      {...props}
-    />
-  );
+export function Button({ className, variant, size, ...props }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+  return <ButtonPrimitive data-slot="button" focusableWhenDisabled className={cn(buttonVariants({ variant, size }), className)} {...props} />;
 }

@@ -36,7 +36,8 @@ A good test checks behaviour from the outside and survives a rewrite of the insi
 - The core makes no network request, prints nothing and holds no user-facing text.
 - `packages/report` holds the counts and texts the command and the page share, under the same `tsconfig.json` limits as the core.
 - File access and the terminal belong to `packages/cli`, the DOM to `packages/web`.
-- `packages/web` alone uses React, Tailwind 4 and components in the style of shadcn/ui on Base UI, as build-time dependencies. The components are our code: only those and the variants in use, and none that needs a looser CSP.
+- `packages/web` alone uses React, Tailwind 4 and shadcn/ui on Base UI, as build-time dependencies.
+- The page is made of shadcn/ui's components, taken from its registry (style `base-nova`) into `packages/web/src/ui`: only the parts and variants in use, with Lucide's icons and the neutral theme. A component of our own is allowed only when shadcn/ui has no equivalent, when the CSP refuses it (the CSP is never loosened), or when WCAG 2.1 AA or a behaviour already agreed needs it. The reason goes in the PR, and a comment in the component says what differs from the registry.
 - Code that ships never imports from `vendor/`: the submodule is for tests only. Its code is GPL, its corpus is MIT, and nothing from it is part of what we publish (ADR 0002).
 
 ## Reading image files

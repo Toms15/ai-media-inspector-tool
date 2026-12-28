@@ -1,6 +1,8 @@
+import { InfoIcon, XIcon } from 'lucide-react';
 import { keepHeight } from './keep-height.ts';
 import { useTexts } from './language.ts';
-import { CloseIcon } from './ui/icons.tsx';
+import { Alert, AlertAction, AlertDescription, AlertTitle } from './ui/alert.tsx';
+import { Button } from './ui/button.tsx';
 
 const keepNoticeHeight = keepHeight('--notice-height', uncoverFocused);
 
@@ -21,24 +23,21 @@ export function ScanNotice({ text, onSeeReport, onClose }: ScanNoticeProps) {
   return (
     <div role="status" className="pointer-events-none sticky bottom-0 z-40 flex justify-center px-4">
       {text !== null && (
-        <div ref={keepNoticeHeight} className="pb-4">
-          <div className="pointer-events-auto flex items-center gap-3 rounded-xl border border-input bg-popover py-2 pr-2 pl-4 text-sm text-popover-foreground shadow-lg">
-            <div className="flex flex-wrap gap-x-3">
-              <p>{text}</p>
-              <button type="button" onClick={onSeeReport} className="cursor-pointer rounded-sm font-medium underline underline-offset-3">
+        <div ref={keepNoticeHeight} className="w-full max-w-sm pb-4">
+          <Alert className="pointer-events-auto bg-popover text-popover-foreground shadow-lg">
+            <InfoIcon />
+            <AlertTitle>{text}</AlertTitle>
+            <AlertDescription>
+              <Button variant="link" size="sm" className="px-0 underline" onClick={onSeeReport}>
                 {page.seeReport}
-              </button>
-            </div>
-            <button
-              type="button"
-              aria-label={page.closeNotice}
-              title={page.closeNotice}
-              onClick={onClose}
-              className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-muted"
-            >
-              <CloseIcon />
-            </button>
-          </div>
+              </Button>
+            </AlertDescription>
+            <AlertAction>
+              <Button variant="ghost" size="icon-sm" aria-label={page.closeNotice} title={page.closeNotice} onClick={onClose}>
+                <XIcon />
+              </Button>
+            </AlertAction>
+          </Alert>
         </div>
       )}
     </div>
@@ -49,7 +48,7 @@ export function ScanNotice({ text, onSeeReport, onClose }: ScanNoticeProps) {
 function uncoverFocused(notice: HTMLElement): void {
   const focused = document.activeElement;
   // Not a whole section, which has the focus when it is opened.
-  if (!focused?.matches('main :is(a, button, input), footer a')) return;
+  if (!focused?.matches('main :is(a, button, input, [role=radio]), footer a')) return;
   const { top, bottom } = focused.getBoundingClientRect();
   const covered = notice.getBoundingClientRect();
   if (bottom > covered.top && top < covered.bottom) focused.scrollIntoView({ block: 'nearest' });

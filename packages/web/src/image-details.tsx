@@ -1,7 +1,7 @@
+import { cn } from 'cn';
 import type { DetectionResult } from '@imprinta/core';
 import { imageDetails, printable, type DetailRow } from '@imprinta/report';
 import { useTexts } from './language.ts';
-import { classNames } from './ui/class-names.ts';
 
 interface ImageDetailsProps {
   readonly path: string;
@@ -64,8 +64,8 @@ export function FileText({ text, isAddress }: { readonly text: string; readonly 
     <code
       dir="auto"
       translate="no"
-      className={classNames(
-        'block w-fit max-w-full rounded-sm border border-input px-1.5 py-0.5 text-xs/5 whitespace-pre-wrap',
+      className={cn(
+        'block w-fit max-w-full rounded-sm border border-control px-1.5 py-0.5 text-xs/5 whitespace-pre-wrap',
         isAddress && 'select-all',
       )}
     >

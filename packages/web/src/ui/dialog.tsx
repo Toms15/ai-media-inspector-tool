@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, type ComponentProps, type ReactNode } from 'react';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
+import { cn } from 'cn';
+import { XIcon } from 'lucide-react';
 import { useTexts } from '../language.ts';
 import { Button } from './button.tsx';
-import { classNames } from './class-names.ts';
-import { CloseIcon } from './icons.tsx';
 
 export const Dialog = DialogPrimitive.Root;
 
@@ -36,7 +36,7 @@ export function DialogContent({ title, bar, contentKey, finalFocus, onKeyDown, c
         initialFocus={(): HTMLElement | null => document.getElementById(TITLE_ID)}
         finalFocus={finalFocus}
         onKeyDown={onKeyDown}
-        className={classNames(
+        className={cn(
           'fixed left-1/2 z-50 max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-[52rem] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-xl border bg-popover text-sm text-popover-foreground shadow-lg outline-none',
           bar ? 'top-2' : 'top-1/2 -translate-y-1/2',
         )}
@@ -47,7 +47,7 @@ export function DialogContent({ title, bar, contentKey, finalFocus, onKeyDown, c
               {title}
             </DialogPrimitive.Title>
             <DialogPrimitive.Close render={<Button variant="outline" size="sm" />}>
-              <CloseIcon />
+              <XIcon data-icon="inline-start" />
               {texts.page.close}
             </DialogPrimitive.Close>
           </div>

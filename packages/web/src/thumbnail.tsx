@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { FileIcon } from 'lucide-react';
 import type { Dimensions } from '@imprinta/core';
 import { mayHaveThumbnail, Thumbnails } from '@imprinta/report';
 import type { ListedImage } from './report-images.ts';
-import { FileIcon } from './ui/icons.tsx';
 
 /** Of a thumbnail, in pixels: twice its size on the page, for sharp screens. */
 const WIDTH = 128;
@@ -95,7 +95,7 @@ export function Thumbnail({ image: { name, open, result } }: ThumbnailProps) {
     <span ref={box} aria-hidden="true" className="flex h-12 w-16 shrink-0 overflow-hidden rounded-md border bg-muted">
       {isMissing ? (
         <span className="m-auto grid justify-items-center gap-0.5 text-[0.625rem] leading-none font-semibold text-muted-foreground">
-          <FileIcon />
+          <FileIcon className="size-4" />
           {/* A name is hostile input: only what looks like an extension. */}
           {/\.([a-z0-9]{1,5})$/i.exec(name)?.[1]?.toUpperCase()}
         </span>

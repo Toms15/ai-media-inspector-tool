@@ -8,7 +8,7 @@ import type { FocusEvent } from 'react';
  */
 export function uncoverFocus({ currentTarget, target, relatedTarget }: FocusEvent<HTMLElement>): void {
   // The focus of an open dialog comes here too, through React.
-  if (!currentTarget.contains(target) || !target.matches(':is(a, button, input):focus-visible')) return;
+  if (!currentTarget.contains(target) || !target.matches(':is(a, button, input, [role=radio]):focus-visible')) return;
   const { top, bottom } = target.getBoundingClientRect();
   // From nowhere, it may only be the window that has the focus again: a page scrolled away from the control stays there.
   if (!relatedTarget && (bottom < 0 || top > window.innerHeight)) return;
