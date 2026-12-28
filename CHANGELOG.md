@@ -12,7 +12,7 @@ Not on npm or on the web page yet.
 
 - **The version on the web page,** next to the title. ([#121](https://github.com/Toms15/imprinta-tool/pull/121))
 - **A menu on the web page,** in a header that stays at the top: "Scan", "Declare AI" and "How it works", each with its own address. Changing section loses nothing, and if a scan ends while you are in another one, a notice says so. Files dropped on "How it works" are scanned too. ([#125](https://github.com/Toms15/imprinta-tool/pull/125))
-- **"Declare AI" on the web page,** a section to declare that one image was generated or edited with AI, without a scan: choose the image, say what you declare, download the marked copy. The rules are those of the details of an image, which stay. ([#PRNUM](https://github.com/Toms15/imprinta-tool/pull/PRNUM))
+- **"Declare AI" on the web page,** a section to declare that one image was generated or edited with AI, without a scan: choose the image, say what you declare, download the marked copy. The rules are those of the details of an image, which stay. ([#126](https://github.com/Toms15/imprinta-tool/pull/126))
 
 ### Changed
 
