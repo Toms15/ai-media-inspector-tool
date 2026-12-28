@@ -113,7 +113,7 @@ test.each([
 const TOO_MANY_DECLARATIONS = '<x:a xmlns:p="u:p"/>'.repeat(1025);
 const LONG_URI = `<x:a xmlns:p="${'u'.repeat(1025)}"/>`;
 
-// The same one as the plugin, whose parser reads 512 bytes at a time.
+// The same one as the plugin, but a long namespace URI is reported only when nothing else is wrong.
 test.each([
   ['bytes that are not UTF-8, then too many declarations', `\xff${TOO_MANY_DECLARATIONS}`, 'over_limit'],
   ['too many declarations, then bytes that are not UTF-8', `${TOO_MANY_DECLARATIONS}\xff`, 'over_limit'],
@@ -128,9 +128,8 @@ test.each([
   ['a long namespace URI alone', LONG_URI, 'over_limit'],
   ['a long namespace URI and an undeclared prefix in one tag', LONG_URI.replace('/>', ' q:b=""/>'), 'damaged_xmp'],
   ['a long namespace URI, then malformed XML', `${LONG_URI}</x:b>`, 'damaged_xmp'],
-  ['a long namespace URI, then malformed XML over 512 bytes later', `${LONG_URI}${' '.repeat(513)}</x:b>`, 'over_limit'],
-  ['a long namespace URI, then a bad reference over 512 bytes later', `${LONG_URI}${' '.repeat(513)}&bad;`, 'damaged_xmp'],
-])('of two faults in an XMP packet, the first is reported: %s', async (_faults, content, reason, start = '') => {
+  ['a long namespace URI, then a bad reference', `${LONG_URI}&bad;`, 'damaged_xmp'],
+])('of several faults in an XMP packet, one is reported: %s', async (_faults, content, reason, start = '') => {
   expect((await detect(jpegWithXmp(start + packet('', content)))).error_reason).toBe(reason);
 });
 

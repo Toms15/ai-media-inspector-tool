@@ -61,7 +61,7 @@ export class XmlNamespaces {
     this.#bindings.set('xml', [this.#namespace(XML)]);
   }
 
-  /** Whether a URI declared so far is over its cap. Left to the caller, since a fault in the same tag comes before it. */
+  /** Whether a URI declared so far is over its cap. Left to the caller, since any other fault is reported instead. */
   get hasLongUri(): boolean {
     return this.#hasLongUri;
   }

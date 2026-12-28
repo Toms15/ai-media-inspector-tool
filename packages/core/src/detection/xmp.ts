@@ -5,7 +5,7 @@ import { MAX_LABELS, readXmpLabel } from './aigc-label.ts';
 import { Damage } from './damage.ts';
 import { MAX_FIELD_LENGTH } from './generation-parameters.ts';
 import { checkNameLength, XmlNamespaces, type Element, type ExpandedName } from './xml-namespaces.ts';
-import { checkMarkup, checkReferencesAfter } from './xmp-markup.ts';
+import { checkMarkup } from './xmp-markup.ts';
 
 /** Largest XMP packet parsed, in bytes, Extended XMP included. */
 export const MAX_XMP_LENGTH = 4 * 1024 * 1024;
@@ -15,12 +15,6 @@ export const MAX_XMP_LENGTH = 4 * 1024 * 1024;
  * uses.
  */
 const MAX_DEPTH = 256;
-
-/**
- * libxml reads a packet 4 bytes first and then this many at a time, and reports
- * a fault as soon as it has read it.
- */
-const READ_LENGTH = 512;
 
 /** Most values kept per property. */
 const MAX_VALUES = 32;
@@ -157,22 +151,8 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
   let open: OpenProperty[] = [];
   /** The depth of the property element that is open. */
   let openDepth = 0;
-  /**
-   * The first tag that declares a namespace URI over its cap: where it ends, and
-   * up to where the plugin reports a fault instead.
-   */
-  let longUri: { readonly tagEnd: number; readonly faultsEnd: number } | null = null;
-
-  /** Refuses the packet for a long URI, once `at` is past the faults the plugin reports instead. */
-  const checkLongUri = (at: number): void => {
-    if (longUri === null || at <= longUri.faultsEnd) return;
-    // The plugin has looked for these in the whole packet before it reads any URI.
-    checkReferencesAfter(xml, longUri.tagEnd);
-    throw new Damage('over_limit');
-  };
 
   parser.on('error', () => {
-    checkLongUri(parser.position);
     throw new Damage('damaged_xmp');
   });
   parser.on('doctype', () => {
@@ -180,19 +160,16 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
   });
 
   parser.on('processinginstruction', ({ target }) => {
-    checkLongUri(parser.position);
     // Namespaces in XML allows no colon in this name.
     if (target.includes(':')) throw new Damage('damaged_xmp');
     checkNameLength(target);
   });
 
   parser.on('opentag', ({ name, attributes: written }) => {
-    checkLongUri(parser.position);
     depth++;
     if (depth > MAX_DEPTH || (parser.xmlDecl.version ?? '1.0') !== '1.0') throw new Damage('damaged_xmp');
 
     const tag = namespaces.open(name, written);
-    if (namespaces.hasLongUri) longUri ??= { tagEnd: parser.position, faultsEnd: endOfRead(xml, parser.position) };
 
     if (open.length > 0) {
       if (tag.uri === RDF && tag.local === 'li') {
@@ -241,18 +218,10 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
     depth--;
   });
 
-  parser.write(xml);
-  // What is missing at the end, the plugin finds last.
-  checkLongUri(Infinity);
-  parser.close();
+  parser.write(xml).close();
+  // Last, as any other fault is reported instead.
+  if (namespaces.hasLongUri) throw new Damage('over_limit');
   return facts;
-}
-
-/** Where the plugin's parser has read up to when it meets the end of a tag, at `offset`. */
-function endOfRead(xml: string, offset: number): number {
-  const bytes = new TextEncoder().encode(xml.slice(0, offset)).length;
-  const more = (READ_LENGTH - ((bytes - 4) % READ_LENGTH)) % READ_LENGTH;
-  return offset + cutUtf8(xml.slice(offset, offset + more), more).length;
 }
 
 /**

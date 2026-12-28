@@ -37,25 +37,20 @@ const REFERENCE = /&(?:amp|lt|gt|quot|apos|#x0*([0-9a-fA-F]{1,6})|#0*([0-9]{1,7}
  */
 export function checkMarkup(xml: string, isBytes = false): void {
   try {
-    readMarkup(xml, 0, isBytes, false);
+    readMarkup(xml, isBytes, false);
   } catch (error) {
     // Only now, as a packet can hold a million references and the parser checks them all.
-    if (error instanceof Damage && error.reason === 'over_limit') readMarkup(xml, 0, isBytes, true);
+    if (error instanceof Damage && error.reason === 'over_limit') readMarkup(xml, isBytes, true);
     throw error;
   }
 }
 
-/** Refuses a bad reference after the markup that ends at `from`, in a packet that `checkMarkup` has passed. */
-export function checkReferencesAfter(xml: string, from: number): void {
-  if (xml.includes('&', from)) readMarkup(xml, from, false, true);
-}
-
-function readMarkup(xml: string, from: number, isBytes: boolean, withReferences: boolean): void {
+function readMarkup(xml: string, isBytes: boolean, withReferences: boolean): void {
   let declarations = 0;
   let reserved = 0;
   let isNameBad = false;
 
-  let end = from;
+  let end = 0;
   while (true) {
     const at = xml.indexOf('<', end);
     if (withReferences) checkReferences(xml, end, at === -1 ? xml.length : at);
