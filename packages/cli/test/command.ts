@@ -46,7 +46,8 @@ export function imprinta(
 ): Promise<Run> {
   return new Promise((resolve) => {
     // FORCE_COLOR must change nothing: the output goes to a pipe, unless a test pretends it is a terminal.
-    const options = { cwd, env: { ...process.env, FORCE_COLOR: '1', ...locale } };
+    // Without NO_COLOR, or Node warns on stderr that it ignores it.
+    const options = { cwd, env: { ...process.env, FORCE_COLOR: '1', NO_COLOR: undefined, ...locale } };
     const code = atFirstLine === '' ? preload : runAtFirstLine(atFirstLine);
     const nodeArgs = code === '' ? [] : ['--import', `data:text/javascript,${encodeURIComponent(code)}`];
     const child = execFile(process.execPath, [...nodeArgs, cli, ...args], options, (_error, stdout, stderr) =>
