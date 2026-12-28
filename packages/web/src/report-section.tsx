@@ -1,4 +1,5 @@
 import { useId, type RefObject } from 'react';
+import { DownloadIcon, InfoIcon } from 'lucide-react';
 import { RULES_VERSION } from '@imprinta/core';
 import { DETECTED_STATUSES, type Counts } from '@imprinta/report';
 import { downloadCsv } from './download.ts';
@@ -6,8 +7,8 @@ import { useTexts } from './language.ts';
 import { ReportView } from './report-view.tsx';
 import { StatusBar } from './status-bar.tsx';
 import { StatusLabel } from './status-label.tsx';
+import { Alert, AlertTitle } from './ui/alert.tsx';
 import { Button } from './ui/button.tsx';
-import { DownloadIcon } from './ui/icons.tsx';
 import type { Report } from './use-scan.ts';
 
 interface ReportSectionProps {
@@ -37,22 +38,25 @@ export function ReportSection({ report, isRunning, heading }: ReportSectionProps
             aria-describedby={`${id}csv`}
             onClick={() => downloadCsv(texts, images, isPartial ? page.partialCsvFile : page.csvFile)}
           >
-            <DownloadIcon />
+            <DownloadIcon data-icon="inline-start" />
             {page.downloadCsv}
           </Button>
         )}
       </div>
 
       {(isPartial || isEmpty || unreadableFolders > 0) && (
-        <div className="grid gap-1.5 rounded-lg border bg-card px-3 py-2 text-sm font-medium">
-          {isPartial && <p>{texts.partialReport}</p>}
-          {isEmpty && <p>{texts.noImages}</p>}
-          {unreadableFolders > 0 && (
-            <p>
-              {texts.foldersNotRead}: {texts.number(unreadableFolders)}
-            </p>
-          )}
-        </div>
+        <Alert>
+          <InfoIcon />
+          <AlertTitle className="grid gap-1.5">
+            {isPartial && <p>{texts.partialReport}</p>}
+            {isEmpty && <p>{texts.noImages}</p>}
+            {unreadableFolders > 0 && (
+              <p>
+                {texts.foldersNotRead}: {texts.number(unreadableFolders)}
+              </p>
+            )}
+          </AlertTitle>
+        </Alert>
       )}
 
       {isRunning && <CountsSoFar counts={counts} />}

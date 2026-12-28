@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
 import { flushSync } from 'react-dom';
+import { cn } from 'cn';
+import { CircleAlertIcon, DownloadIcon, ImageIcon, InfoIcon } from 'lucide-react';
 import { imageReasons, printable } from '@imprinta/report';
+import { DROPPING } from './choose-files.tsx';
 import { DeclarationFields, useDeclarationForm, type DeclarationForm } from './declaration-fields.tsx';
 import { chosenFile } from './files.ts';
 import { FileText } from './image-details.tsx';
 import { useTexts } from './language.ts';
 import { Message, Outcome, Refusal } from './marking-outcome.tsx';
-import { StatusLabel } from './status-label.tsx';
+import { StatusBadge } from './status-label.tsx';
 import { Thumbnail } from './thumbnail.tsx';
+import { Badge } from './ui/badge.tsx';
 import { Button } from './ui/button.tsx';
-import { classNames } from './ui/class-names.ts';
-import { DownloadIcon, FileIcon } from './ui/icons.tsx';
+import { Card, CardContent, CardHeader, CardTitle } from './ui/card.tsx';
+import { Empty, EmptyContent, EmptyDescription, EmptyMedia } from './ui/empty.tsx';
+import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from './ui/item.tsx';
 import type { ChosenImage, useChosenImage } from './use-chosen-image.ts';
 import { useMarking } from './use-marking.ts';
 
@@ -47,9 +52,9 @@ export function DeclareSection({ chosen, isDropping }: DeclareSectionProps) {
   const cannot = image?.obstacle === 'declared' ? words.already : image?.obstacle && declare.cannot;
   return (
     <div onClickCapture={onClick} onKeyDownCapture={onKeyDown} onChangeCapture={forgetWrongDrops} className="grid grid-cols-[minmax(0,1fr)] gap-4">
-      <p>{words.lead}</p>
+      <p className="text-muted-foreground">{words.lead}</p>
       {/* Both always there, so that they are announced: empty, the first takes no room, but is not hidden. The second is in sight in the steps. */}
-      <div role="status" className="text-sm font-medium empty:absolute">
+      <div role="status" className="empty:absolute">
         {wrongDrops > 0 && <WrongDrop key={wrongDrops} />}
       </div>
       <p role="status" className="sr-only">
@@ -57,7 +62,7 @@ export function DeclareSection({ chosen, isDropping }: DeclareSectionProps) {
         {image && [image.name, texts.statuses[image.result.status], cannot].filter(Boolean).join('. ')}
       </p>
       {/* Without a marker, WebKit calls it a list only if told so. */}
-      <ol role="list" className={classNames('divide-y rounded-xl border', isDropping && 'bg-muted outline-2 outline-offset-2 outline-primary')}>
+      <ol role="list" className={cn('grid grid-cols-[minmax(0,1fr)] gap-4', isDropping && DROPPING)}>
         {image ? (
           // What was entered is about one image: it does not follow to another.
           <ImageSteps key={image.id} image={image} onAnother={startAgain} />
@@ -93,12 +98,16 @@ export function DeclareSection({ chosen, isDropping }: DeclareSectionProps) {
 
 function WrongDrop() {
   const { declareSection } = useTexts().page;
-  const text = useRef<HTMLParagraphElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   // The steps can be longer than the window.
   useEffect(() => {
-    text.current?.scrollIntoView({ block: 'nearest' });
+    box.current?.scrollIntoView({ block: 'nearest' });
   }, []);
-  return <p ref={text}>{declareSection.oneOnly}</p>;
+  return (
+    <div ref={box}>
+      <Message icon={CircleAlertIcon} heading={declareSection.oneOnly} />
+    </div>
+  );
 }
 
 interface ChooseImageProps {
@@ -112,14 +121,17 @@ interface ChooseImageProps {
 function ChooseImage({ onChoose, isReading, button }: ChooseImageProps) {
   const { declareSection: words } = useTexts().page;
   return (
-    <div className="grid justify-items-center gap-3 rounded-xl border border-dashed border-input bg-card px-4 py-8 text-center max-[16rem]:px-0">
-      {/* On a phone with the text at 200% there is only room for its words. */}
-      <Button ref={button} className="max-[16rem]:px-2" onClick={onChoose}>
-        <FileIcon className="max-[16rem]:hidden" />
-        {words.choose}
-      </Button>
-      <p className="max-w-prose text-sm text-muted-foreground">{isReading ? words.reading : words.dropHint}</p>
-    </div>
+    <Empty className="border max-[16rem]:px-0">
+      <EmptyMedia className="mb-0">
+        <ImageIcon />
+      </EmptyMedia>
+      <EmptyContent>
+        <Button ref={button} onClick={onChoose}>
+          {words.choose}
+        </Button>
+      </EmptyContent>
+      <EmptyDescription className="max-w-sm">{isReading ? words.reading : words.dropHint}</EmptyDescription>
+    </Empty>
   );
 }
 
@@ -152,38 +164,42 @@ function ImageSteps({ image, onAnother }: { readonly image: ChosenImage; readonl
   return (
     <>
       <Step number={1} title={words.steps.image}>
-        <div className="flex flex-wrap items-start gap-3">
-          <Thumbnail image={image} />
+        <Item>
+          <ItemMedia>
+            <Thumbnail image={image} />
+          </ItemMedia>
           <ImageFound image={image} />
           {!isDone && (
-            <Button size="sm" variant="outline" className="max-sm:mt-1" onClick={onAnother}>
-              {words.another}
-            </Button>
+            <ItemActions className="sm:self-start">
+              <Button size="sm" variant="outline" onClick={onAnother}>
+                {words.another}
+              </Button>
+            </ItemActions>
           )}
-        </div>
+        </Item>
       </Step>
       <Step number={2} title={words.steps.declaration} isOpen={!isDeclared}>
         {obstacle !== null ? (
-          <div className="rounded-xl border bg-card px-4 py-3 text-sm">
-            {obstacle === 'declared' ? (
-              <Message heading={words.already}>
-                <p>{words.alreadyNothing}</p>
-              </Message>
-            ) : (
-              <Refusal heading={declare.cannot} refused={obstacle} />
-            )}
-          </div>
+          obstacle === 'declared' ? (
+            <Message icon={InfoIcon} heading={words.already}>
+              <p>{words.alreadyNothing}</p>
+            </Message>
+          ) : (
+            <Refusal heading={declare.cannot} refused={obstacle} />
+          )
         ) : isDeclared ? (
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <Item>
             <Declared form={form} />
             {!isDone && (
-              <Button size="sm" variant="outline" aria-disabled={isWorking} onClick={onChange}>
-                {words.change}
-              </Button>
+              <ItemActions>
+                <Button size="sm" variant="outline" disabled={isWorking} onClick={onChange}>
+                  {words.change}
+                </Button>
+              </ItemActions>
             )}
-          </div>
+          </Item>
         ) : (
-          <form noValidate onSubmit={onSubmit} className="grid grid-cols-[minmax(0,1fr)] justify-items-start gap-4">
+          <form noValidate onSubmit={onSubmit} className="grid grid-cols-[minmax(0,1fr)] justify-items-start gap-5">
             <DeclarationFields form={form} />
             <Button type="submit" className="max-sm:w-full">
               {words.next}
@@ -193,7 +209,7 @@ function ImageSteps({ image, onAnother }: { readonly image: ChosenImage; readonl
       </Step>
       <Step number={3} title={words.steps.copy} isOpen={isDeclared}>
         {isDeclared && (
-          <div className="grid grid-cols-[minmax(0,1fr)] justify-items-start gap-3 text-sm wrap-anywhere">
+          <div className="grid grid-cols-[minmax(0,1fr)] justify-items-start gap-3 wrap-anywhere">
             {isDone ? (
               <>
                 <FocusedOnce>
@@ -207,12 +223,12 @@ function ImageSteps({ image, onAnother }: { readonly image: ChosenImage; readonl
               <>
                 <p>{words.notChecked}</p>
                 <FileText text={printable(copy)} isAddress={false} />
-                <Button aria-disabled={isWorking} onClick={onDownload} className="max-sm:w-full">
-                  <DownloadIcon />
+                <Button disabled={isWorking} onClick={onDownload} className="max-sm:w-full">
+                  <DownloadIcon data-icon="inline-start" />
                   {declare.submit}
                 </Button>
                 {/* Always there, so that what comes of it is announced: empty, it takes no room, but is not hidden. */}
-                <div role="status" className="empty:absolute">
+                <div role="status" className="justify-self-stretch empty:absolute">
                   {isWorking ? <p>{declare.working}</p> : state && <Outcome outcome={state} copy={copy} downloading={words.downloading} />}
                 </div>
               </>
@@ -229,20 +245,16 @@ function ImageFound({ image: { name, result } }: { readonly image: ChosenImage }
   const texts = useTexts();
   const meaning = texts.details.statusMeanings[result.status];
   return (
-    <div className="grid min-w-0 flex-1 basis-32 gap-1 text-sm">
+    <ItemContent className="min-w-0 basis-40">
       {/* A file name is hostile input: isolated, and shown with the spaces it has. */}
-      <p translate="no" className="font-medium wrap-anywhere whitespace-pre-wrap">
+      <ItemTitle translate="no" className="wrap-anywhere whitespace-pre-wrap">
         <bdi>{name}</bdi>
-      </p>
-      <div>
-        <StatusLabel status={result.status} />
-        {[...imageReasons(texts, result), ...(meaning === null ? [] : [meaning])].map((text) => (
-          <p key={text} className="text-xs text-muted-foreground">
-            {text}
-          </p>
-        ))}
-      </div>
-    </div>
+      </ItemTitle>
+      <StatusBadge status={result.status} />
+      {[...imageReasons(texts, result), ...(meaning === null ? [] : [meaning])].map((text) => (
+        <ItemDescription key={text}>{text}</ItemDescription>
+      ))}
+    </ItemContent>
   );
 }
 
@@ -250,14 +262,16 @@ function ImageFound({ image: { name, result } }: { readonly image: ChosenImage }
 function Declared({ form: { origin, aiSystem } }: { readonly form: DeclarationForm }) {
   const { declareSection } = useTexts().page;
   return (
-    <p className="min-w-0 text-sm wrap-anywhere">
-      {origin !== null && <StatusLabel status={origin} />} ·{' '}
+    <ItemContent className="min-w-0 basis-40 wrap-anywhere">
+      {origin !== null && <StatusBadge status={origin} />}
       {aiSystem === '' ? (
-        <span className="text-muted-foreground">{declareSection.noAiSystem}</span>
+        <ItemDescription>{declareSection.noAiSystem}</ItemDescription>
       ) : (
-        <bdi translate="no">{printable(aiSystem)}</bdi>
+        <ItemTitle translate="no">
+          <bdi>{printable(aiSystem)}</bdi>
+        </ItemTitle>
       )}
-    </p>
+    </ItemContent>
   );
 }
 
@@ -275,14 +289,20 @@ function Step({ number, title, isOpen = false, children }: StepProps) {
     if (isOpen && number > 1) takeFocus(heading.current);
   }, [isOpen, number]);
   return (
-    <li aria-current={isOpen ? 'step' : undefined} className="grid grid-cols-[minmax(0,1fr)] gap-3 px-4 py-3 max-[16rem]:px-2">
-      <h3 ref={heading} tabIndex={-1} className={classNames('flex w-fit max-w-full items-center gap-2', isOpen ? 'font-semibold' : 'text-muted-foreground')}>
-        <span className={classNames('flex size-6 shrink-0 items-center justify-center rounded-full border text-xs tabular-nums', isOpen ? 'border-foreground' : 'border-input')}>
-          {number}
-        </span>{' '}
-        <span className="min-w-0 wrap-anywhere">{title}</span>
-      </h3>
-      {children && <div className="sm:pl-8">{children}</div>}
+    <li aria-current={isOpen ? 'step' : undefined}>
+      <Card className="max-[16rem]:[--card-spacing:--spacing(2)]">
+        <CardHeader>
+          <CardTitle className={isOpen ? undefined : 'text-muted-foreground'}>
+            <h3 ref={heading} tabIndex={-1} className="flex w-fit max-w-full items-center gap-2 rounded-sm">
+              <Badge variant={isOpen ? 'default' : 'outline'} className="size-6 shrink-0 px-0 tabular-nums">
+                {number}
+              </Badge>{' '}
+              <span className="min-w-0 wrap-anywhere">{title}</span>
+            </h3>
+          </CardTitle>
+        </CardHeader>
+        {children && <CardContent>{children}</CardContent>}
+      </Card>
     </li>
   );
 }
@@ -292,7 +312,7 @@ function FocusedOnce({ children }: { readonly children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => takeFocus(box.current), []);
   return (
-    <div ref={box} tabIndex={-1} className="rounded-sm">
+    <div ref={box} tabIndex={-1} className="w-full rounded-lg">
       {children}
     </div>
   );

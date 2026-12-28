@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
+import { MonitorIcon, MoonIcon, SunIcon } from 'lucide-react';
 import { useTexts } from './language.ts';
 import { usePlace, type SectionName } from './navigation.ts';
 import { chooseTheme, THEMES, useTheme } from './theme.ts';
+import { Button } from './ui/button.tsx';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from './ui/dropdown-menu.tsx';
-import { MoonIcon, ScreenIcon, SunIcon } from './ui/icons.tsx';
 
-const ICONS = { system: ScreenIcon, light: SunIcon, dark: MoonIcon } as const;
+const ICONS = { system: MonitorIcon, light: SunIcon, dark: MoonIcon } as const;
 
 /** A button with the icon of the present theme, and the menu it opens. */
 export function ThemeMenu() {
@@ -23,7 +24,9 @@ export function ThemeMenu() {
       <DropdownMenuTrigger
         aria-label={name}
         title={name}
-        className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-input bg-background hover:bg-muted"
+        // Held down on an item, it would open the menu again.
+        onKeyDownCapture={ignoreHeldEnter}
+        render={<Button variant="outline" size="icon" />}
       >
         <PresentIcon />
       </DropdownMenuTrigger>
@@ -31,12 +34,8 @@ export function ThemeMenu() {
         <DropdownMenuRadioGroup
           value={theme}
           onValueChange={chooseTheme}
-          onKeyDownCapture={(event) => {
-            // Held down since the button, it would choose the first theme.
-            if (event.key !== 'Enter' || !event.repeat) return;
-            event.preventDefault();
-            event.stopPropagation();
-          }}
+          // Held down since the button, it would choose the first theme.
+          onKeyDownCapture={ignoreHeldEnter}
         >
           {THEMES.map((value) => {
             const Icon = ICONS[value];
@@ -51,4 +50,11 @@ export function ThemeMenu() {
       </DropdownMenuContent>
     </DropdownMenu>
   );
+}
+
+/** Of a key held down only the first press counts: the menu opens or closes under it, and the rest would go to what comes next. */
+function ignoreHeldEnter(event: KeyboardEvent): void {
+  if (event.key !== 'Enter' || !event.repeat) return;
+  event.preventDefault();
+  event.stopPropagation();
 }

@@ -21,6 +21,7 @@ Not on npm or on the web page yet.
 - **On the web page, the browser's Back button closes the details of an image** and leaves you at the same place in the Report. ([#125](https://github.com/Toms15/imprinta-tool/pull/125))
 - **On the web page, one button changes the language:** `IT` or `EN`, in place of the list. ([#125](https://github.com/Toms15/imprinta-tool/pull/125))
 - **"Declare AI" in the Report of the web page is now "AI already declared"** (in Italian "IA già dichiarata", it was "Dichiarano IA"). The command, the JSON and the CSV do not change. ([#125](https://github.com/Toms15/imprinta-tool/pull/125))
+- **A new look for the web page,** with the components of [shadcn/ui](https://ui.shadcn.com): the menu, the choice of files, the progress and the messages, "Declare AI" and "How it works". The Report has the new colours and buttons. If your device asks for less motion, nothing on the page moves. ([#129](https://github.com/Toms15/imprinta-tool/pull/129))
 
 ### Fixed
 

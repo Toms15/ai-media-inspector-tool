@@ -78,7 +78,7 @@ export function App() {
   return (
     <TextsContext value={texts}>
       <PageHeader language={language} onLanguage={setLanguage} isScanning={isScanning} />
-      <div onFocus={uncoverFocus} className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-4 px-4 pt-4 pb-12 sm:px-6">
+      <div onFocus={uncoverFocus} className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-8 px-4 pt-4 pb-12 sm:px-6">
         <main>
           <PageSection name="scan" isTitleHidden className={report ? 'grid gap-4' : `grid gap-4 ${NARROW}`}>
             {/*
@@ -87,13 +87,6 @@ export function App() {
               two containers stay, so what a Scan adds to them is hidden too.
             */}
             <div className="grid gap-4">
-              {!report && (
-                // Before the buttons, so that it is read before any file is chosen.
-                <div className="grid gap-1.5">
-                  <p>{page.intro}</p>
-                  <p className="text-sm">{page.privacy}</p>
-                </div>
-              )}
               {running ? (
                 <ScanProgress running={running} onCancel={cancel} cancelButton={cancelButton} />
               ) : (
@@ -122,7 +115,7 @@ export function App() {
           {(isDeclaring || (report && section === 'scan')) && <p>{page.privacy}</p>}
           <p>
             {/* In a new tab, because leaving this one loses the Report. */}
-            <a href="THIRD-PARTY-NOTICES.txt" target="_blank" rel="noopener" className="underline underline-offset-3 hover:text-foreground">
+            <a href="THIRD-PARTY-NOTICES.txt" target="_blank" rel="noopener" className="underline underline-offset-4 hover:text-primary">
               {page.thirdPartyLicences}
             </a>
           </p>

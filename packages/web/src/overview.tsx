@@ -1,11 +1,11 @@
 import { useId, useState, type ReactNode } from 'react';
+import { cn } from 'cn';
+import { ChevronDownIcon } from 'lucide-react';
 import { DETECTED_STATUSES, toolsByImages, type Counts, type ProvenanceCombination } from '@imprinta/report';
 import { provenanceName, type Filters, type ProvenanceChoice } from './filters.ts';
 import { useTexts } from './language.ts';
 import { StatusBar } from './status-bar.tsx';
 import { StatusLabel } from './status-label.tsx';
-import { classNames } from './ui/class-names.ts';
-import { ChevronIcon } from './ui/icons.tsx';
 
 interface OverviewProps {
   readonly counts: Counts;
@@ -41,7 +41,7 @@ export function Overview({ counts, total, filters, onChange }: OverviewProps) {
             className="flex w-full cursor-pointer items-center justify-between gap-2 text-left after:absolute after:inset-0"
           >
             {page.allImagesData(number(total))}
-            <ChevronIcon className={isOpen ? 'rotate-180' : ''} />
+            <ChevronDownIcon className={cn('size-4 shrink-0', isOpen && 'rotate-180')} />
           </button>
         </h3>
         {!isOpen && (
@@ -105,7 +105,7 @@ function FigureButton({ isOn, images, onClick, children }: FigureButtonProps) {
       type="button"
       aria-pressed={isOn}
       onClick={onClick}
-      className={classNames(
+      className={cn(
         'flex min-h-8 cursor-pointer items-center justify-between gap-3 rounded-md px-2 text-left text-sm hover:bg-muted',
         PRESSED,
         images === 0 && 'text-muted-foreground',
@@ -139,7 +139,7 @@ function Provenance({ counts, total, chosen, onChoose }: ProvenanceProps) {
           aria-label={`${provenanceName(texts, combination)}: ${images}`}
           title={provenanceName(texts, combination)}
           onClick={() => onChoose(combination)}
-          className={classNames('h-10 w-full cursor-pointer rounded-md border bg-background tabular-nums hover:border-input', PRESSED)}
+          className={cn('h-10 w-full cursor-pointer rounded-md border bg-background tabular-nums hover:border-control', PRESSED)}
         >
           {images}
         </button>
@@ -163,12 +163,12 @@ function Provenance({ counts, total, chosen, onChoose }: ProvenanceProps) {
         </thead>
         <tbody>
           <tr>
-            <th scope="row" className={classNames(head, 'text-left')}>C2PA: {page.yes}</th>
+            <th scope="row" className={cn(head, 'text-left')}>C2PA: {page.yes}</th>
             {cell('iptc_and_c2pa')}
             {cell('c2pa_only')}
           </tr>
           <tr>
-            <th scope="row" className={classNames(head, 'text-left')}>C2PA: {page.no}</th>
+            <th scope="row" className={cn(head, 'text-left')}>C2PA: {page.no}</th>
             {cell('iptc_only')}
             {cell('neither')}
           </tr>
@@ -207,7 +207,7 @@ function Tools({ counts, chosen, onChoose }: ToolsProps) {
       role="list"
       translate="no"
       // Down the first column and then the second, as they are read out.
-      className={classNames('-mx-2 grid gap-x-3', isLong && 'grid-flow-col grid-cols-2')}
+      className={cn('-mx-2 grid gap-x-3', isLong && 'grid-flow-col grid-cols-2')}
       style={isLong ? { gridTemplateRows: `repeat(${Math.ceil(tools.length / 2)}, auto)` } : undefined}
     >
       {tools.map(([tool, images]) => (
@@ -216,7 +216,7 @@ function Tools({ counts, chosen, onChoose }: ToolsProps) {
             type="button"
             aria-pressed={chosen === tool}
             onClick={() => onChoose(tool)}
-            className={classNames(
+            className={cn(
               'grid min-h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-muted',
               PRESSED,
               // On a phone two columns leave no room for the bars: the numbers say the same.
@@ -224,7 +224,7 @@ function Tools({ counts, chosen, onChoose }: ToolsProps) {
             )}
           >
             <span className="wrap-anywhere">{tool}</span>
-            <span aria-hidden="true" className={classNames('h-2', isLong && 'max-sm:hidden')}>
+            <span aria-hidden="true" className={cn('h-2', isLong && 'max-sm:hidden')}>
               <span className="block h-full rounded-r-sm bg-foreground/60" style={{ width: `${(images / most) * 100}%` }} />
             </span>
             <span className="tabular-nums">{number(images)}</span>

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { cn } from 'cn';
+import { XIcon } from 'lucide-react';
 import type { DetectionResult } from '@imprinta/core';
 import { groupImages, isC2paOnline, type Counts, type GroupId, type SectionId } from '@imprinta/report';
 import { activeFilters, isChosen, NO_FILTERS, type Filters } from './filters.ts';
@@ -11,8 +13,6 @@ import { isFound, listedImages, wordsOf, type ShownGroup } from './report-images
 import type { ScannedImage } from './scan.ts';
 import { thumbnails } from './thumbnail.tsx';
 import { Button } from './ui/button.tsx';
-import { classNames } from './ui/class-names.ts';
-import { CloseIcon } from './ui/icons.tsx';
 
 const SECTIONS: readonly SectionId[] = ['look', 'declared', 'rest'];
 
@@ -136,13 +136,13 @@ export function ReportView({ images, counts }: ReportViewProps) {
                 title?.focus({ preventScroll: true });
                 title?.scrollIntoView({ block: 'start' });
               }}
-              className="grid cursor-pointer content-start rounded-xl border bg-card p-2 text-left hover:border-input aria-disabled:cursor-default aria-disabled:border-dashed aria-disabled:text-muted-foreground sm:px-4 sm:py-3"
+              className="grid cursor-pointer content-start rounded-xl border bg-card p-2 text-left hover:border-control aria-disabled:cursor-default aria-disabled:border-dashed aria-disabled:text-muted-foreground sm:px-4 sm:py-3"
             >
               <span className="tabular-nums">
                 <span className="text-2xl font-semibold sm:text-3xl">{number(images)}</span>
                 {isFiltered && <span className="text-sm text-muted-foreground"> {page.ofTotal(number(total))}</span>}
               </span>{' '}
-              <span className={classNames('text-xs sm:text-sm', isThere && 'underline decoration-input underline-offset-3')}>
+              <span className={cn('text-xs sm:text-sm', isThere && 'underline decoration-control underline-offset-3')}>
                 {page.sections[section].title}
               </span>
             </button>
@@ -161,7 +161,7 @@ export function ReportView({ images, counts }: ReportViewProps) {
             placeholder={page.search}
             value={search}
             onChange={({ target }) => filter({ search: target.value })}
-            className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-sm placeholder:text-muted-foreground max-sm:basis-full sm:max-w-sm"
+            className="h-8 min-w-0 flex-1 rounded-lg border border-control bg-background px-3 text-sm placeholder:text-muted-foreground max-sm:basis-full sm:max-w-sm"
           />
           <span className="flex flex-wrap gap-2 sm:ml-auto">
             <Button size="sm" variant="outline" onClick={() => toggleAll(true)}>
@@ -186,7 +186,7 @@ export function ReportView({ images, counts }: ReportViewProps) {
               className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-muted px-2 text-left font-medium hover:outline"
             >
               {name}
-              <CloseIcon className="size-3" />
+              <XIcon className="size-3 shrink-0" />
             </button>
           ))}
           {isFiltered && (
