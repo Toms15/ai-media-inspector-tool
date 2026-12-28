@@ -39,11 +39,11 @@ window.addEventListener('popstate', () => {
   isGoingBack = false;
   holdScroll();
   // Forward, to details that were closed.
-  if (isDetailsEntry() && !place.opened) goBack();
+  if (isDetailsEntry() && !place.opened) closeDetails();
   arrive();
 });
 // Reloaded with the details open: the Report is gone.
-if (isDetailsEntry()) goBack();
+if (isDetailsEntry()) closeDetails();
 
 export function usePlace(): Place {
   return useSyncExternalStore(subscribe, () => place);
@@ -71,14 +71,17 @@ export function changeDetails(image: OpenedImage): void {
   show({ ...place, opened: image });
 }
 
+/** It takes effect later. Asked twice before then, it would leave the section too. */
 export function closeDetails(): void {
-  goBack();
+  if (isGoingBack) return;
+  isGoingBack = true;
+  history.back();
 }
 
 /** Closes the details at once, because their Report goes away. */
 export function dropDetails(): void {
   if (!place.opened) return;
-  if (isDetailsEntry()) goBack();
+  if (isDetailsEntry()) closeDetails();
   show({ ...place, opened: null });
 }
 
@@ -103,13 +106,6 @@ function pushDetailsEntry(): void {
  */
 function holdScroll(): void {
   history.scrollRestoration = 'manual';
-}
-
-/** It takes effect later. Asked twice before then, it would leave the section too. */
-function goBack(): void {
-  if (isGoingBack) return;
-  isGoingBack = true;
-  history.back();
 }
 
 /** Shows what the present entry of the history is. */

@@ -64,7 +64,7 @@ function Menu({ isScanning }: { readonly isScanning: boolean }) {
     goTo(name);
   };
   return (
-    <nav aria-label={menu.name} className="flex flex-wrap sm:-ml-3">
+    <nav aria-label={menu.name} className="flex flex-wrap sm:gap-x-6">
       {SECTIONS.map((name) => (
         <a
           key={name}
@@ -72,7 +72,7 @@ function Menu({ isScanning }: { readonly isScanning: boolean }) {
           aria-current={name === section ? 'page' : undefined}
           onClick={(event) => onClick(event, name)}
           className={classNames(
-            '-mb-px flex min-h-10 items-center justify-center border-b-2 border-transparent px-1 text-sm whitespace-nowrap text-muted-foreground hover:text-foreground max-sm:grow sm:px-3 max-[16rem]:min-h-6',
+            '-mb-px flex min-h-10 items-center justify-center border-b-2 border-transparent px-1 text-sm whitespace-nowrap text-muted-foreground hover:text-foreground max-sm:grow sm:px-0 max-[16rem]:min-h-6',
             'aria-[current=page]:border-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground',
             // Forced colours would draw the transparent borders too.
             'forced-colors:border-[Canvas] forced-colors:aria-[current=page]:border-[CanvasText]',

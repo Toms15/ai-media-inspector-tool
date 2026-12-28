@@ -587,7 +587,7 @@ With --json and --csv, warnings go to standard error. To save the Report:
       },
       declared: {
         title: 'AI already declared',
-        lead: 'The file itself says so. Before you publish them, decide whether and how to tell whoever sees them.',
+        lead: 'The file itself says so. Before you publish these images, decide whether and how to tell whoever sees them.',
         none: 'No image declares AI in what was read. This does not mean that none is AI.',
       },
       rest: {
@@ -1000,7 +1000,7 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
       },
       declared: {
         title: 'IA già dichiarata',
-        lead: 'Lo dice il file stesso. Prima di pubblicarle, valuta se e come dirlo a chi le vedrà.',
+        lead: 'Lo dice il file stesso. Prima di pubblicare queste immagini, valuta se e come dirlo a chi le vedrà.',
         none: 'Nessuna immagine dichiara IA in ciò che è stato letto. Questo non significa che nessuna sia IA.',
       },
       rest: {
