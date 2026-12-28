@@ -15,9 +15,9 @@ import {
   TEM,
   XMP_HEADER,
 } from '../detection/jpeg.ts';
-import type { Declaration, Part } from './mark.ts';
+import type { Writer } from './mark.ts';
 import { Refusal } from './refusal.ts';
-import { markPacket } from './xmp-packet.ts';
+import { packetWriter } from './xmp-packet.ts';
 
 const SOI = 0xd8;
 
@@ -35,26 +35,29 @@ const APP2 = 0xe2;
 const PICTURE_INDEX_HEADER = latin1Bytes('MPF\0');
 
 /**
- * Marks a JPEG. Its one XMP segment takes the new text; without one, a new
+ * The writer of a JPEG. Its one XMP segment takes the new text; without one, a new
  * segment goes after the leading APP0 and Exif ones, which readers expect first.
  *
  * An index of other pictures gives their offsets from its own place. A new
  * segment is always before any index, so all of it moves together. An XMP
  * segment that grows after the index would move the pictures alone.
  */
-export async function markJpeg(file: BoundedReader, declaration: Declaration): Promise<readonly Part[] | null> {
+export async function jpegWriter(file: BoundedReader): Promise<Writer> {
   const { xmp, insertAt, isIndexBeforeXmp } = await findXmp(file);
   const { from, to } = xmp ?? { from: insertAt, to: insertAt };
   const contentAt = from + SEGMENT_HEADER_LENGTH + XMP_HEADER.length;
 
-  const packet = markPacket(xmp ? await file.read(contentAt, to - contentAt) : new Uint8Array(), declaration);
-  if (packet === null) return null;
-  if (isIndexBeforeXmp) throw new Refusal('picture_index');
-  const length = XMP_HEADER.length + packet.length;
-  if (length > MAX_PAYLOAD_LENGTH) throw new Refusal('too_large');
+  const writePacket = await packetWriter(xmp ? await file.read(contentAt, to - contentAt) : new Uint8Array());
+  return (declaration) => {
+    const packet = writePacket(declaration);
+    if (packet === null) return null;
+    if (isIndexBeforeXmp) throw new Refusal('picture_index');
+    const length = XMP_HEADER.length + packet.length;
+    if (length > MAX_PAYLOAD_LENGTH) throw new Refusal('too_large');
 
-  const header = Uint8Array.of(0xff, APP1, (length + 2) >> 8, (length + 2) & 0xff);
-  return [{ from: 0, to: from }, concatBytes([header, XMP_HEADER, packet]), { from: to, to: file.size }];
+    const header = Uint8Array.of(0xff, APP1, (length + 2) >> 8, (length + 2) & 0xff);
+    return [{ from: 0, to: from }, concatBytes([header, XMP_HEADER, packet]), { from: to, to: file.size }];
+  };
 }
 
 interface XmpPlace {

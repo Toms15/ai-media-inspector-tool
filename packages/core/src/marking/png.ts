@@ -19,9 +19,9 @@ import {
   XMP_PROFILE_KEYWORD,
 } from '../detection/png.ts';
 import { decodeRawProfile, MAX_HEADER_LENGTH, maxRawProfileText, readRawProfileHeader } from '../detection/raw-profile.ts';
-import type { Declaration, Part } from './mark.ts';
+import type { Writer } from './mark.ts';
 import { Refusal } from './refusal.ts';
-import { joinValues, markPacket, MAX_PACKET_LENGTH, NO_VALUES, packetValues, plainValue, type Property, type Values } from './xmp-packet.ts';
+import { joinValues, MAX_PACKET_LENGTH, NO_VALUES, packetValues, packetWriter, plainValue, type Property, type Values } from './xmp-packet.ts';
 
 const XMP_TYPE = 'iTXt';
 const KEYWORD = latin1Bytes(`${XMP_KEYWORD}\0`);
@@ -63,11 +63,11 @@ interface Places {
 }
 
 /**
- * Marks a PNG. Its one `iTXt` chunk of XMP takes the new text; without one, a
+ * The writer of a PNG. Its one `iTXt` chunk of XMP takes the new text; without one, a
  * new chunk goes before the image data. The other places where the detector
  * reads the two properties count as much, and stay as they are.
  */
-export async function markPng(file: BoundedReader, declaration: Declaration): Promise<readonly Part[] | null> {
+export async function pngWriter(file: BoundedReader): Promise<Writer> {
   const { xmp, otherPackets, properties, imageAt } = await findPlaces(file);
   const { fields, text } = xmp
     ? await readXmp(file, xmp)
@@ -75,18 +75,19 @@ export async function markPng(file: BoundedReader, declaration: Declaration): Pr
 
   const elsewhere: Values[] = [];
   for (const [keyword, place] of otherPackets) {
-    elsewhere.push(packetValues(await readOtherPacket(file, place, keyword === XMP_PROFILE_KEYWORD)));
+    elsewhere.push(await packetValues(await readOtherPacket(file, place, keyword === XMP_PROFILE_KEYWORD)));
   }
   for (const { property, ...place } of properties) {
     const value = plainValue(await readProperty(file, place));
     if (value !== '') elsewhere.push({ ...NO_VALUES, [property]: [value] });
   }
 
-  const packet = markPacket(text, declaration, joinValues(elsewhere));
-  if (packet === null) return null;
-
+  const writePacket = await packetWriter(text, joinValues(elsewhere));
   const { from, to } = xmp ?? { from: imageAt, to: imageAt };
-  return [{ from: 0, to: from }, chunk(concatBytes([fields, packet])), { from: to, to: file.size }];
+  return (declaration) => {
+    const packet = writePacket(declaration);
+    return packet && [{ from: 0, to: from }, chunk(concatBytes([fields, packet])), { from: to, to: file.size }];
+  };
 }
 
 /** Walks the chunks up to IEND. */

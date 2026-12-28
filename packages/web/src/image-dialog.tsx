@@ -2,7 +2,7 @@ import type { KeyboardEvent } from 'react';
 import { groupTitle, rowId } from './image-groups.tsx';
 import { ImageDetails } from './image-details.tsx';
 import { useTexts } from './language.ts';
-import { MarkForm } from './mark-form.tsx';
+import { MarkSection } from './mark-form.tsx';
 import type { ShownGroup } from './report-images.ts';
 import { Button } from './ui/button.tsx';
 import { Dialog, DialogContent } from './ui/dialog.tsx';
@@ -70,8 +70,8 @@ export function ImageDialog({ opened, onGoTo, onClose }: ImageDialogProps) {
           }
         >
           <ImageDetails path={image.path} result={image.result} />
-          {/* What was entered is about one image: it does not follow to another. */}
-          {image.markable && <MarkForm key={image.index} image={image} />}
+          {/* What was found or entered is about one image: it does not follow to another. */}
+          {image.markable && <MarkSection key={image.index} image={image} />}
         </DialogContent>
       )}
     </Dialog>

@@ -1,6 +1,6 @@
 import { crc32, deflateSync } from 'node:zlib';
 import { expect, test } from 'vitest';
-import { detect, isAiSystemName, isMarkable, mark, type Declaration } from '@imprinta/core';
+import { detect, findRefusal, isAiSystemName, isMarkable, mark, type Declaration } from '@imprinta/core';
 
 /* Marker writing: the marked file is read back, all the rest of it is as it was, and a refusal has its reason. Every file is generated here. */
 
@@ -260,22 +260,26 @@ test('a value outside the iTXt packet of a PNG is not written twice, and every c
   expect(await marked(png(others))).toBe(png(others + added));
 });
 
-test('the limits of a PNG outside its iTXt packet are exact', async () => {
-  const over = (chunks: string): Promise<unknown> => refusal(png(chunks), declare('generated', 'Tool'));
-  const within = (chunks: string): Promise<string> => marked(png(chunks), declare('generated', 'Tool'));
+const over = (chunks: string): Promise<unknown> => refusal(png(chunks), declare('generated', 'Tool'));
+const within = (chunks: string): Promise<string> => marked(png(chunks), declare('generated', 'Tool'));
 
+test('the limit on the property chunks of a PNG is exact', async () => {
   await within(text(SYSTEM, 'Tool').repeat(32));
   expect(await over(text(SYSTEM, 'Tool').repeat(32) + text(TYPE, ' '))).toBe('too_large');
+});
 
-  for (const make of [text, ztxt]) {
-    await within(make(SYSTEM, 'Tool'.padEnd(65_536)));
-    expect(await over(make(SYSTEM, 'Tool'.padEnd(65_537)))).toBe('too_large');
-    await within(make(XMP_KEYWORD, packet().padEnd(MIB)));
-    // Blank up to the limit, and what is after it is not known.
-    expect(await over(make(XMP_KEYWORD, ' '.repeat(MIB) + valued(TYPE, CAPTURE)))).toBe('too_large');
-    await within(make(PROFILE, profileText(packet().padEnd(MIB))));
-    expect(await over(make(PROFILE, profileText(packet().padEnd(MIB + 1))))).toBe('too_large');
-  }
+// One test for each, as a slow CI runner takes seconds.
+test.each([
+  ['tEXt', text],
+  ['zTXt', ztxt],
+])('the limits of a PNG outside its iTXt packet are exact: %s', async (_type, make) => {
+  await within(make(SYSTEM, 'Tool'.padEnd(65_536)));
+  expect(await over(make(SYSTEM, 'Tool'.padEnd(65_537)))).toBe('too_large');
+  await within(make(XMP_KEYWORD, packet().padEnd(MIB)));
+  // Blank up to the limit, and what is after it is not known.
+  expect(await over(make(XMP_KEYWORD, ' '.repeat(MIB) + valued(TYPE, CAPTURE)))).toBe('too_large');
+  await within(make(PROFILE, profileText(packet().padEnd(MIB))));
+  expect(await over(make(PROFILE, profileText(packet().padEnd(MIB + 1))))).toBe('too_large');
 });
 
 test('writing is for a JPEG, a PNG or a WebP that is not already detected as generated or edited', async () => {
@@ -293,6 +297,12 @@ test('a value in many nested pieces is read and cut as one', async () => {
   const chain = `<i:AISystemUsed>`.repeat(240) + 'T<a/>'.repeat(256) + '</i:AISystemUsed>'.repeat(240);
   const nested = packet(` xmlns:i="${IPTC}"`, chain.repeat(5));
   expect(await refusal(png(itxt(deflated(nested), '\x01\0\0\0') + profile(nested) + ztxt(XMP_KEYWORD, nested)))).toBe(`${'T'.repeat(255)}…`);
+});
+
+test('a value across two stretches of a long packet is read whole', async () => {
+  const start = packet(NS, `<${TYPE}>`).indexOf(`<${TYPE}>`);
+  const long = packet(NS, `${' '.repeat(64 * 1024 - start - 40)}<${TYPE}>${CAPTURE}</${TYPE}>`);
+  expect(await refusal(png(itxt(long)))).toBe(CAPTURE);
 });
 
 const XMP = xmpSegment(packet());
@@ -393,6 +403,43 @@ test.each<[name: string, bytes: string, reason: string]>([
   ['VP8L of another version', webp(riff('VP8L', '\x2f\0\0\0\x20')), 'malformed'],
 ])('%s is refused', async (_case, bytes, reason) => {
   expect(await mark(blob(bytes), declare('generated', 'Tool'))).toEqual({ outcome: 'refused', reason, existing: null });
+  // The same is known before any declaration, unless it is only the name that is refused.
+  const nameless = await mark(blob(bytes), declare());
+  expect(await findRefusal(blob(bytes), await detect(blob(bytes)))).toEqual(nameless.outcome === 'refused' ? nameless : null);
+});
+
+/** What is refused whatever is declared, before anything is. */
+const known = async (bytes: string): Promise<unknown> => {
+  const found = await findRefusal(blob(bytes), await detect(blob(bytes)));
+  return found && (found.existing ?? found.reason);
+};
+
+test('a refusal that no declaration changes is known before one is made', async () => {
+  // It shows the value when it is the reason. No origin is the one of a camera.
+  expect(await known(jpeg(xmpSegment(packet(`${NS} ${TYPE}="${CAPTURE}"`))))).toBe(CAPTURE);
+  expect(await known(png(pngChunk('tEXt', 'parameters\0a cat\nSteps: 20, Sampler: Euler, Seed: 1')))).toBe('already_marked');
+  const gone = blob(jpeg());
+  const detected = await detect(gone);
+  gone.slice = () => Object.assign(new Blob([]), { arrayBuffer: () => Promise.reject(new DOMException('gone', 'NotReadableError')) });
+  expect(await findRefusal(gone, detected)).toEqual({ outcome: 'refused', reason: 'unreadable', existing: null });
+});
+
+test('a refusal that depends on the declaration is not told before it', async () => {
+  // Another name, or a name where there is no place for one: without a name these are marked.
+  const [named, unfillable] = [` ${SYSTEM}="Kling"`, ` ${SYSTEM}=""`].map((attribute) => jpeg(xmpSegment(packet(NS + attribute, `<${SYSTEM}/>`))));
+  for (const [bytes, reason] of [[named, 'Kling'], [unfillable, 'unfillable']] as const) {
+    expect(await known(bytes ?? '')).toBeNull();
+    expect(await refusal(bytes ?? '')).toBe(reason);
+    await marked(bytes ?? '');
+  }
+  // The same origin is already there, and the other one is refused.
+  expect(await known(jpeg(xmpSegment(packet(`${NS} ${TYPE}="${GENERATED}"`))))).toBeNull();
+  // Room for the shorter of the two origins only.
+  const [short, long] = [declare('generated'), declare('edited')];
+  const added = `${NS} ${TYPE}="${GENERATED}"`.length;
+  const full = jpeg(xmpSegment(packet().padEnd(65_533 - 'http://ns.adobe.com/xap/1.0/\0'.length - added)));
+  expect([await refusal(full, short), await refusal(full, long), await known(full)]).toEqual(['marked', 'too_large', null]);
+  for (const bytes of [jpeg(), png(), webp(vp8(4, 3))]) expect(await known(bytes)).toBeNull();
 });
 
 test('the caps let through what is just within them', async () => {
