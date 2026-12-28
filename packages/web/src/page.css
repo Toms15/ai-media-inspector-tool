@@ -6,16 +6,18 @@
 /* A window with room for the header to stay. In rem, so that it counts how large the browser's text is too. */
 @custom-variant tall (@media (min-height: 30rem));
 
-/* Of the root alone, which has `data-theme` when a person has chosen a theme (theme.ts). Without it the system decides. */
+/* For any element. The root has `data-theme` when a person has chosen a theme (theme.ts); without it the system decides. Paper is always light. */
 @custom-variant dark {
-  @media (prefers-color-scheme: dark) {
-    &:not([data-theme='light']) {
+  @media screen and (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme='light']), :root:not([data-theme='light']) *) {
       @slot;
     }
   }
 
-  &[data-theme='dark'] {
-    @slot;
+  @media screen {
+    &:where([data-theme='dark'], [data-theme='dark'] *) {
+      @slot;
+    }
   }
 }
 
