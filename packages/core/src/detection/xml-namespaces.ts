@@ -1,7 +1,7 @@
 import { isOverUtf8 } from '../domain/text.ts';
 import { Damage } from './damage.ts';
 
-/** Longest namespace URI accepted, in UTF-8 bytes once references are resolved. */
+/** Longest namespace URI accepted by the detector, in UTF-8 bytes once references are resolved. */
 const MAX_URI_LENGTH = 1024;
 
 /**
@@ -54,13 +54,19 @@ export class XmlNamespaces {
   readonly #bindings = new Map<string, Namespace[]>();
   /** The prefixes each open element declares. */
   readonly #declared: string[][] = [];
+  #hasLongUri = false;
 
   constructor() {
     this.#bindings.set('', [this.#namespace('')]);
     this.#bindings.set('xml', [this.#namespace(XML)]);
   }
 
-  /** The element of a start tag. Throws Damage when it breaks the rules of namespaces, or a name or a URI is over its cap. */
+  /** Whether a URI declared so far is over its cap. Left to the caller, since any other fault is reported instead. */
+  get hasLongUri(): boolean {
+    return this.#hasLongUri;
+  }
+
+  /** The element of a start tag. Throws Damage when it breaks the rules of namespaces, or a name is over its cap. */
   open(tagName: string, written: Readonly<Record<string, string>>): Element {
     const names = Object.entries(written).map(([name, value]) => ({ ...split(name), value }));
 
@@ -103,7 +109,7 @@ export class XmlNamespaces {
   }
 
   #declare(prefix: string, uri: string): string {
-    if (isOverUtf8(uri, MAX_URI_LENGTH)) throw new Damage('over_limit');
+    this.#hasLongUri ||= isOverUtf8(uri, MAX_URI_LENGTH);
 
     const isAllowed =
       prefix === 'xml' ? uri === XML : prefix !== 'xmlns' && uri !== XML && uri !== XMLNS && (uri !== '' || prefix === '');
@@ -143,7 +149,10 @@ function split(name: string): { prefix: string; local: string } {
   return { prefix, local };
 }
 
-/** Refuses a prefix, a local name or the name of a processing instruction that is over the cap. */
+/**
+ * Refuses a prefix, a local name or the name of a processing instruction that is
+ * over the cap. For the plugin, whose parser sets it, that is damage and not a limit.
+ */
 export function checkNameLength(name: string): void {
-  if (isOverUtf8(name, MAX_NAME_LENGTH)) throw new Damage('over_limit');
+  if (isOverUtf8(name, MAX_NAME_LENGTH)) throw new Damage('damaged_xmp');
 }

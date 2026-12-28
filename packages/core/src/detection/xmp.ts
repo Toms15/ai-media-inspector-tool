@@ -132,8 +132,7 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
   if (packet.length > MAX_XMP_LENGTH) throw new Damage('over_limit');
 
   const xml = decodePacket(packet);
-  if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Damage('damaged_xmp');
-  checkMarkup(xml);
+  checkText(xml);
 
   const facts: XmpFacts = {
     digitalSourceTypes: [],
@@ -220,19 +219,36 @@ export function parseXmp(packet: Uint8Array): XmpFacts {
   });
 
   parser.write(xml).close();
+  // Last, as any other fault is reported instead.
+  if (namespaces.hasLongUri) throw new Damage('over_limit');
   return facts;
 }
 
-/** The packet as text, without the NULs and white space that may pad it. */
+/**
+ * The packet as text, without the NULs and white space that may pad it. One that
+ * is not UTF-8 is Damage: over a cap when its markup is, as for the plugin.
+ */
 export function decodePacket(packet: Uint8Array): string {
   let text: string;
   try {
     // The parser drops one byte order mark. Dropping one here too would let a second one through.
     text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(packet);
   } catch {
+    // One character for each byte. The caps are not for UTF-16, told by its byte order mark or by a NUL.
+    const bytes = trimPadding(new TextDecoder('latin1').decode(packet));
+    if (!/^(?:\xfe\xff|\xff\xfe)/.test(bytes)) checkText(bytes, true);
     throw new Damage('damaged_xmp');
   }
+  return trimPadding(text);
+}
 
+/** Refuses a DTD, and markup that is damaged or over a cap. */
+function checkText(xml: string, isBytes = false): void {
+  if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Damage('damaged_xmp');
+  checkMarkup(xml, isBytes);
+}
+
+function trimPadding(text: string): string {
   let end = text.length;
   while (end > 0 && '\0 \t\r\n'.includes(text.charAt(end - 1))) end--;
   // A NUL still there means UTF-16 or UTF-32 without a byte order mark.
