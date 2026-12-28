@@ -4,9 +4,22 @@
 /* A window with room for the header to stay. In rem, so that it counts how large the browser's text is too. */
 @custom-variant tall (@media (min-height: 30rem));
 
+/* Of the root alone, which has `data-theme` when a person has chosen a theme (theme.ts). Without it the system decides. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:not([data-theme='light']) {
+      @slot;
+    }
+  }
+
+  &[data-theme='dark'] {
+    @slot;
+  }
+}
+
 /* The neutral theme of shadcn/ui. Where it is too faint for WCAG 2.1 AA, on borders of controls and soft text, it is darker. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(0.985 0 0);
@@ -26,8 +39,9 @@
   --error: #b3261e;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+:root {
+  @variant dark {
+    color-scheme: dark;
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.19 0 0);

@@ -3,6 +3,7 @@ import { TOOL_NAME, type Language } from '@imprinta/report';
 import { keepHeight } from './keep-height.ts';
 import { useTexts } from './language.ts';
 import { goTo, SECTIONS, usePlace, type SectionName } from './navigation.ts';
+import { ThemeMenu } from './theme-menu.tsx';
 import { classNames } from './ui/class-names.ts';
 import { VersionBadge } from './version-badge.tsx';
 
@@ -17,7 +18,7 @@ interface PageHeaderProps {
 /** Always in sight, but in a window so low that it would take too much of it. Under the dialogs. */
 export function PageHeader({ language, onLanguage, isScanning }: PageHeaderProps) {
   return (
-    <header ref={keepHeaderHeight} className="top-0 z-40 border-b bg-background tall:sticky">
+    <header ref={keepHeaderHeight} className="relative top-0 z-40 border-b bg-background tall:sticky">
       <div className="mx-auto max-w-6xl px-4 pt-1.5 sm:px-6">
         {/* Under 16rem, as on a phone with the text at 200%, the version and the controls share the row under the title. */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -25,7 +26,8 @@ export function PageHeader({ language, onLanguage, isScanning }: PageHeaderProps
             <h1 className="text-sm font-semibold tracking-tight sm:text-lg">{TOOL_NAME}</h1>
             <VersionBadge />
           </div>
-          <div className="ml-auto flex shrink-0 gap-2">
+          <div className="relative ml-auto flex shrink-0 gap-2">
+            <ThemeMenu />
             <LanguageButton language={language} onLanguage={onLanguage} />
           </div>
         </div>

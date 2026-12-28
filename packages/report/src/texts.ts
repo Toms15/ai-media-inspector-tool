@@ -163,6 +163,14 @@ export interface Texts {
   readonly page: {
     /** The name of the language that is not shown, in that language. */
     readonly otherLanguage: string;
+    readonly theme: {
+      readonly title: string;
+      /** Names the button that opens the choice, with the present one. */
+      readonly present: (theme: string) => string;
+      readonly names: Readonly<Record<'system' | 'light' | 'dark', string>>;
+      /** What the page stores, the only thing. */
+      readonly stored: string;
+    };
     /** The menu of the page, whose sections are not those of the Report. */
     readonly menu: {
       readonly name: string;
@@ -575,6 +583,13 @@ With --json and --csv, warnings go to standard error. To save the Report:
   },
   page: {
     otherLanguage: 'Italiano',
+    theme: {
+      title: 'Theme',
+      present: (theme) => `Theme: ${theme}`,
+      names: { system: 'System', light: 'Light', dark: 'Dark' },
+      stored:
+        'The one thing this page remembers is the theme, if you choose Light or Dark: that word stays in this browser, on this device, and says nothing about your files. With System nothing is stored.',
+    },
     menu: {
       name: 'Sections',
       sections: { scan: 'Scan', declare: 'Declare AI', how: 'How it works' },
@@ -587,7 +602,7 @@ With --json and --csv, warnings go to standard error. To save the Report:
     dropHint: 'Or drop files and folders anywhere on this page.',
     uploadPrompt: 'Your browser may call this an “upload”. Nothing is sent: it only lets this page read the files.',
     privacy: 'Your files never leave this device. They are read in your browser, and once loaded this page makes no network requests.',
-    resultLost: 'Nothing is saved. If you close or reload this tab, you lose the result.',
+    resultLost: 'Nothing about your files is saved. If you close or reload this tab, you lose the result.',
     listing: 'Listing the files…',
     filesRead: (read, total) => `Files read: ${read} of ${total}`,
     percentRead: (percent) => `${percent}% of the files read.`,
@@ -1009,6 +1024,13 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
   },
   page: {
     otherLanguage: 'English',
+    theme: {
+      title: 'Tema',
+      present: (theme) => `Tema: ${theme}`,
+      names: { system: 'Sistema', light: 'Chiaro', dark: 'Scuro' },
+      stored:
+        'L’unica cosa che la pagina ricorda è il tema, se scegli Chiaro o Scuro: quella parola resta in questo browser, su questo dispositivo, e non dice nulla dei tuoi file. Con Sistema non viene conservato nulla.',
+    },
     menu: {
       name: 'Sezioni',
       sections: { scan: 'Analizza', declare: 'Dichiara IA', how: 'Come funziona' },
@@ -1021,7 +1043,7 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     dropHint: 'Oppure trascina file e cartelle in un punto qualsiasi della pagina.',
     uploadPrompt: 'Il browser potrebbe parlare di “caricamento”. Non viene inviato nulla: permette solo a questa pagina di leggere i file.',
     privacy: 'I tuoi file non lasciano mai questo dispositivo. Vengono letti nel browser e, una volta caricata, la pagina non fa richieste di rete.',
-    resultLost: 'Non viene salvato nulla. Se chiudi o ricarichi questa scheda, perdi il risultato.',
+    resultLost: 'Dei tuoi file non viene salvato nulla. Se chiudi o ricarichi questa scheda, perdi il risultato.',
     listing: 'Elenco dei file in corso…',
     filesRead: (read, total) => `File letti: ${read} su ${total}`,
     percentRead: (percent) => `Letto il ${percent}% dei file.`,

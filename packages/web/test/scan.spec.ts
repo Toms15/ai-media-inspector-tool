@@ -103,10 +103,31 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     await expect(page.getByRole('banner')).toMatchAriaSnapshot(`
       - heading "Imprinta – AI Image Provenance" [level=1]
       - paragraph: /^Versione \\d+\\.\\d+\\.\\d+$/
+      - 'button "Tema: Sistema"'
       - button "English"
       - navigation "Sezioni"
     `);
     await expect(rows).toContainText('Modificata con IA');
+
+    // The theme, by keyboard. It is remembered, another tab opens with it, and System leaves nothing stored.
+    const colours = (tab: Page) => tab.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.body).colorScheme]);
+    const light = await colours(page);
+    await page.getByRole('button', { name: 'Tema: Sistema' }).press('Enter');
+    await expect(page.getByRole('menuitemradio', { name: 'Sistema', checked: true })).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'Tema: Scuro' })).toBeFocused();
+    const dark = await colours(page);
+    const otherTab = await page.context().newPage();
+    await otherTab.goto(page.url());
+    expect(await colours(otherTab)).toEqual(dark);
+    await otherTab.getByRole('button', { name: 'Theme: Dark' }).click();
+    await otherTab.getByRole('menuitemradio', { name: 'System' }).click();
+    await expect(page.getByRole('button', { name: 'Tema: Sistema' })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.length)).toBe(0);
+    expect(await colours(page)).toEqual(light);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    expect(await colours(page)).toEqual(dark);
     await page.getByRole('searchbox').fill('altrove');
     await expect(page.getByText('Nessuna immagine corrisponde a questi filtri.')).toBeVisible();
     await page.getByRole('searchbox').fill('');
