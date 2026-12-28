@@ -161,8 +161,6 @@ export function ReportView({ images, counts }: ReportViewProps) {
             placeholder={page.search}
             value={search}
             onChange={({ target }) => filter({ search: target.value })}
-            // WebKit leaves a text field that takes the focus under the header.
-            onFocus={({ currentTarget }) => currentTarget.scrollIntoView({ block: 'nearest' })}
             className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-sm placeholder:text-muted-foreground max-sm:basis-full sm:max-w-sm"
           />
           <span className="flex flex-wrap gap-2 sm:ml-auto">

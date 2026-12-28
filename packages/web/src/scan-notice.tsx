@@ -2,7 +2,7 @@ import { keepHeight } from './keep-height.ts';
 import { useTexts } from './language.ts';
 import { CloseIcon } from './ui/icons.tsx';
 
-const keepNoticeHeight = keepHeight('--notice-height', uncoverFocus);
+const keepNoticeHeight = keepHeight('--notice-height', uncoverFocused);
 
 interface ScanNoticeProps {
   /** How a Scan ended while another section was open. Null when there is nothing to say. */
@@ -46,7 +46,7 @@ export function ScanNotice({ text, onSeeReport, onClose }: ScanNoticeProps) {
 }
 
 /** Moves the control that has the focus from under the notice. What takes the focus later stops above it, by page.css. */
-function uncoverFocus(notice: HTMLElement): void {
+function uncoverFocused(notice: HTMLElement): void {
   const focused = document.activeElement;
   // Not a whole section, which has the focus when it is opened.
   if (!focused?.matches('main :is(a, button, input), footer a')) return;

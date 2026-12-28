@@ -10,6 +10,7 @@ import { focusTitle, PageSection } from './page-section.tsx';
 import { ReportSection } from './report-section.tsx';
 import { ScanNotice } from './scan-notice.tsx';
 import { ScanProgress } from './scan-progress.tsx';
+import { uncoverFocus } from './uncover-focus.ts';
 import { useFileDrop } from './use-file-drop.ts';
 import { useScan, type ListFiles } from './use-scan.ts';
 
@@ -69,7 +70,7 @@ export function App() {
   return (
     <TextsContext value={texts}>
       <PageHeader language={language} onLanguage={setLanguage} isScanning={isScanning} />
-      <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-4 px-4 pt-4 pb-12 sm:px-6">
+      <div onFocus={uncoverFocus} className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-4 px-4 pt-4 pb-12 sm:px-6">
         <main>
           <PageSection name="scan" isTitleHidden className={report ? 'grid gap-4' : `grid gap-4 ${NARROW}`}>
             {/*
