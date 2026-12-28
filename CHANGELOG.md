@@ -4,28 +4,26 @@ What changes for the people who use the `imprinta` command or [the web page](htt
 
 Changes to paths, JSON, CSV, exit codes or texts are under **Can affect your scripts**.
 
-## Unreleased
-
-Not on npm or on the web page yet.
+## 1.3.0 (2026-12-28)
 
 ### Added
 
 - **The version on the web page,** next to the title. ([#121](https://github.com/Toms15/imprinta-tool/pull/121))
 - **A menu on the web page,** in a header that stays at the top: "Scan", "Declare AI" and "How it works", each with its own address. Changing section loses nothing, and if a scan ends while you are in another one, a notice says so. Files dropped on "How it works" are scanned too. ([#125](https://github.com/Toms15/imprinta-tool/pull/125))
-- **"Declare AI" on the web page,** a section to declare that one image was generated or edited with AI, without a scan: choose the image, say what you declare, download the marked copy. The rules are those of the details of an image, which stay. ([#126](https://github.com/Toms15/imprinta-tool/pull/126))
+- **"Declare AI" on the web page,** a section to declare that one image was generated or edited with AI, without a scan: choose or drop the image, say what you declare, download the marked copy. You can still do it from the details of an image, with the same rules. ([#126](https://github.com/Toms15/imprinta-tool/pull/126))
 - **A choice of theme on the web page:** System, Light or Dark. The browser remembers Light or Dark on your device; it is the only thing the page stores, and it says nothing about your files. ([#127](https://github.com/Toms15/imprinta-tool/pull/127))
 
 ### Changed
 
-- **On the web page, the details of an image say at once when it cannot be marked,** and why, as with C2PA (Content Credentials), instead of only after you fill in the form. ([#122](https://github.com/Toms15/imprinta-tool/pull/122))
+- **On the web page, the details of an image say at once when it cannot be marked** whatever you declare, as with C2PA (Content Credentials), and why. Before, they said so only after you filled in the form. ([#122](https://github.com/Toms15/imprinta-tool/pull/122))
 - **On the web page, the browser's Back button closes the details of an image** and leaves you at the same place in the Report. ([#125](https://github.com/Toms15/imprinta-tool/pull/125))
-- **On the web page, one button changes the language:** `IT` or `EN`, in place of the list. ([#125](https://github.com/Toms15/imprinta-tool/pull/125))
-- **"Declare AI" in the Report of the web page is now "AI already declared"** (in Italian "IA già dichiarata", it was "Dichiarano IA"). The command, the JSON and the CSV do not change. ([#125](https://github.com/Toms15/imprinta-tool/pull/125))
-- **A new look for the web page,** with the components of [shadcn/ui](https://ui.shadcn.com), from the menu to the Report and the details of an image. Everything you could do before is still there. With very large text on a phone, names, numbers and buttons are no longer cut. If your device asks for less motion, nothing on the page moves. ([#129](https://github.com/Toms15/imprinta-tool/pull/129), [#130](https://github.com/Toms15/imprinta-tool/pull/130))
+- **On the web page, one button changes the language,** in place of the list. It shows the language it changes to, `IT` or `EN`. ([#125](https://github.com/Toms15/imprinta-tool/pull/125))
+- **"Declare AI" in the Report of the web page is now "AI already declared"** (in Italian "IA già dichiarata", it was "Dichiarano IA"): "Declare AI" is now the section where you declare it yourself. The command, the JSON and the CSV do not change. ([#125](https://github.com/Toms15/imprinta-tool/pull/125))
+- **A new look for the web page,** with the components of [shadcn/ui](https://ui.shadcn.com), from the menu to the Report and the details of an image. Everything you could do before is still there. If your device asks for less motion, nothing on the page moves. ([#129](https://github.com/Toms15/imprinta-tool/pull/129), [#130](https://github.com/Toms15/imprinta-tool/pull/130))
 
 ### Fixed
 
-- **On a narrow phone with very large text,** the web page no longer scrolls sideways. ([#125](https://github.com/Toms15/imprinta-tool/pull/125))
+- **On a narrow phone with very large text,** the web page no longer scrolls sideways, and names, numbers and buttons in the Report are no longer cut. ([#125](https://github.com/Toms15/imprinta-tool/pull/125), [#130](https://github.com/Toms15/imprinta-tool/pull/130))
 
 ## 1.2.0 (2026-12-28)
 
