@@ -515,7 +515,7 @@ With --json and --csv, warnings go to standard error. To save the Report:
         'This image has a damaged structure or unreadable XMP metadata, so it cannot be written safely.',
       too_large: () => 'This image or its XMP metadata is too large to be written safely.',
       unreadable: () => 'The file could not be read, or it changed in the meantime.',
-      not_confirmed: () => 'Read again after writing, the image did not declare what you asked for, so it was not kept.',
+      not_confirmed: () => 'On the check reading, the image does not declare what you asked for, so nothing was saved.',
       copy_exists: (path) => `There is already a file with the name of the copy, and it is never overwritten: ${path}`,
       not_saved: () => 'The result could not be saved. Check the permissions of the file and its folder, and the free space.',
     },
@@ -907,7 +907,7 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
       too_large: () => 'Questa immagine o i suoi metadati XMP sono troppo grandi per scriverla in sicurezza.',
       unreadable: () => 'Non è stato possibile leggere il file, oppure è cambiato nel frattempo.',
       not_confirmed: () =>
-        'Riletta dopo la scrittura, l’immagine non dichiarava ciò che hai chiesto, quindi il risultato non è stato conservato.',
+        'Dalla lettura di controllo l’immagine non risulta dichiarare ciò che hai chiesto, quindi non è stato salvato nulla.',
       copy_exists: (path) => `Esiste già un file con il nome della copia, che non viene mai sovrascritto: ${path}`,
       not_saved: () =>
         'Non è stato possibile salvare il risultato. Controlla i permessi del file e della cartella e lo spazio libero.',
