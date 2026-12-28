@@ -14,6 +14,8 @@ export function ThemeMenu() {
   const { section } = usePlace();
   /** The section it was opened in: another one, reached by Back, closes it. */
   const [openedIn, setOpenedIn] = useState<SectionName | null>(null);
+  // For good: it does not open again on coming back.
+  if (openedIn !== null && openedIn !== section) setOpenedIn(null);
   const PresentIcon = ICONS[theme];
   const name = texts.present(texts.names[theme]);
   return (
