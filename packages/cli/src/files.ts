@@ -5,6 +5,8 @@ import { isAbsolute, join, normalize, relative, resolve } from 'node:path';
 /** A path a person named on the command line. */
 export interface NamedPath {
   readonly path: string;
+  /** Equal for two paths only when they lead to the same place. */
+  readonly key: string;
   readonly kind: 'file' | 'folder' | 'missing' | 'other';
 }
 
@@ -19,15 +21,18 @@ export interface Found {
  * person asked for. Pipes and devices are `other`: opening one could wait forever.
  */
 export async function lookUp(path: string): Promise<NamedPath> {
+  const followed = await withoutLinkBeforeUp(path);
+  // `resolve` would drop a `link/..` that could not be followed, and give the key of another file.
+  const key = followed === null ? path : resolve(followed);
   try {
     const stats = await stat(path);
     const kind = stats.isFile() ? 'file' : stats.isDirectory() ? 'folder' : 'other';
-    return { path: await withoutLinkBeforeUp(path), kind };
+    return { path: followed ?? path, key, kind };
   } catch (error) {
     const code = error instanceof Error && 'code' in error ? error.code : undefined;
     // Anything else, such as a parent folder that cannot be entered, says the
     // path is unreadable, not that it is wrong. Reading it gives the error.
-    return { path, kind: code === 'ENOENT' || code === 'ENOTDIR' ? 'missing' : 'file' };
+    return { path, key, kind: code === 'ENOENT' || code === 'ENOTDIR' ? 'missing' : 'file' };
   }
 }
 
@@ -35,13 +40,15 @@ export async function lookUp(path: string): Promise<NamedPath> {
  * The same path, unless it has a symlink before a `..`. The system goes up from
  * the folder the link points to, while `join`, `relative` and `resolve` drop
  * both names without looking at the disk: such a path gets the real folder in
- * place of all that comes up to its last `..`.
+ * place of all that comes up to its last `..`. Null when that folder cannot be
+ * looked up.
  */
-async function withoutLinkBeforeUp(path: string): Promise<string> {
+async function withoutLinkBeforeUp(path: string): Promise<string | null> {
   const [upward] = /^(?:.*\/)?\.\.(?=\/|$)/s.exec(path) ?? [];
   if (upward === undefined) return path;
   const real = await realpath(upward).catch(() => null);
-  if (real === null || real === (await realpath(normalize(upward)).catch(() => null))) return path;
+  if (real === null) return null;
+  if (real === (await realpath(normalize(upward)).catch(() => null))) return path;
   return join(isAbsolute(path) ? real : relative('', real) || '.', path.slice(upward.length));
 }
 
@@ -53,9 +60,9 @@ export async function* findFiles(named: readonly NamedPath[], signal: AbortSigna
   // Real paths already visited. A single path cannot lead to the same file twice.
   const visited = named.length > 1 ? new Set<string>() : null;
 
-  for (const { path, kind } of named) {
+  for (const { path, key, kind } of named) {
     signal.throwIfAborted();
-    const real = visited ? await realpath(path).catch(() => resolve(path)) : path;
+    const real = visited ? await realpath(path).catch(() => key) : path;
     if (kind === 'folder') yield* walk(path, real, visited, signal);
     else if (isFirstVisit(real, visited)) yield { path, kind: 'file' };
   }
