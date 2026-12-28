@@ -495,9 +495,12 @@ test.concurrent('a symlink before `..` is followed, and the path shown leads to 
 
   // Marker writing tells the two files apart, and puts nothing in the current folder, not even for a moment.
   await chmod(folder, 0o555);
-  const marked = await imprinta(folder, ['mark', '--origin', 'generated', 'a.jpg', 'link/../a.jpg']);
-  await chmod(folder, 0o755);
-  expect(marked.stdout).toMatch(/ a\.jpg\n[^]*^Marked +real\/a\.jpg\n +Marked copy: real\/a-ai\.jpg\n$/m);
+  try {
+    const { stdout } = await imprinta(folder, ['mark', '--origin', 'generated', 'a.jpg', 'link/../a.jpg']);
+    expect(stdout).toMatch(/ a\.jpg\n[^]*^Marked +real\/a\.jpg\n +Marked copy: real\/a-ai\.jpg\n$/m);
+  } finally {
+    await chmod(folder, 0o755);
+  }
 });
 
 test.concurrent('a usage error exits 2 before anything is read', async () => {
