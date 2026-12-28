@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { constants } from 'node:os';
-import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { DETECTOR_VERSION, isAiSystemName } from '@imprinta/core';
 import { languageOf, printable, TEXTS, TOOL_NAME } from '@imprinta/report';
@@ -126,7 +125,7 @@ async function runMark(
 
   // A file named twice is marked once.
   const paths = new Map<string, string>();
-  for (const { path } of named) if (!paths.has(resolve(path))) paths.set(resolve(path), path);
+  for (const { path, key } of named) if (!paths.has(key)) paths.set(key, path);
   const isDone = await markFiles(paths.values(), { origin, aiSystem: aiSystem ?? null }, inPlace, texts);
   return isDone ? EXIT.done : EXIT.notDone;
 }

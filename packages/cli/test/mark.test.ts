@@ -96,6 +96,38 @@ Not marked      locked.jpg
   expect([await readdir(folder), await readdir(join(folder, 'store'))]).toEqual([['link.jpg', 'locked.jpg', 'store'], ['a.jpg']]);
 });
 
+// Root can enter every folder.
+test.skipIf(process.getuid?.() === 0).concurrent('a path that cannot be looked up hides no other file', async () => {
+  const folder = await folderWith({ 'a.jpg': PLAIN, 'lock/in/b.jpg': PLAIN });
+  await symlink('lock/in', join(folder, 'link'));
+  await chmod(join(folder, 'lock'), 0);
+
+  try {
+    // Neither `..` can be reached, whatever the paths look like. The last two are the same file.
+    const paths = ['link/../a.jpg', 'link/../a.jpg', 'lock/../a.jpg', 'a.jpg', './a.jpg'];
+    const scanned = await imprinta(folder, ['scan', '--json', ...paths]);
+    expect(JSON.parse(scanned.stdout).files).toMatchObject([
+      { path: 'link/../a.jpg', status: 'error' },
+      { path: 'lock/../a.jpg', status: 'error' },
+      { path: 'a.jpg', status: 'no_marker' },
+    ]);
+    expect(await imprinta(folder, [...MARK, ...paths])).toEqual({
+      code: 1,
+      stderr: '',
+      stdout: `\
+Not marked      link/../a.jpg
+                The file could not be read, or it changed in the meantime.
+Not marked      lock/../a.jpg
+                The file could not be read, or it changed in the meantime.
+Marked          a.jpg
+                Marked copy: a-ai.jpg
+`,
+    });
+  } finally {
+    await chmod(join(folder, 'lock'), 0o700);
+  }
+});
+
 test.concurrent('a usage error exits 2 and writes nothing', async () => {
   const folder = await folderWith({ 'a.jpg': PLAIN, 'photos/b.jpg': PLAIN });
   const cases: [args: string[], message: string][] = [
