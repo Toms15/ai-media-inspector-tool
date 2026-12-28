@@ -50,6 +50,8 @@ In [the repository's settings](https://github.com/Toms15/imprinta-tool/settings/
    npm version 1.0.1 --workspaces --include-workspace-root --no-git-tag-version
    ```
 
+   In the same PR, in `CHANGELOG.md`, give **Unreleased** the number and the date of the day you tag, as in `## 1.0.1 (2027-01-31)`, and remove the line below it that says it is not published yet. The next PR with something for the user opens a new **Unreleased** on top, with that line.
+
 2. Once the PR is merged and CI was green, tag `main`:
 
    ```sh

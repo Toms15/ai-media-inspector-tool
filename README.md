@@ -12,6 +12,8 @@ Both use the same detection rules.
 
 It reads JPEG, PNG, WebP, AVIF and HEIC files, and no other image format. It writes only to JPEG, PNG and WebP.
 
+What changed in each version: [changelog](https://github.com/Toms15/imprinta-tool/blob/main/CHANGELOG.md).
+
 ## What it cannot tell
 
 - **"No marker found" does not mean "not AI".** The tool reads only the metadata, which is what a file declares about itself. It does not look at the picture, so it cannot recognise an AI image by sight.
