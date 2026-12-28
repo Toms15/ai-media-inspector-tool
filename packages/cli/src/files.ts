@@ -22,7 +22,7 @@ export interface Found {
  */
 export async function lookUp(path: string): Promise<NamedPath> {
   const followed = await withoutLinkBeforeUp(path);
-  // `resolve` would drop a `link/..` that could not be followed, and give the key of another file.
+  // `resolve` would drop a `folder/..` that could not be followed, and give the key of another file.
   const key = followed === null ? path : resolve(followed);
   try {
     const stats = await stat(path);
@@ -46,10 +46,23 @@ export async function lookUp(path: string): Promise<NamedPath> {
 async function withoutLinkBeforeUp(path: string): Promise<string | null> {
   const [upward] = /^(?:.*\/)?\.\.(?=\/|$)/s.exec(path) ?? [];
   if (upward === undefined) return path;
-  const real = await realpath(upward).catch(() => null);
+  const real = await realPath(upward);
   if (real === null) return null;
   if (real === (await realpath(normalize(upward)).catch(() => null))) return path;
   return join(isAbsolute(path) ? real : relative('', real) || '.', path.slice(upward.length));
+}
+
+/**
+ * The real path, or null when the system cannot reach it. `realpath` alone would
+ * go up from a folder that cannot be entered, as in `locked/..`.
+ */
+async function realPath(path: string): Promise<string | null> {
+  try {
+    await stat(path);
+    return await realpath(path);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -62,7 +75,7 @@ export async function* findFiles(named: readonly NamedPath[], signal: AbortSigna
 
   for (const { path, key, kind } of named) {
     signal.throwIfAborted();
-    const real = visited ? await realpath(path).catch(() => key) : path;
+    const real = visited ? (await realPath(path)) ?? key : path;
     if (kind === 'folder') yield* walk(path, real, visited, signal);
     else if (isFirstVisit(real, visited)) yield { path, kind: 'file' };
   }

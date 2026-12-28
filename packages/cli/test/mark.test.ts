@@ -103,11 +103,12 @@ test.skipIf(process.getuid?.() === 0).concurrent('a path that cannot be looked u
   await chmod(join(folder, 'lock'), 0);
 
   try {
-    // The first two are lock/a.jpg, whatever they look like. The last two are the same file.
-    const paths = ['link/../a.jpg', 'link/../a.jpg', 'a.jpg', 'lock/../a.jpg'];
+    // Neither `..` can be reached, whatever the paths look like. The last two are the same file.
+    const paths = ['link/../a.jpg', 'link/../a.jpg', 'lock/../a.jpg', 'a.jpg', './a.jpg'];
     const scanned = await imprinta(folder, ['scan', '--json', ...paths]);
     expect(JSON.parse(scanned.stdout).files).toMatchObject([
       { path: 'link/../a.jpg', status: 'error' },
+      { path: 'lock/../a.jpg', status: 'error' },
       { path: 'a.jpg', status: 'no_marker' },
     ]);
     expect(await imprinta(folder, [...MARK, ...paths])).toEqual({
@@ -115,6 +116,8 @@ test.skipIf(process.getuid?.() === 0).concurrent('a path that cannot be looked u
       stderr: '',
       stdout: `\
 Not marked      link/../a.jpg
+                The file could not be read, or it changed in the meantime.
+Not marked      lock/../a.jpg
                 The file could not be read, or it changed in the meantime.
 Marked          a.jpg
                 Marked copy: a-ai.jpg
