@@ -34,6 +34,14 @@ const png = (before = '', after = ''): string =>
   `\x89PNG\r\n\x1a\n${pngChunk('IHDR', '\0\0\0\x01\0\0\0\x01\x08\0\0\0\0')}${before}${IDAT}${after}${pngChunk('IEND', '')}after`;
 const itxt = (xml: string, fields = '\0\0\0\0'): string => pngChunk('iTXt', `XML:com.adobe.xmp\0${fields}${xml}`);
 const deflated = (text: string): string => deflateSync(Buffer.from(text, 'latin1')).toString('latin1');
+const text = (keyword: string, value: string): string => pngChunk('tEXt', `${keyword}\0${value}`);
+const ztxt = (keyword: string, value: string): string => pngChunk('zTXt', `${keyword}\0\0${deflated(value)}`);
+/** As ImageMagick writes it: hex in lines of 36 bytes. */
+const profileText = (xml: string): string =>
+  `\nxmp\n${String(xml.length).padStart(8)}\n${Buffer.from(xml, 'latin1').toString('hex').replace(/.{72}/g, '$&\n')}\n`;
+const PROFILE = 'Raw profile type xmp';
+const profile = (xml: string): string => ztxt(PROFILE, profileText(xml));
+const XMP_KEYWORD = 'XML:com.adobe.xmp';
 
 const riff = (type: string, data: string): string => type + littleEndian(data.length) + data + '\0'.repeat(data.length % 2);
 const webp = (...chunks: string[]): string => `RIFF${littleEndian(4 + chunks.join('').length)}WEBP${chunks.join('')}`;
@@ -55,6 +63,9 @@ const packet = (attributes = '', content = ''): string =>
 const NS = ` xmlns:Iptc4xmpExt="${IPTC}"`;
 const TYPE = 'Iptc4xmpExt:DigitalSourceType';
 const SYSTEM = 'Iptc4xmpExt:AISystemUsed';
+
+const withBadCrc = (chunk: string): string => chunk.slice(0, -1) + String.fromCharCode(chunk.charCodeAt(chunk.length - 1) ^ 1);
+const MIB = 1024 * 1024;
 
 const blob = (bytes: string): Blob => new Blob([Buffer.from(bytes, 'latin1')]);
 const declare = (origin: Declaration['origin'] = 'generated', aiSystem: string | null = null): Declaration => ({ origin, aiSystem });
@@ -199,30 +210,85 @@ test('the name is said to be missing only when it was asked for and is not there
   expect(await refusal(png(parameters + itxt(packet(`${NS} ${SYSTEM}="Tool"`))))).toBe('already_marked');
 });
 
-test('a packet may declare UTF-8, or US-ASCII when only ASCII is written', async () => {
-  const declared = (start: string): string => jpeg(xmpSegment(start + packet()));
-  const accented = declare('generated', 'Génie');
+test('a packet may declare UTF-8', async () => {
   const BOM = '\xef\xbb\xbf';
   for (const start of ['', BOM, '<?xml version="1.0"?>', '<?xml version="1.0" encoding="UTF-8"?>', `${BOM}<?xml version='1.0' encoding='utf-8'?>`]) {
-    await marked(declared(start), accented);
+    await marked(jpeg(xmpSegment(start + packet())), declare('generated', 'Génie'));
   }
-  const ascii = declared('<?xml version="1.0" encoding="us-ascii"?>');
-  await marked(ascii, declare('generated', 'Tool'));
-  expect(await refusal(ascii, accented)).toBe('other_encoding');
 });
 
-test('nested values take little time and memory', async () => {
-  const chain = `<i:AISystemUsed>`.repeat(240) + 'T'.repeat(4096) + '</i:AISystemUsed>'.repeat(240);
-  const nested = packet(` xmlns:i="${IPTC}"`, chain.repeat(80));
-  expect(await refusal(png(itxt(deflated(nested), '\x01\0\0\0')))).toBe(`${'T'.repeat(255)}…`);
+const valued = (property: string, value: string): string => packet(NS, `<${property}>${value}</${property}>`);
+
+test.each<[name: string, chunks: string, existing: string]>([
+  ['a profile', profile(valued(TYPE, CAPTURE)), CAPTURE],
+  ['a profile beside an iTXt packet', itxt(packet()) + profile(valued(TYPE, CAPTURE)), CAPTURE],
+  ['the other origin in a profile', profile(valued(TYPE, EDITED)), EDITED],
+  ['another AI system in a profile', profile(valued(SYSTEM, 'Kling')), 'Kling'],
+  ['a packet in tEXt', text(XMP_KEYWORD, valued(TYPE, CAPTURE)), CAPTURE],
+  ['a packet in zTXt', ztxt(XMP_KEYWORD, valued(SYSTEM, 'Kling')), 'Kling'],
+  ['a property chunk', text(TYPE, CAPTURE), CAPTURE],
+  ['an unknown URI', text(TYPE, 'https://example.com/x'), 'https://example.com/x'],
+  ['the second of two chunks', text(TYPE, GENERATED) + ztxt(TYPE, CAPTURE), CAPTURE],
+  ['another AI system in iTXt', pngChunk('iTXt', `${SYSTEM}\0\x01\0\0\0${deflated(utf8('Génie'))}`), 'Génie'],
+  ['a Latin-1 name', text(SYSTEM, 'G\xe9nie'), 'Génie'],
+  ['the same value, then more text', text(TYPE, `${GENERATED}${' '.repeat(5000)}x`), `${GENERATED}${' '.repeat(5000)}`.slice(0, 255) + '…'],
+])('a different value outside the iTXt packet of a PNG is refused and shown: %s', async (_case, chunks, existing) => {
+  // Before the image data and after it.
+  expect(await refusal(png(chunks))).toBe(existing);
+  expect(await refusal(png('', chunks))).toBe(existing);
+});
+
+test('a value outside the iTXt packet of a PNG is not written twice, and every chunk stays', async () => {
+  const [type, system] = [text(TYPE, GENERATED), text(SYSTEM, 'Tool')];
+  const declaration = declare('generated', 'Tool');
+  expect(await refusal(png(type, system), declaration)).toBe('unchanged');
+  expect(await refusal(png(profile(valued(TYPE, GENERATED))), declare())).toBe('unchanged');
+  expect(await refusal(png(profile(valued(SYSTEM, 'Tool')) + ztxt(XMP_KEYWORD, valued(TYPE, GENERATED))), declaration)).toBe('unchanged');
+  // The file already says it is generated, as with one packet.
+  expect(await refusal(png(profile(valued(TYPE, GENERATED))), declaration)).toBe('already_marked_without_name');
+
+  // Only what is missing everywhere is added, in the iTXt packet.
+  const added = itxt(newPacket(GENERATED));
+  for (const place of [system, profile(valued(SYSTEM, 'Tool')), ztxt(XMP_KEYWORD, valued(SYSTEM, 'Tool'))]) {
+    expect(await marked(png(place, place === system ? place : ''), declaration)).toBe(png(place + added, place === system ? place : ''));
+  }
+  const filled = packet().replace('<rdf:Description', `$&${NS} ${TYPE}="${GENERATED}"`);
+  expect(await marked(png(itxt(packet()) + system), declaration)).toBe(png(itxt(filled) + system));
+
+  // Blank values, other keywords and other damaged chunks are no obstacle.
+  const others = text(TYPE, ' ') + text(TYPE.toLowerCase(), CAPTURE) + withBadCrc(text('xmp:CreatorTool', 'x')) + withBadCrc(text('Comment', 'x'));
+  expect(await marked(png(others))).toBe(png(others + added));
+});
+
+test('the limits of a PNG outside its iTXt packet are exact', async () => {
+  const over = (chunks: string): Promise<unknown> => refusal(png(chunks), declare('generated', 'Tool'));
+  const within = (chunks: string): Promise<string> => marked(png(chunks), declare('generated', 'Tool'));
+
+  await within(text(SYSTEM, 'Tool').repeat(32));
+  expect(await over(text(SYSTEM, 'Tool').repeat(32) + text(TYPE, ' '))).toBe('too_large');
+
+  for (const make of [text, ztxt]) {
+    await within(make(SYSTEM, 'Tool'.padEnd(65_536)));
+    expect(await over(make(SYSTEM, 'Tool'.padEnd(65_537)))).toBe('too_large');
+    await within(make(XMP_KEYWORD, packet().padEnd(MIB)));
+    // Blank up to the limit, and what is after it is not known.
+    expect(await over(make(XMP_KEYWORD, ' '.repeat(MIB) + valued(TYPE, CAPTURE)))).toBe('too_large');
+    await within(make(PROFILE, profileText(packet().padEnd(MIB))));
+    expect(await over(make(PROFILE, profileText(packet().padEnd(MIB + 1))))).toBe('too_large');
+  }
+});
+
+test('nested values take little time and memory, in every packet of a PNG', async () => {
+  // Text in many pieces, as an engine may keep each of them.
+  const chain = `<i:AISystemUsed>`.repeat(240) + 'T<a/>'.repeat(256) + '</i:AISystemUsed>'.repeat(240);
+  const nested = packet(` xmlns:i="${IPTC}"`, chain.repeat(110));
+  expect(await refusal(png(itxt(deflated(nested), '\x01\0\0\0') + profile(nested) + ztxt(XMP_KEYWORD, nested)))).toBe(`${'T'.repeat(255)}…`);
 });
 
 const XMP = xmpSegment(packet());
 const NOTE = 'xmlns:xmpNote="http://ns.adobe.com/xmp/note/"';
 const REMOTE = ' xmlns:dcterms="http://purl.org/dc/terms/" dcterms:provenance="https://example.com/m.c2pa"';
 const JUMBF = segment(0xeb, `JP\x02\x11${'\0'.repeat(8)}`);
-const withBadCrc = (chunk: string): string => chunk.slice(0, -1) + String.fromCharCode(chunk.charCodeAt(chunk.length - 1) ^ 1);
-const MIB = 1024 * 1024;
 
 test.each<[name: string, bytes: string, reason: string]>([
   ['a GIF', 'GIF89a\0\0\0\0\0\0', 'unsupported_format'],
@@ -259,6 +325,7 @@ test.each<[name: string, bytes: string, reason: string]>([
   ['a property blank in two elements', jpeg(xmpSegment(packet(NS, `<${TYPE}/><${TYPE}></${TYPE}>`))), 'unfillable'],
   ['a property blank in an attribute and an element', jpeg(xmpSegment(packet(`${NS} ${SYSTEM}=""`, `<${SYSTEM}/>`))), 'unfillable'],
   ['a packet that says it is Latin-1', jpeg(xmpSegment(`<?xml version="1.0" encoding="ISO-8859-1"?>${packet()}`)), 'other_encoding'],
+  ['a packet that says it is US-ASCII but is not', jpeg(xmpSegment(`<?xml version="1.0" encoding="US-ASCII"?>${packet('', CREATOR)}`)), 'other_encoding'],
   ['JPEG whose index of pictures is before its XMP', jpeg(EXIF, PICTURE_INDEX, XMP), 'picture_index'],
   ['PNG chunk length past the end', '\x89PNG\r\n\x1a\n\0\0\xff\xffIHDR', 'malformed'],
   ['PNG without IEND', png().slice(0, -17), 'malformed'],
@@ -266,6 +333,21 @@ test.each<[name: string, bytes: string, reason: string]>([
   ['PNG packet with a wrong CRC', png(withBadCrc(itxt(packet()))), 'malformed'],
   ['PNG packet with corrupt zlib data', png(itxt('not zlib at all', '\x01\0\0\0')), 'malformed'],
   ['PNG packet cut short', png(itxt(deflated(packet()).slice(0, -8), '\x01\0\0\0')), 'malformed'],
+
+  ['two profiles', png(profile(packet()), text(PROFILE, profileText(packet()))), 'multiple_packets'],
+  ['two packets outside iTXt', png(text(XMP_KEYWORD, packet()), ztxt(XMP_KEYWORD, packet())), 'multiple_packets'],
+  ['a profile with a Remote manifest reference', png(profile(packet(REMOTE))), 'c2pa'],
+  ['the same past the caps of the detector', png(text('Software', 'x').repeat(256) + profile(packet(REMOTE))), 'c2pa'],
+  ['a profile with HasExtendedXMP', png(profile(packet(` ${NOTE} xmpNote:HasExtendedXMP="A"`))), 'extended_xmp'],
+  ['a DTD in zTXt', png(ztxt(XMP_KEYWORD, `<!DOCTYPE x>${packet()}`)), 'malformed'],
+  ['a profile with a wrong CRC', png(withBadCrc(profile(packet()))), 'malformed'],
+  ['a profile with corrupt zlib data', png(pngChunk('zTXt', `${PROFILE}\0\0not zlib at all`)), 'malformed'],
+  ['a profile cut short', png(pngChunk('zTXt', `${PROFILE}\0\0${deflated(profileText(packet())).slice(0, -8)}`)), 'malformed'],
+  ['a profile with invalid hex', png(text(PROFILE, '\nxmp\n       2\n3cZZ\n')), 'malformed'],
+  ['a packet in tEXt with a wrong CRC', png(withBadCrc(text(XMP_KEYWORD, packet()))), 'malformed'],
+  ['a property with a wrong CRC', png(withBadCrc(text(TYPE, GENERATED))), 'malformed'],
+  ['a property with corrupt zlib data', png(pngChunk('zTXt', `${SYSTEM}\0\0not zlib at all`)), 'malformed'],
+  ['a property cut short', png(pngChunk('zTXt', `${SYSTEM}\0\0${deflated('Tool').slice(0, -5)}`)), 'malformed'],
 
   ['JPEG packet that no longer fits', jpeg(xmpSegment(packet('', ' '.repeat(65_000)))), 'too_large'],
   ['PNG packet over the cap', png(itxt(' '.repeat(MIB + 1))), 'too_large'],

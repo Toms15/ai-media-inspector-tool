@@ -1,8 +1,10 @@
 import { SaxesParser } from 'saxes';
 import { Damage } from '../detection/damage.ts';
+import { decodeField } from '../detection/known-generators.ts';
 import { XML, XmlNamespaces, type Element, type ExpandedName } from '../detection/xml-namespaces.ts';
 import { decodePacket, IPTC_EXTENSION, parseXmp, RDF, XMP_NOTE } from '../detection/xmp.ts';
 import { aiSourceType, type AiSourceType } from '../domain/digital-source-type.ts';
+import { isRemoteManifestUri } from '../domain/remote-manifest.ts';
 import { trimAscii } from '../domain/text.ts';
 import type { Declaration } from './mark.ts';
 import { Refusal } from './refusal.ts';
@@ -18,7 +20,12 @@ export const MAX_PACKET_LENGTH = 1024 * 1024;
 const MAX_VALUE_LENGTH = 255;
 
 /** The properties written, in the IPTC Extension namespace. */
-type Property = 'DigitalSourceType' | 'AISystemUsed';
+export type Property = 'DigitalSourceType' | 'AISystemUsed';
+
+/** The values that are not blank of each property, trimmed. A cut one ends with an ellipsis. */
+export type Values = Readonly<Record<Property, readonly string[]>>;
+
+export const NO_VALUES: Values = { DigitalSourceType: [], AISystemUsed: [] };
 
 const SOURCE_TYPES: Readonly<Record<Declaration['origin'], AiSourceType>> = {
   generated: 'trainedAlgorithmicMedia',
@@ -42,8 +49,8 @@ type EditMaker = (text: string) => Edit;
 
 /** What one XMP packet says of the two properties, and where to add them. */
 interface PacketFacts {
-  /** The values that are not blank, wherever they are, trimmed. A cut one ends with an ellipsis. */
-  readonly values: Readonly<Record<Property, string[]>>;
+  /** Those of the image and of anything else the packet describes. */
+  readonly values: Values;
   /** Where the image has a property that is blank, to fill it in. Null for one that is there more than once, or whose form leaves no place for text. */
   readonly blanks: ReadonlyMap<Property, EditMaker | null>;
   /** The encoding its XML declaration names, in lower case. The packet itself has been read as UTF-8. */
@@ -54,20 +61,18 @@ interface PacketFacts {
 
 /**
  * The packet with what is declared added, and every other character as it was;
- * a new one in place of a blank packet. Null when it already says it all. A
- * value that differs is a Refusal, and a packet that cannot be read is Damage.
+ * a new one in place of a blank packet. Null when the file already says it all,
+ * in the packet or `elsewhere`. A value that differs is a Refusal, and a packet
+ * that cannot be read is Damage.
  */
-export function markPacket(packet: Uint8Array, declaration: Declaration): Uint8Array | null {
-  if (packet.length > MAX_PACKET_LENGTH) throw new Refusal('too_large');
-  if (decodePacket(packet) === '') {
-    const nothing = { DigitalSourceType: [], AISystemUsed: [] };
-    return new TextEncoder().encode(newPacket(missingValues(nothing, declaration)));
-  }
-
-  const { values, blanks, encoding, description } = readPacket(packet);
-  const missing = missingValues(values, declaration);
+export function markPacket(packet: Uint8Array, declaration: Declaration, elsewhere = NO_VALUES): Uint8Array | null {
+  const facts = readPacket(packet);
+  const missing = missingValues(joinValues([facts?.values ?? NO_VALUES, elsewhere]), declaration);
   if (missing.size === 0) return null;
-  if (!canHold(encoding, [...missing.values()])) throw new Refusal('other_encoding');
+  if (!facts) return new TextEncoder().encode(newPacket(missing));
+
+  const { blanks, encoding, description } = facts;
+  if (encoding !== null && encoding !== 'utf-8' && encoding !== 'utf8') throw new Refusal('other_encoding');
 
   const edits: Edit[] = [];
   for (const [property, value] of missing) {
@@ -93,14 +98,26 @@ export function markPacket(packet: Uint8Array, declaration: Declaration): Uint8A
   return marked;
 }
 
-/** Whether text written as UTF-8 reads the same under the encoding a packet declares. */
-function canHold(encoding: string | null, texts: readonly string[]): boolean {
-  if (encoding === 'us-ascii' || encoding === 'ascii') return texts.every((text) => /^[\0-\x7f]*$/.test(text));
-  return encoding === null || encoding === 'utf-8' || encoding === 'utf8';
+/** What a packet that is only read says, by the same rules as one that is written. */
+export function packetValues(packet: Uint8Array): Values {
+  return readPacket(packet)?.values ?? NO_VALUES;
+}
+
+/** The value of a property outside XMP, read as the detector does and cut as in a packet. Empty when blank. */
+export function plainValue(text: Uint8Array): string {
+  return cutValue(decodeField(text).value);
+}
+
+/** All the values, in the order given. */
+export function joinValues(all: readonly Values[]): Values {
+  return {
+    DigitalSourceType: all.flatMap((values) => values.DigitalSourceType),
+    AISystemUsed: all.flatMap((values) => values.AISystemUsed),
+  };
 }
 
 /** The declared values that are not among those of the file. One that differs is a Refusal: nothing is ever replaced. */
-function missingValues(values: PacketFacts['values'], { origin, aiSystem }: Declaration): Map<Property, string> {
+function missingValues(values: Values, { origin, aiSystem }: Declaration): Map<Property, string> {
   const code = SOURCE_TYPES[origin];
   const otherType = values.DigitalSourceType.find((value) => aiSourceType(value) !== code);
   if (otherType !== undefined) throw new Refusal('different_source_type', otherType);
@@ -156,17 +173,20 @@ interface OpenElement {
   isCut: boolean;
 }
 
-/** Reads a packet that is not blank. The caps and the checks are those of the detector, which reads it first. */
-function readPacket(packet: Uint8Array): PacketFacts {
-  parseXmp(packet);
+/** Reads a packet, or gives null for a blank one. The checks are those of the detector, with a lower cap on the length. */
+function readPacket(packet: Uint8Array): PacketFacts | null {
+  if (packet.length > MAX_PACKET_LENGTH) throw new Refusal('too_large');
+  const xml = decodePacket(packet);
+  if (xml === '') return null;
+  // Also here: the detector may have reached its caps on a file before this packet.
+  if (parseXmp(packet).provenance.some(isRemoteManifestUri)) throw new Refusal('c2pa');
 
-  const values: PacketFacts['values'] = { DigitalSourceType: [], AISystemUsed: [] };
+  const values: Record<Property, string[]> = { DigitalSourceType: [], AISystemUsed: [] };
   const blanks = new Map<Property, EditMaker | null>();
   let description: PacketFacts['description'] = null;
   let rdf: StartTag | null = null;
   let encoding: string | null = null;
 
-  const xml = decodePacket(packet);
   const tags = new StartTags(xml);
   const namespaces = new XmlNamespaces();
   const open: OpenElement[] = [];
@@ -222,7 +242,12 @@ function readPacket(packet: Uint8Array): PacketFacts {
   });
 
   const addText = (text: string): void => {
-    for (const element of openProperties) addTo(element, text);
+    const isBlank = trimAscii(text) === '';
+    for (const element of openProperties) {
+      // Hundreds can be open, so what changes nothing must cost nothing.
+      if (element.isCut || (isBlank && (element.text === '' || element.text.length === MAX_VALUE_LENGTH))) continue;
+      addTo(element, text);
+    }
   };
   parser.on('text', addText);
   parser.on('cdata', addText);
@@ -270,14 +295,22 @@ function addTo(element: OpenElement, text: string): void {
   element.isCut ||= trimAscii(more.slice(room)) !== '';
 }
 
+/**
+ * The value of an element that ends, as one new string. V8 keeps text added
+ * piece by piece as a chain of the pieces, which can take 30 times the memory,
+ * and nested elements can leave tens of thousands of values.
+ */
 function valueOf({ text, isCut }: Pick<OpenElement, 'text' | 'isCut'>): string {
-  return isCut ? `${text}…` : trimAscii(text);
+  return [...(isCut ? `${text}…` : trimAscii(text))].join('');
 }
 
 /** A value read whole, trimmed and cut in the same way. */
 function shorten(value: string): string {
-  const trimmed = trimAscii(value);
-  return trimmed.length > MAX_VALUE_LENGTH ? `${trimmed.slice(0, MAX_VALUE_LENGTH)}…` : trimmed;
+  return cutValue(trimAscii(value));
+}
+
+function cutValue(value: string): string {
+  return value.length > MAX_VALUE_LENGTH ? `${value.slice(0, MAX_VALUE_LENGTH)}…` : value;
 }
 
 /** New attributes on a description that is there, with a prefix that means the same to what is inside it. */

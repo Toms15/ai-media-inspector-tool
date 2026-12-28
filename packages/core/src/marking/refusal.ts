@@ -16,7 +16,7 @@ export type RefusalReason =
   | 'multiple_packets'
   /** A property is there, blank, more than once or in a form that has no place for text. */
   | 'unfillable'
-  /** The packet declares an encoding in which the new text would read as something else. */
+  /** The packet to add to declares an encoding other than UTF-8, the one text is written in. */
   | 'other_encoding'
   /** A JPEG whose index of other pictures comes before the XMP: they would no longer be where it says. */
   | 'picture_index'

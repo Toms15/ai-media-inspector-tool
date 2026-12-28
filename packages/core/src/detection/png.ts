@@ -38,6 +38,7 @@ const MAX_SOFTWARE_LENGTH = 64 * 1024;
 export const KEYWORD_PROBE = 80;
 
 export const XMP_KEYWORD = 'XML:com.adobe.xmp';
+export const XMP_PROFILE_KEYWORD = 'Raw profile type xmp';
 const SOFTWARE_KEYWORD = 'Software';
 /** A general keyword, which NovelAI writes its settings under. */
 const COMMENT_KEYWORD = 'Comment';
@@ -62,21 +63,21 @@ const PARAMETERS_PROBE = 1024;
 const MAX_COMPRESSED_PARAMETERS = 32;
 
 /** Most bytes read of a general text chunk, an XMP property or an AIGC label: enough to inflate the cap from data that barely compresses. */
-const FIELD_PROBE = 2 * MAX_FIELD_LENGTH + KEYWORD_PROBE;
+export const FIELD_PROBE = 2 * MAX_FIELD_LENGTH + KEYWORD_PROBE;
 
 /**
  * Keywords of the ImageMagick raw profiles read, and the most bytes each may
  * hold once decoded. Only the file's total bounds an IPTC one.
  */
 const RAW_PROFILES: ReadonlyMap<string, { readonly kind: 'xmp' | 'exif' | 'iptc'; readonly max: number }> = new Map([
-  ['Raw profile type xmp', { kind: 'xmp', max: MAX_XMP_LENGTH }],
+  [XMP_PROFILE_KEYWORD, { kind: 'xmp', max: MAX_XMP_LENGTH }],
   ['Raw profile type exif', { kind: 'exif', max: MAX_EXIF_LENGTH }],
   ['Raw profile type iptc', { kind: 'iptc', max: MAX_TOTAL_LENGTH }],
   ['Raw profile type 8bim', { kind: 'iptc', max: MAX_TOTAL_LENGTH }],
 ]);
 
 const TEXT_CHUNKS = ['tEXt', 'zTXt', 'iTXt'] as const;
-type TextChunkType = (typeof TEXT_CHUNKS)[number];
+export type TextChunkType = (typeof TEXT_CHUNKS)[number];
 
 interface Chunk<Type extends string = string> {
   readonly type: Type;
@@ -376,7 +377,7 @@ async function readLong(file: BoundedReader, start: number, length: number): Pro
   return data;
 }
 
-function isTextChunk(type: string): type is TextChunkType {
+export function isTextChunk(type: string): type is TextChunkType {
   return (TEXT_CHUNKS as readonly string[]).includes(type);
 }
 
