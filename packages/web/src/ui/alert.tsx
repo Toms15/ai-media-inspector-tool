@@ -2,9 +2,11 @@ import type { ComponentProps } from 'react';
 import { cn } from 'cn';
 
 /*
- * The Alert of shadcn/ui (base-nova), in its default variant. Changed: it has no
- * `role="alert"`. What it says is announced by a live region that is there
- * before it, or takes the focus: with a role of its own it would be read twice.
+ * The Alert of shadcn/ui (base-nova), in its default variant. Changed: there is
+ * less room for the action, which is one small button; a long word cannot widen
+ * it; and it has no `role="alert"`. What it says is announced by a live region
+ * that is there before it, or takes the focus: with a role of its own it would
+ * be read twice.
  */
 
 export function Alert({ className, ...props }: ComponentProps<'div'>) {

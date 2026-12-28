@@ -9,8 +9,10 @@ import type { FocusEvent } from 'react';
 export function uncoverFocus({ currentTarget, target, relatedTarget }: FocusEvent<HTMLElement>): void {
   // The focus of an open dialog comes here too, through React.
   if (!currentTarget.contains(target) || !target.matches(':is(a, button, input, [role=radio]):focus-visible')) return;
-  const { top, bottom } = target.getBoundingClientRect();
+  // A radio is shown with the whole card it is in, which has the ring.
+  const shown = target.closest('label') ?? target;
+  const { top, bottom } = shown.getBoundingClientRect();
   // From nowhere, it may only be the window that has the focus again: a page scrolled away from the control stays there.
   if (!relatedTarget && (bottom < 0 || top > window.innerHeight)) return;
-  target.scrollIntoView({ block: 'nearest' });
+  shown.scrollIntoView({ block: 'nearest' });
 }

@@ -1,14 +1,17 @@
 import type { ComponentProps } from 'react';
 import { cn } from 'cn';
 
-/* The Card of shadcn/ui (base-nova), with the parts in use. */
+/*
+ * The Card of shadcn/ui (base-nova), with the parts in use. Changed: it has a
+ * border in forced colours, which take away its edge, a shadow.
+ */
 
 export function Card({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="card"
       className={cn(
-        'flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl bg-card py-(--card-spacing) text-sm text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0',
+        'flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl bg-card py-(--card-spacing) text-sm text-card-foreground ring-1 ring-foreground/10 forced-colors:border [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0',
         className,
       )}
       {...props}

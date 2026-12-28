@@ -49,7 +49,9 @@ function uncoverFocused(notice: HTMLElement): void {
   const focused = document.activeElement;
   // Not a whole section, which has the focus when it is opened.
   if (!focused?.matches('main :is(a, button, input, [role=radio]), footer a')) return;
-  const { top, bottom } = focused.getBoundingClientRect();
+  // A radio is shown with the whole card it is in, which has the ring.
+  const shown = focused.closest('label') ?? focused;
+  const { top, bottom } = shown.getBoundingClientRect();
   const covered = notice.getBoundingClientRect();
-  if (bottom > covered.top && top < covered.bottom) focused.scrollIntoView({ block: 'nearest' });
+  if (bottom > covered.top && top < covered.bottom) shown.scrollIntoView({ block: 'nearest' });
 }

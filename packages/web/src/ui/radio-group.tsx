@@ -2,7 +2,12 @@ import { Radio as RadioPrimitive } from '@base-ui/react/radio';
 import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group';
 import { cn } from 'cn';
 
-/* The Radio Group of shadcn/ui (base-nova). Changed: the border is `control`, dark enough for WCAG 2.1 AA, and forced colours show which one is chosen. */
+/*
+ * The Radio Group of shadcn/ui (base-nova). Changed: the border is `control`,
+ * dark enough for WCAG 2.1 AA, and forced colours show which one is chosen; the
+ * focus is shown by the card around it (FieldLabel), so a radio outside a card
+ * would need the registry's ring.
+ */
 
 export function RadioGroup<Value>({ className, ...props }: RadioGroupPrimitive.Props<Value>) {
   return <RadioGroupPrimitive data-slot="radio-group" className={cn('grid w-full gap-2', className)} {...props} />;
