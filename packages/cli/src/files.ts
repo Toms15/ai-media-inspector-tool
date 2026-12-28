@@ -1,6 +1,6 @@
 import type { Dirent } from 'node:fs';
 import { lstat, readdir, realpath, stat } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, normalize, relative, resolve } from 'node:path';
 
 /** A path a person named on the command line. */
 export interface NamedPath {
@@ -21,13 +21,28 @@ export interface Found {
 export async function lookUp(path: string): Promise<NamedPath> {
   try {
     const stats = await stat(path);
-    return { path, kind: stats.isFile() ? 'file' : stats.isDirectory() ? 'folder' : 'other' };
+    const kind = stats.isFile() ? 'file' : stats.isDirectory() ? 'folder' : 'other';
+    return { path: await withoutLinkBeforeUp(path), kind };
   } catch (error) {
     const code = error instanceof Error && 'code' in error ? error.code : undefined;
     // Anything else, such as a parent folder that cannot be entered, says the
     // path is unreadable, not that it is wrong. Reading it gives the error.
     return { path, kind: code === 'ENOENT' || code === 'ENOTDIR' ? 'missing' : 'file' };
   }
+}
+
+/**
+ * The same path, unless it has a symlink before a `..`. The system goes up from
+ * the folder the link points to, while `join`, `relative` and `resolve` drop
+ * both names without looking at the disk: such a path gets the real folder in
+ * place of all that comes up to its last `..`.
+ */
+async function withoutLinkBeforeUp(path: string): Promise<string> {
+  const [upward] = /^(?:.*\/)?\.\.(?=\/|$)/s.exec(path) ?? [];
+  if (upward === undefined) return path;
+  const real = await realpath(upward).catch(() => null);
+  if (real === null || real === (await realpath(normalize(upward)).catch(() => null))) return path;
+  return join(isAbsolute(path) ? real : relative('', real) || '.', path.slice(upward.length));
 }
 
 /**

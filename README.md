@@ -73,7 +73,7 @@ The tool makes no network request. When a file only has the address of Content C
   }
   ```
 
-  Each file has its path, as it was named, and all the keys of the [corpus result format](https://github.com/Toms15/imprinta-ai-image-provenance/blob/main/tests/corpus/README.md#expected-result) except `file`, `description` and `assume` (the example leaves most of them out); `ai_tools` and `skipped_text` are always there, even empty. `partial` is `true` after Ctrl-C. It never holds a prompt or other free text, but it does hold short values the file declares, such as the software name and the address of a remote manifest: treat them as untrusted.
+  Each file has its path, as it was named (with a symlink before `..`, the path of the real folder instead), and all the keys of the [corpus result format](https://github.com/Toms15/imprinta-ai-image-provenance/blob/main/tests/corpus/README.md#expected-result) except `file`, `description` and `assume` (the example leaves most of them out); `ai_tools` and `skipped_text` are always there, even empty. `partial` is `true` after Ctrl-C. It never holds a prompt or other free text, but it does hold short values the file declares, such as the software name and the address of a remote manifest: treat them as untrusted.
 
 ### Exit codes of `scan`
 

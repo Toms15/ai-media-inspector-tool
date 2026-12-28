@@ -471,6 +471,38 @@ test.concurrent('a path named directly is read even when hidden or a symlink, an
   expect(stdout).toMatch(/Total +2\n/);
 });
 
+test.concurrent('a symlink before `..` is followed, and the path shown leads to the file', async () => {
+  const folder = await folderWith({
+    'a.jpg': GENERATED,
+    'real/a.jpg': 'jpeg/no-metadata.jpg',
+    'real/deep/b.jpg': GENERATED,
+  });
+  await symlink('real/deep', join(folder, 'link'));
+  await symlink('deep', join(folder, 'real/skipped'));
+  const paths = ['link/../a.jpg', 'link/..', 'real'];
+
+  const [text, csv, json] = await Promise.all([
+    imprinta(folder, ['scan', '--all', ...paths]),
+    imprinta(folder, ['scan', '--csv', ...paths]),
+    imprinta(folder, ['scan', '--json', ...paths]),
+  ]);
+  expect(text.stdout.split('\n\n')[0]).toBe('No marker found     real/a.jpg\nGenerated with AI   real/deep/b.jpg');
+  expect(csv.stdout.match(/^"real.*?","\w+/gm)).toEqual(['"real/a.jpg","No', '"real/deep/b.jpg","Generated']);
+  expect(JSON.parse(json.stdout).files).toMatchObject([
+    { path: 'real/a.jpg', status: 'no_marker' },
+    { path: 'real/deep/b.jpg', status: 'generated' },
+  ]);
+
+  // Marker writing tells the two files apart, and puts nothing in the current folder, not even for a moment.
+  await chmod(folder, 0o555);
+  try {
+    const { stdout } = await imprinta(folder, ['mark', '--origin', 'generated', 'a.jpg', 'link/../a.jpg']);
+    expect(stdout).toMatch(/ a\.jpg\n[^]*^Marked +real\/a\.jpg\n +Marked copy: real\/a-ai\.jpg\n$/m);
+  } finally {
+    await chmod(folder, 0o755);
+  }
+});
+
 test.concurrent('a usage error exits 2 before anything is read', async () => {
   const folder = await folderWith({ 'a.jpg': GENERATED });
 
