@@ -5,8 +5,14 @@ import type { ScannedImage } from './scan.ts';
 const UNREADABLE: Refused = { outcome: 'refused', reason: 'unreadable', existing: null };
 
 /** Why an image cannot be marked whatever is declared, or null when it depends on that. */
-export function refusalOf(image: ScannedImage): Promise<Refused | null> {
-  return ofScannedFile(image, (file) => findRefusal(file, image.result));
+export async function refusalOf(image: ScannedImage): Promise<Refused | null> {
+  if (image.markable) return ofScannedFile(image, (file) => findRefusal(file, image.result));
+  // No version was kept of one that is never marked. If now nothing is against it, it has changed.
+  try {
+    return (await findRefusal(await image.open(), image.result)) ?? UNREADABLE;
+  } catch {
+    return UNREADABLE;
+  }
 }
 
 /** Makes the Marked copy of an image. */

@@ -41,7 +41,7 @@ export async function scan(
     for (const { path, open } of files) {
       if (signal.aborted) return { images, counts, ending: 'cancelled' };
 
-      const { result, markable } = await read(open);
+      const { result, markable } = await readImage(open);
       filesRead++;
       if (!isIgnored(path.slice(path.lastIndexOf('/') + 1), result)) {
         images.push({ path, open, result, markable });
@@ -62,7 +62,8 @@ export async function scan(
   return { images, counts, ending: 'complete' };
 }
 
-async function read(open: FoundFile['open']): Promise<Pick<ScannedImage, 'result' | 'markable'>> {
+/** What the page keeps of one file. */
+export async function readImage(open: FoundFile['open']): Promise<Pick<ScannedImage, 'result' | 'markable'>> {
   let file: File;
   try {
     file = await open();

@@ -2,6 +2,8 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { languageOf, TEXTS, TOOL_NAME, type Language } from '@imprinta/report';
 import { ChooseFiles } from './choose-files.tsx';
+import { DeclareSection } from './declare-section.tsx';
+import { listDropped, type droppedItems } from './files.ts';
 import { HowItWorks } from './how-it-works.tsx';
 import { TextsContext } from './language.ts';
 import { dropDetails, goTo, usePlace } from './navigation.ts';
@@ -11,6 +13,7 @@ import { ReportSection } from './report-section.tsx';
 import { ScanNotice } from './scan-notice.tsx';
 import { ScanProgress } from './scan-progress.tsx';
 import { uncoverFocus } from './uncover-focus.ts';
+import { useChosenImage } from './use-chosen-image.ts';
 import { useFileDrop } from './use-file-drop.ts';
 import { useScan, type ListFiles } from './use-scan.ts';
 
@@ -34,6 +37,7 @@ export function App() {
   }, []);
   const { running, report, message, start, cancel } = useScan(focusNext);
   const isScanning = running !== null;
+  const chosen = useChosenImage();
 
   const startChosen = useCallback(
     (list: ListFiles) => {
@@ -42,15 +46,19 @@ export function App() {
     },
     [start],
   );
-  const startDropped = useCallback(
-    (list: ListFiles) => {
+  // What is dropped goes to the open section, and "How it works" leaves it to the Scan. A running Scan takes nothing more.
+  const isDeclaring = section === 'declare';
+  const { takeDropped } = chosen;
+  const take = useCallback(
+    (items: ReturnType<typeof droppedItems>) => {
+      if (isDeclaring) return takeDropped(items);
       dropDetails();
       goTo('scan');
-      return start(list);
+      void start((signal) => listDropped(items, signal));
     },
-    [start],
+    [isDeclaring, takeDropped, start],
   );
-  const isDropping = useFileDrop(!isScanning, startDropped);
+  const isDropping = useFileDrop(isDeclaring || !isScanning, take);
 
   /** The last Report that was opened, or whose notice was closed. */
   const [seen, setSeen] = useState(0);
@@ -103,12 +111,15 @@ export function App() {
               )}
             </div>
           </PageSection>
+          <PageSection name="declare" className={NARROW}>
+            <DeclareSection chosen={chosen} isDropping={isDropping} />
+          </PageSection>
           <PageSection name="how" className={NARROW}>
             <HowItWorks />
           </PageSection>
         </main>
         <footer className="grid gap-1.5 border-t pt-4 text-sm text-muted-foreground">
-          {report && section === 'scan' && <p>{page.privacy}</p>}
+          {(isDeclaring || (report && section === 'scan')) && <p>{page.privacy}</p>}
           <p>
             {/* In a new tab, because leaving this one loses the Report. */}
             <a href="THIRD-PARTY-NOTICES.txt" target="_blank" rel="noopener" className="underline underline-offset-3 hover:text-foreground">

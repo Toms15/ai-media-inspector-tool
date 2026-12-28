@@ -23,11 +23,24 @@ export function listPicked(picked: FileList): Listing {
   return { files: inOrder(files.filter(({ path }) => !isHidden(path))), unreadableFolders: 0, isPartial: false };
 }
 
+/** A file chosen or dropped by itself. */
+export function chosenFile(file: File): FoundFile {
+  return { path: file.name, open: () => file };
+}
+
 /** What was dropped. The browser gives access only during the event, so call it before any `await`. */
 export function droppedItems(transfer: DataTransfer): (FileSystemEntry | File)[] {
   return Array.from(transfer.items, (item) => item.webkitGetAsEntry() ?? item.getAsFile()).filter(
     (item) => item !== null,
   );
+}
+
+/** The one file that was dropped, or null when it was more than one, or a folder. */
+export function onlyFile([item, ...others]: readonly (FileSystemEntry | File)[]): FoundFile | null {
+  if (!item || others.length > 0) return null;
+  if (item instanceof File) return chosenFile(item);
+  // isFile says which of the two kinds of entry it is; the DOM types do not.
+  return item.isFile ? enteredFile(item as FileSystemFileEntry) : null;
 }
 
 /** The files among the dropped items, and in the dropped folders and their subfolders. */
@@ -39,12 +52,10 @@ export async function listDropped(items: readonly (FileSystemEntry | File)[], si
   const pending = [...items];
   for (let item = pending.pop(); item && !signal.aborted; item = pending.pop()) {
     if (item instanceof File) {
-      const file = item;
-      files.push({ path: file.name, open: () => file });
+      files.push(chosenFile(item));
       continue;
     }
-    const path = item.fullPath.replace(/^\//, '');
-    if (isHidden(path)) continue;
+    if (isHidden(pathOf(item))) continue;
     if (item.isDirectory) {
       try {
         // isDirectory says which of the two kinds of entry it is; the DOM types do not.
@@ -53,11 +64,18 @@ export async function listDropped(items: readonly (FileSystemEntry | File)[], si
         unreadableFolders++;
       }
     } else {
-      const entry = item as FileSystemFileEntry; // As above.
-      files.push({ path, open: () => new Promise((resolve, reject) => entry.file(resolve, reject)) });
+      files.push(enteredFile(item as FileSystemFileEntry)); // As above.
     }
   }
   return { files: inOrder(files), unreadableFolders, isPartial: signal.aborted };
+}
+
+function enteredFile(entry: FileSystemFileEntry): FoundFile {
+  return { path: pathOf(entry), open: () => new Promise((resolve, reject) => entry.file(resolve, reject)) };
+}
+
+function pathOf(entry: FileSystemEntry): string {
+  return entry.fullPath.replace(/^\//, '');
 }
 
 /** Everything in a dropped folder. The browser hands it over in batches, and an empty one is the end. */

@@ -2,7 +2,7 @@
 
 Status: accepted (decision of the owner, #101, 2026-12-27)
 
-People know their images by sight more than by name, and a Report asks them to look at some of them. So each row of the page has a small thumbnail: always, and only there, not in the details.
+People know their images by sight more than by name, and a Report asks them to look at some of them. So each row of the page has a small thumbnail: always, and not in the details. Since 2026-12-28 (#124) the section that declares AI shows one too, of the one image chosen there: the same thumbnail, from the same queue and within the same limits.
 
 Until now only our bounded reader touched the bytes of a file, which are hostile input. A thumbnail hands the whole file to the browser's image decoders: native code, much larger than ours, with a history of exploited bugs (libwebp, CVE-2023-4863). It happens as a row comes on screen, without a click on that image. We accept this because a browser decodes untrusted images on every site, in a sandbox and with updates of its own, and because the limits below keep out what we can recognise beforehand.
 

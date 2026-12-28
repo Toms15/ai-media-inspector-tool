@@ -166,7 +166,7 @@ export interface Texts {
     /** The menu of the page, whose sections are not those of the Report. */
     readonly menu: {
       readonly name: string;
-      readonly sections: Readonly<Record<'scan' | 'how', string>>;
+      readonly sections: Readonly<Record<'scan' | 'declare' | 'how', string>>;
       /** Beside the name of the Scan, for a screen reader, while one runs and another section is open. */
       readonly scanning: string;
     };
@@ -256,7 +256,7 @@ export interface Texts {
     /** The same, of a partial Report: nothing in the CSV itself says so. */
     readonly partialCsvFile: string;
     readonly imageDetails: string;
-    /** Marker writing, in the details of one image. It never says that the source file changes. */
+    /** Marker writing, in the details of one image. Its section has the same fields. It never says that the source file changes. */
     readonly declare: {
       readonly title: string;
       /** Heads the reason, when it takes the place of the form. */
@@ -271,6 +271,26 @@ export interface Texts {
       /** After the name of the copy. The page cannot know whether the browser saved it. */
       readonly downloading: string;
     };
+    /** The section for Marker writing on one image, with no Report. It never says that what is declared was checked. */
+    readonly declareSection: {
+      readonly lead: string;
+      readonly steps: Readonly<Record<'image' | 'declaration' | 'copy', string>>;
+      readonly choose: string;
+      readonly dropHint: string;
+      /** More than one file, or a folder, was dropped. */
+      readonly oneOnly: string;
+      readonly reading: string;
+      readonly another: string;
+      /** In place of the form, for an image already detected as generated or edited. */
+      readonly already: string;
+      readonly alreadyNothing: string;
+      readonly next: string;
+      readonly noAiSystem: string;
+      readonly change: string;
+      readonly notChecked: string;
+      /** As `declare.downloading`, where there is no Report. */
+      readonly downloading: string;
+    };
     readonly close: string;
     readonly thirdPartyLicences: string;
     readonly howItWorks: {
@@ -279,6 +299,8 @@ export interface Texts {
       readonly limitsTitle: string;
       /** The page says `noMarkerWarning` and `details.explanations.notVerified` with them. */
       readonly limits: readonly [status: string, pixels: string, lost: string, online: string, compliance: string];
+      readonly declareTitle: string;
+      readonly declare: readonly string[];
     };
   };
 }
@@ -555,7 +577,7 @@ With --json and --csv, warnings go to standard error. To save the Report:
     otherLanguage: 'Italiano',
     menu: {
       name: 'Sections',
-      sections: { scan: 'Scan', how: 'How it works' },
+      sections: { scan: 'Scan', declare: 'Declare AI', how: 'How it works' },
       scanning: 'scan running',
     },
     version: (version) => `Version ${version}`,
@@ -672,6 +694,22 @@ With --json and --csv, warnings go to standard error. To save the Report:
       working: 'Preparing the copy…',
       downloading: 'It is ready: look for it in your browser’s downloads. It does not appear in this Report.',
     },
+    declareSection: {
+      lead: 'If you know that an image was generated or edited with AI, you can write it in the metadata of a copy.',
+      steps: { image: 'The image', declaration: 'The declaration', copy: 'The copy' },
+      choose: 'Choose an image',
+      dropHint: 'Or drop it anywhere on this page. Just one, in JPEG, PNG or WebP.',
+      oneOnly: 'One image at a time: each declaration is about one precise image. Nothing has changed.',
+      reading: 'Reading the image…',
+      another: 'Another image',
+      already: 'This image already declares AI',
+      alreadyNothing: 'There is nothing to add: what the file declares is never replaced.',
+      next: 'Next',
+      noAiSystem: 'No AI system named',
+      change: 'Change',
+      notChecked: 'The copy records what you declare: this tool does not check it. The file you chose stays as it is.',
+      downloading: 'It is ready: look for it in your browser’s downloads. The original stays as it is.',
+    },
     close: 'Close',
     thirdPartyLicences: 'Third-party licences (opens in a new tab)',
     howItWorks: {
@@ -689,6 +727,11 @@ With --json and --csv, warnings go to standard error. To save the Report:
         'Metadata is easily lost: many apps and sites remove it. An image made with AI can carry no marker at all.',
         'Some files only point to Content Credentials kept online. This tool does not read them, and they may say more.',
         'This tool does not guarantee compliance with the EU AI Act: whoever publishes an image remains responsible for it.',
+      ],
+      declareTitle: 'Declaring AI',
+      declare: [
+        'In “Declare AI”, or in the details of an image of the Report, you can make a copy that declares that it was generated or edited with AI. IPTC’s Digital Source Type is written in its XMP metadata and, if you give it, the name of the AI system used.',
+        'It is your declaration: this tool records it and does not check it. The original stays as it is, and what a file already declares is never replaced.',
       ],
     },
   },
@@ -968,7 +1011,7 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     otherLanguage: 'English',
     menu: {
       name: 'Sezioni',
-      sections: { scan: 'Analizza', how: 'Come funziona' },
+      sections: { scan: 'Analizza', declare: 'Dichiara IA', how: 'Come funziona' },
       scanning: 'scansione in corso',
     },
     version: (version) => `Versione ${version}`,
@@ -1085,6 +1128,22 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
       working: 'Preparazione della copia…',
       downloading: 'È pronta: cercala tra i download del browser. Non compare in questo Report.',
     },
+    declareSection: {
+      lead: 'Se sai che un’immagine è stata generata o modificata con IA, puoi scriverlo nei metadati di una copia.',
+      steps: { image: 'L’immagine', declaration: 'La dichiarazione', copy: 'La copia' },
+      choose: 'Scegli un’immagine',
+      dropHint: 'Oppure trascinala in un punto qualsiasi della pagina. Una sola, in JPEG, PNG o WebP.',
+      oneOnly: 'Una sola immagine alla volta: ogni dichiarazione riguarda un’immagine precisa. Non è cambiato nulla.',
+      reading: 'Lettura dell’immagine…',
+      another: 'Un’altra immagine',
+      already: 'Questa immagine dichiara già l’IA',
+      alreadyNothing: 'Non c’è nulla da aggiungere: ciò che il file dichiara non viene mai sostituito.',
+      next: 'Avanti',
+      noAiSystem: 'Nessun sistema IA indicato',
+      change: 'Cambia',
+      notChecked: 'Viene registrato ciò che dichiari tu: lo strumento non lo controlla. Il file che hai scelto resta com’è.',
+      downloading: 'È pronta: cercala tra i download del browser. L’originale resta com’è.',
+    },
     close: 'Chiudi',
     thirdPartyLicences: 'Licenze di terze parti (si apre in una nuova scheda)',
     howItWorks: {
@@ -1102,6 +1161,11 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
         'I metadati si perdono facilmente: molte app e molti siti li rimuovono. Un’immagine creata con l’IA può non contenere alcun marcatore.',
         'Alcuni file rimandano soltanto a Content Credentials conservate online. Questo strumento non le legge, e potrebbero dire altro.',
         'Questo strumento non garantisce la conformità all’AI Act dell’UE: la responsabilità resta di chi pubblica l’immagine.',
+      ],
+      declareTitle: 'Dichiarare l’IA',
+      declare: [
+        'In “Dichiara IA”, o nei dettagli di un’immagine del Report, puoi creare una copia che dichiara di essere stata generata o modificata con IA. Nei metadati XMP viene scritto il Digital Source Type di IPTC e, se lo indichi, il nome del sistema IA usato.',
+        'È una tua dichiarazione: lo strumento la registra e non la controlla. L’originale resta com’è, e ciò che un file dichiara già non viene mai sostituito.',
       ],
     },
   },

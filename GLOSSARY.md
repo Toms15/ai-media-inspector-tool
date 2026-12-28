@@ -18,6 +18,10 @@ _Avoid_: Verdict, certificate
 Adding an IPTC Digital Source Type (`generated` or `edited`), and optionally the AI system used, to a JPEG, PNG or WebP a person has named. It only adds: it never replaces or removes a value, and never writes to a file with C2PA. It records what that person declares, not something the tool found.
 _Avoid_: Tagging, stamping, certifying
 
+**Declaration**:
+What a person says of one image in Marker writing: its origin (`generated` or `edited`) and, if they want, the AI system used. The tool records it and never checks it. What a file already says in its metadata is not one, even when it says that AI was used: that is a Marker.
+_Avoid_: Verification, confirmation, certificate
+
 **Marked copy**:
 A new image file made from the source file by Marker writing, which leaves the source as it was. Unlike the plugin's, it is a plain file, not an attachment.
 _Avoid_: Duplicate, clone

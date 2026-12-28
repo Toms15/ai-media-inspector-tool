@@ -3,7 +3,7 @@ export { readDimensions } from './detection/dimensions.ts';
 export type { C2paProvenance, DetectionResult, SkippedText } from './domain/detection-result.ts';
 export type { Dimensions } from './domain/dimensions.ts';
 export { aiSourceType, type AiSourceType } from './domain/digital-source-type.ts';
-export { findRefusal, isAiSystemName, isMarkable, mark, type Declaration, type MarkOutcome, type Refused } from './marking/mark.ts';
+export { findRefusal, isAiSystemName, isDeclared, isMarkable, mark, type Declaration, type MarkOutcome, type Refused } from './marking/mark.ts';
 export type { RefusalReason } from './marking/refusal.ts';
 export { nextTask } from './next-task.ts';
 export type { Signal } from './domain/signal.ts';

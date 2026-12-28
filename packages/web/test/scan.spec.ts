@@ -251,6 +251,73 @@ test('declares the origin of an image in a copy, which is then read as declared'
   }
 });
 
+test('declares one image in the section of its own, step by step', async ({ page }, testInfo) => {
+  const source = testInfo.outputPath('photo.png');
+  await writeFile(source, onePixelPng());
+
+  const server = await servePage();
+  try {
+    await page.goto(`${server.resolvedUrls?.local[0] ?? ''}#declare`);
+    const section = page.getByRole('region', { name: 'Declare AI' });
+    const openStep = section.locator('[aria-current=step]');
+    const name = section.getByRole('textbox', { name: 'AI system used (optional)' });
+    const chooseImage = async (file: string) => {
+      const chooser = page.waitForEvent('filechooser');
+      await section.getByRole('button', { name: 'Choose an image' }).press('Enter');
+      await (await chooser).setFiles(file);
+    };
+
+    // One that cannot be marked says why in place of the form, and there is a way to another.
+    await chooseImage(fileURLToPath(new URL('jpeg/c2pa-camera-capture.jpg', corpus)));
+    await expect(openStep).toContainText(/The declaration.*This image cannot be marked.*C2PA/);
+    await expect(name).toHaveCount(0);
+    await section.getByRole('button', { name: 'Another image' }).press('Enter');
+    await expect(section.getByRole('button', { name: 'Choose an image' })).toBeFocused();
+
+    await chooseImage(source);
+    await expect(section.getByRole('heading', { name: 'The declaration' })).toBeFocused();
+    await section.getByRole('radio', { name: 'Edited with AI' }).press('Space');
+    await name.fill('DALL-E');
+
+    // Neither another section nor a wrong drop takes away what was entered. One image dropped does, and is not scanned.
+    await page.getByRole('link', { name: 'How it works' }).click();
+    await expect(name).toBeHidden();
+    await page.goBack();
+    await dropOn(page, ['a.png', 'b.png']);
+    await expect(section.getByText(/^One image at a time/)).toBeVisible();
+    await expect(name).toHaveValue('DALL-E');
+    await expect(section.getByRole('radio', { name: 'Edited with AI' })).toBeChecked();
+    await dropOn(page, ['dropped.png']);
+    await expect(openStep).toContainText('This image cannot be marked');
+    await expect(page).toHaveURL(/#declare$/);
+    await section.getByRole('button', { name: 'Another image' }).click();
+
+    await chooseImage(source);
+    await expect(section.getByRole('radio', { checked: true })).toHaveCount(0);
+    await expect(name).toHaveValue('');
+    await section.getByRole('radio', { name: 'Generated with AI' }).press('Space');
+    await name.press('Enter');
+    await expect(section.getByRole('heading', { name: 'The copy' })).toBeFocused();
+    await expect(openStep).toContainText('this tool does not check it');
+    const download = page.waitForEvent('download');
+    await section.getByRole('button', { name: 'Download the marked copy' }).press('Enter');
+    expect((await download).suggestedFilename()).toBe('photo-ai.png');
+    await expect(openStep).toContainText(/Marked copy.*photo-ai\.png.*The original stays as it is/);
+    await expect(section.getByRole('button')).toHaveText(['Another image']);
+  } finally {
+    await server.close();
+  }
+});
+
+/** Drops files that are not images, whatever their names say. */
+async function dropOn(page: Page, names: string[]): Promise<void> {
+  await page.evaluate((names) => {
+    const dataTransfer = new DataTransfer();
+    for (const name of names) dataTransfer.items.add(new File(['Not a PNG'], name));
+    document.body.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
+  }, names);
+}
+
 async function choose(page: Page, files: string[]): Promise<void> {
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose files' }).click();
