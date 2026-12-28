@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'react';
-import { droppedItems, listDropped, type Listing } from './files.ts';
+import { droppedItems, listDropped } from './files.ts';
+import type { ListFiles } from './use-scan.ts';
 
 /**
  * Scans what is dropped anywhere on the page: a file dropped beside a smaller
  * target would open in the tab, and the result would be lost. Gives whether
  * files are being dragged over the page.
  */
-export function useFileDrop(
-  isEnabled: boolean,
-  start: (list: (signal: AbortSignal) => Promise<Listing>) => Promise<void>,
-): boolean {
+export function useFileDrop(isEnabled: boolean, start: (list: ListFiles) => Promise<void>): boolean {
   const [isDropping, setIsDropping] = useState(false);
 
   useEffect(() => {

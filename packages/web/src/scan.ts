@@ -18,8 +18,8 @@ export interface ScannedImage {
 export interface ScanOutcome {
   readonly images: readonly ScannedImage[];
   readonly counts: Counts;
-  /** Whether it was cancelled before the last file. */
-  readonly isPartial: boolean;
+  /** Cancelled or failed, it has what was read before the last file. */
+  readonly ending: 'complete' | 'cancelled' | 'failed';
 }
 
 /**
@@ -37,23 +37,29 @@ export async function scan(
   let filesRead = 0;
   let lastUpdate = performance.now();
 
-  for (const { path, open } of files) {
-    if (signal.aborted) return { images, counts, isPartial: true };
+  try {
+    for (const { path, open } of files) {
+      if (signal.aborted) return { images, counts, ending: 'cancelled' };
 
-    const { result, markable } = await read(open);
-    filesRead++;
-    if (!isIgnored(path.slice(path.lastIndexOf('/') + 1), result)) {
-      images.push({ path, open, result, markable });
-      counts = countImage(counts, result);
-    }
+      const { result, markable } = await read(open);
+      filesRead++;
+      if (!isIgnored(path.slice(path.lastIndexOf('/') + 1), result)) {
+        images.push({ path, open, result, markable });
+        counts = countImage(counts, result);
+      }
 
-    if (performance.now() - lastUpdate >= UPDATE_INTERVAL) {
-      onProgress(filesRead, counts);
-      await nextTask();
-      lastUpdate = performance.now();
+      if (performance.now() - lastUpdate >= UPDATE_INTERVAL) {
+        onProgress(filesRead, counts);
+        await nextTask();
+        lastUpdate = performance.now();
+      }
     }
+  } catch (error) {
+    // No file does this, as far as is known. What was read is still good, and the page has to say that it stopped.
+    reportError(error);
+    return { images, counts, ending: 'failed' };
   }
-  return { images, counts, isPartial: false };
+  return { images, counts, ending: 'complete' };
 }
 
 async function read(open: FoundFile['open']): Promise<Pick<ScannedImage, 'result' | 'markable'>> {

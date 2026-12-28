@@ -161,7 +161,15 @@ export interface Texts {
   };
   /** What only the web page says. Its numbers come already formatted. */
   readonly page: {
-    readonly language: string;
+    /** The name of the language that is not shown, in that language. */
+    readonly otherLanguage: string;
+    /** The menu of the page, whose sections are not those of the Report. */
+    readonly menu: {
+      readonly name: string;
+      readonly sections: Readonly<Record<'scan' | 'how', string>>;
+      /** Beside the name of the Scan, for a screen reader, while one runs and another section is open. */
+      readonly scanning: string;
+    };
     /** The badge next to the title, for a screen reader. */
     readonly version: (version: string) => string;
     readonly intro: string;
@@ -179,6 +187,11 @@ export interface Texts {
     readonly cancelling: string;
     readonly complete: (images: string) => string;
     readonly cancelled: (images: string) => string;
+    /** For a fault of the tool: a file that cannot be read does not stop a Scan. */
+    readonly failed: (images: string) => string;
+    /** With the message of a Scan that ended while another section was open. */
+    readonly seeReport: string;
+    readonly closeNotice: string;
     readonly report: string;
     /** Before the counts of a running Scan. */
     readonly soFar: string;
@@ -261,7 +274,6 @@ export interface Texts {
     readonly close: string;
     readonly thirdPartyLicences: string;
     readonly howItWorks: {
-      readonly title: string;
       readonly readTitle: string;
       readonly read: readonly [metadata: string, places: string, names: string, formats: string];
       readonly limitsTitle: string;
@@ -540,7 +552,12 @@ With --json and --csv, warnings go to standard error. To save the Report:
     interrupted: 'Interrupted. The files not listed above were not marked.',
   },
   page: {
-    language: 'Language',
+    otherLanguage: 'Italiano',
+    menu: {
+      name: 'Sections',
+      sections: { scan: 'Scan', how: 'How it works' },
+      scanning: 'scan running',
+    },
     version: (version) => `Version ${version}`,
     intro: 'Find the AI-generation markers that image files declare in their metadata.',
     chooseFolder: 'Choose a folder',
@@ -556,6 +573,9 @@ With --json and --csv, warnings go to standard error. To save the Report:
     cancelling: 'Cancelling after the current file…',
     complete: (images) => `Scan complete. Images: ${images}.`,
     cancelled: (images) => `Scan cancelled. Images: ${images}.`,
+    failed: (images) => `Scan stopped by an unexpected error. Images: ${images}.`,
+    seeReport: 'See the Report',
+    closeNotice: 'Close the notice',
     report: 'Report',
     soFar: 'So far',
     goTo: 'Go to',
@@ -566,7 +586,7 @@ With --json and --csv, warnings go to standard error. To save the Report:
         none: 'Nothing that was read asks for a check. Metadata is easily lost, so this does not mean that no image is AI.',
       },
       declared: {
-        title: 'Declare AI',
+        title: 'AI already declared',
         lead: 'The file itself says so. Before you publish them, decide whether and how to tell whoever sees them.',
         none: 'No image declares AI in what was read. This does not mean that none is AI.',
       },
@@ -655,7 +675,6 @@ With --json and --csv, warnings go to standard error. To save the Report:
     close: 'Close',
     thirdPartyLicences: 'Third-party licences (opens in a new tab)',
     howItWorks: {
-      title: 'How it works',
       readTitle: 'What is read',
       read: [
         'This tool reads the metadata stored in each image file and looks for markers: what says, or may suggest, that the image was generated or edited with AI.',
@@ -946,7 +965,12 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     interrupted: 'Interrotto. I file non elencati sopra non sono stati marcati.',
   },
   page: {
-    language: 'Lingua',
+    otherLanguage: 'English',
+    menu: {
+      name: 'Sezioni',
+      sections: { scan: 'Analizza', how: 'Come funziona' },
+      scanning: 'scansione in corso',
+    },
     version: (version) => `Versione ${version}`,
     intro: 'Trova i marcatori di generazione con IA che i file immagine dichiarano nei metadati.',
     chooseFolder: 'Scegli una cartella',
@@ -962,6 +986,9 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     cancelling: 'Annullamento dopo il file in corso…',
     complete: (images) => `Scansione completata. Immagini: ${images}.`,
     cancelled: (images) => `Scansione annullata. Immagini: ${images}.`,
+    failed: (images) => `Scansione interrotta da un errore imprevisto. Immagini: ${images}.`,
+    seeReport: 'Vedi il Report',
+    closeNotice: 'Chiudi l’avviso',
     report: 'Report',
     soFar: 'Finora',
     goTo: 'Vai a',
@@ -972,7 +999,7 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
         none: 'Nulla di ciò che è stato letto chiede un controllo. I metadati si perdono facilmente, quindi questo non significa che nessuna immagine sia IA.',
       },
       declared: {
-        title: 'Dichiarano IA',
+        title: 'IA già dichiarata',
         lead: 'Lo dice il file stesso. Prima di pubblicarle, valuta se e come dirlo a chi le vedrà.',
         none: 'Nessuna immagine dichiara IA in ciò che è stato letto. Questo non significa che nessuna sia IA.',
       },
@@ -1061,7 +1088,6 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     close: 'Chiudi',
     thirdPartyLicences: 'Licenze di terze parti (si apre in una nuova scheda)',
     howItWorks: {
-      title: 'Come funziona',
       readTitle: 'Che cosa viene letto',
       read: [
         'Questo strumento legge i metadati contenuti in ogni file immagine e cerca i marcatori: ciò che dichiara, o può far pensare, che l’immagine sia stata generata o modificata con l’IA.',

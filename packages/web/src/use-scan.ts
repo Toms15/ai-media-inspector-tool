@@ -23,6 +23,9 @@ export interface Report {
   readonly isPartial: boolean;
 }
 
+/** Gives the files to scan. It never rejects. */
+export type ListFiles = (signal: AbortSignal) => Listing | Promise<Listing>;
+
 interface ScanState {
   readonly running: Running | null;
   readonly report: Report | null;
@@ -44,7 +47,7 @@ export function useScan(focusNext: (isRunning: boolean) => void) {
 
   /** Runs a Scan of what `list` gives. Does nothing while another one runs. */
   const start = useCallback(
-    async (list: (signal: AbortSignal) => Listing | Promise<Listing>): Promise<void> => {
+    async (list: ListFiles): Promise<void> => {
       if (controller.current) return;
       const current = new AbortController();
       controller.current = current;
@@ -82,12 +85,12 @@ export function useScan(focusNext: (isRunning: boolean) => void) {
       });
 
       controller.current = null;
-      const isPartial = isListingPartial || outcome.isPartial;
-      const { length } = outcome.images;
+      const { images, counts } = outcome;
+      const ending = isListingPartial ? 'cancelled' : outcome.ending;
       show({
         running: null,
-        report: { id, ...outcome, unreadableFolders, isPartial },
-        message: (texts) => texts.page[isPartial ? 'cancelled' : 'complete'](texts.number(length)),
+        report: { id, counts, images, unreadableFolders, isPartial: ending !== 'complete' },
+        message: (texts) => texts.page[ending](texts.number(images.length)),
       });
     },
     [focusNext],

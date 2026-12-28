@@ -3,6 +3,7 @@ import { groupTitle, rowId } from './image-groups.tsx';
 import { ImageDetails } from './image-details.tsx';
 import { useTexts } from './language.ts';
 import { MarkSection } from './mark-form.tsx';
+import { usePlace } from './navigation.ts';
 import type { ShownGroup } from './report-images.ts';
 import { Button } from './ui/button.tsx';
 import { Dialog, DialogContent } from './ui/dialog.tsx';
@@ -22,6 +23,8 @@ export function ImageDialog({ opened, onGoTo, onClose }: ImageDialogProps) {
   const { images } = opened?.group ?? { images: [] };
   const position = opened?.position ?? 0;
   const image = images[position];
+  // They are over the whole page, but part of the Scan.
+  const isShown = usePlace().section === 'scan';
 
   const goBy = (step: number) => {
     if (images[position + step]) onGoTo(position + step);
@@ -35,7 +38,7 @@ export function ImageDialog({ opened, onGoTo, onClose }: ImageDialogProps) {
   };
 
   return (
-    <Dialog open={image !== undefined} onOpenChange={(isOpen) => !isOpen && onClose()}>
+    <Dialog open={image !== undefined && isShown} onOpenChange={(isOpen) => !isOpen && onClose()}>
       {opened && image && (
         <DialogContent
           title={page.imageDetails}

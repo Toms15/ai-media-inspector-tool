@@ -1,12 +1,13 @@
 import { useRef, type ChangeEvent } from 'react';
-import { listPicked, type Listing } from './files.ts';
+import { listPicked } from './files.ts';
 import { useTexts } from './language.ts';
 import { Button } from './ui/button.tsx';
 import { classNames } from './ui/class-names.ts';
 import { FileIcon, FolderIcon } from './ui/icons.tsx';
+import type { ListFiles } from './use-scan.ts';
 
 interface ChooseFilesProps {
-  readonly start: (list: () => Listing) => Promise<void>;
+  readonly start: (list: ListFiles) => Promise<void>;
   /** Whether it leaves the room to a Report. */
   readonly isCompact: boolean;
   /** Whether files are being dragged over the page. */

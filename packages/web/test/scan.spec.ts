@@ -58,7 +58,7 @@ test('scans a chosen folder without any network request', async ({ page }, testI
 
     await expect(page.getByRole('status').first()).toHaveText('Scan complete. Images: 5.');
     const sections = page.getByRole('navigation', { name: 'Go to' }).getByRole('button');
-    await expect(sections).toHaveText(['1 To look at', '2 Declare AI', '2 The rest']);
+    await expect(sections).toHaveText(['1 To look at', '2 AI already declared', '2 The rest']);
     // The image that is only online has this status too, and the page says where it is.
     const panel = page.getByRole('button', { name: 'Figures for all the images (5)' });
     await expect(panel).toHaveAccessibleDescription(/No marker found: 2/);
@@ -68,7 +68,7 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     const rows = page.locator('[aria-haspopup=dialog][id^=image-]');
     await expect(rows).toHaveCount(5);
     await sections.nth(1).press('Enter');
-    await expect(page.getByRole('heading', { name: 'Declare AI (2)' })).toBeFocused();
+    await expect(page.getByRole('heading', { name: 'AI already declared (2)' })).toBeFocused();
 
     // Where the others are is said only of those that the filters let through.
     await page.getByRole('searchbox').fill('plain');
@@ -81,15 +81,30 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     await page.getByRole('button', { name: 'IPTC only' }).click();
     await page.getByRole('searchbox').fill('DEEP photos');
     await expect(rows).toHaveText(['<i>edited\uFFFD<i>.pngphotos/deepEdited with AIThe IPTC field says so']);
-    await expect(sections).toHaveText(['0 of 1 To look at', '1 of 2 Declare AI', '0 of 2 The rest']);
+    await expect(sections).toHaveText(['0 of 1 To look at', '1 of 2 AI already declared', '0 of 2 The rest']);
     await expect(panel).toBeVisible();
 
-    await page.getByLabel('Language').selectOption('it');
+    // Another section and back, by the menu and by the browser: nothing is lost, and the title takes the focus.
+    const menu = page.getByRole('navigation', { name: 'Sections' });
+    await menu.getByRole('link', { name: 'How it works' }).press('Enter');
+    await expect(page).toHaveURL(/#how$/);
+    await expect(page.getByRole('heading', { name: 'How it works' })).toBeFocused();
+    await expect(menu.getByRole('link', { name: 'How it works' })).toHaveAttribute('aria-current', 'page');
+    await expect(panel).toBeHidden();
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: 'Scan', exact: true })).toBeFocused();
+    await expect(sections).toHaveText(['0 of 1 To look at', '1 of 2 AI already declared', '0 of 2 The rest']);
+    await page.goForward();
+    await menu.getByRole('link', { name: 'Scan' }).click();
+
+    await page.getByRole('button', { name: 'Italiano' }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'it');
     // The version is read out in words, and is not part of the heading.
     await expect(page.getByRole('banner')).toMatchAriaSnapshot(`
       - heading "Imprinta – AI Image Provenance" [level=1]
       - paragraph: /^Versione \\d+\\.\\d+\\.\\d+$/
+      - button "English"
+      - navigation "Sezioni"
     `);
     await expect(rows).toContainText('Modificata con IA');
     await page.getByRole('searchbox').fill('altrove');
@@ -103,8 +118,22 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     await expect(dialog.getByRole('heading', { name: 'Dettagli dell’immagine' })).toBeFocused();
     await page.keyboard.press('ArrowRight');
     await expect(dialog).toContainText(/generated\.jpg.*2 su 2/s);
-    await page.keyboard.press('Escape');
+    await page.goBack();
+    await expect(dialog).toBeHidden();
     await expect(rows.nth(1)).toBeFocused();
+    // Closed by the page, they leave no step behind: the one before is the other section.
+    await rows.first().press('Enter');
+    await page.keyboard.press('Escape');
+    await expect(rows.first()).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL(/#how$/);
+    await page.goForward();
+
+    // On a narrow phone too the header stays, and nothing scrolls sideways.
+    await page.setViewportSize({ width: 320, height: 600 });
+    await page.getByRole('link', { name: 'Licenze di terze parti' }).focus();
+    await expect(page.getByRole('banner')).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 
     // The CSV the browser saves is the command's, with every image whatever the filters.
     const download = page.waitForEvent('download');
@@ -122,6 +151,32 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     await (await secondChooser).setFiles(empty);
     await expect(page.getByText('Nessuna immagine trovata in ciò che è stato letto.')).toBeVisible();
     await expect(rows).toHaveCount(0);
+
+    // Files dropped on another section open the Scan. It goes on in the background, and its end is told there.
+    const how = page.getByRole('link', { name: 'Come funziona' });
+    await how.click();
+    await page.evaluate(() => {
+      // Holds the Scan until it is told to go on.
+      const { arrayBuffer } = Blob.prototype;
+      const goOn = new Promise((resolve) => document.addEventListener('go-on', resolve));
+      Blob.prototype.arrayBuffer = async function () {
+        await goOn;
+        return arrayBuffer.call(this);
+      };
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File(['Not a PNG'], 'dropped.png'));
+      document.body.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
+    });
+    await expect(page).toHaveURL(/#scan$/);
+    await expect(page.getByRole('button', { name: 'Annulla scansione' })).toBeVisible();
+    await how.click();
+    await expect(page.getByRole('link', { name: 'Analizza (scansione in corso)' })).toBeVisible();
+    await page.evaluate(() => document.dispatchEvent(new Event('go-on')));
+    // Only the notice: the status of the Scan is hidden with it.
+    await expect(page.getByRole('status')).toContainText('Scansione completata. Immagini: 1.');
+    await page.getByRole('button', { name: 'Vedi il Report' }).press('Enter');
+    await expect(page.getByRole('heading', { name: 'Report', exact: true })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Vedi il Report' })).toHaveCount(0);
 
     expect(requests).toEqual([]);
     // And the page's policy is in force: it refuses a fetch.
