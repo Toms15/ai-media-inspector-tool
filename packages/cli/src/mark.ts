@@ -1,7 +1,7 @@
 import type { Declaration } from '@imprinta/core';
 import type { Texts } from '@imprinta/report';
 import { markFile, type FileOutcome } from './marked-file.ts';
-import { print, printablePath } from './terminal.ts';
+import { ownLabel, print, printablePath } from './terminal.ts';
 import { wrap } from './wrap.ts';
 
 /** Marks the files one at a time and prints what came of each. A refusal does not stop the others: true when there was none. */
@@ -26,7 +26,7 @@ function describe(path: string, outcome: FileOutcome, texts: Texts['marking']): 
   const indent = ' '.repeat(width);
   // Text from outside goes further in when it takes more lines, where no line of ours starts.
   const lines = wrap(note(outcome, texts), indent, `${indent}  `);
-  return [texts.outcomes[outcome.outcome].padEnd(width) + printablePath(path), ...lines, ''].join('\n');
+  return [ownLabel(texts.outcomes[outcome.outcome], width) + printablePath(path), ...lines, ''].join('\n');
 }
 
 function note(outcome: FileOutcome, texts: Texts['marking']): string {

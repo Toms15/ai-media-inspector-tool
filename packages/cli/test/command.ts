@@ -29,6 +29,10 @@ export async function folderWith(files: Record<string, string | Uint8Array>): Pr
   return folder;
 }
 
+/** Code to load before the command, which then takes its output for a terminal of the given type. */
+export const onTerminal = (type = 'xterm-256color'): string =>
+  `process.stdout.isTTY = true; process.env.TERM = '${type}';`;
+
 interface Run {
   readonly code: number | null;
   readonly stdout: string;
@@ -41,7 +45,8 @@ export function imprinta(
   { locale = { LC_ALL: 'en_US.UTF-8' } as Record<string, string>, atFirstLine = '', preload = '' } = {},
 ): Promise<Run> {
   return new Promise((resolve) => {
-    const options = { cwd, env: { ...process.env, ...locale } };
+    // FORCE_COLOR must change nothing: the output goes to a pipe, unless a test pretends it is a terminal.
+    const options = { cwd, env: { ...process.env, FORCE_COLOR: '1', ...locale } };
     const code = atFirstLine === '' ? preload : runAtFirstLine(atFirstLine);
     const nodeArgs = code === '' ? [] : ['--import', `data:text/javascript,${encodeURIComponent(code)}`];
     const child = execFile(process.execPath, [...nodeArgs, cli, ...args], options, (_error, stdout, stderr) =>

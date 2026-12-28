@@ -19,6 +19,7 @@ Not on npm or on the web page yet.
 
 - **`imprinta mark`** writes in a JPEG, PNG or WebP that it was generated or edited with AI and, if you want, with which AI system. It records what you declare, and does not check it. It makes a copy, such as `photo-ai.jpg`, or changes the file itself with `--in-place`. It only adds: it never replaces a value, and it refuses files with C2PA (Content Credentials). ([#105](https://github.com/Toms15/imprinta-tool/pull/105), [#106](https://github.com/Toms15/imprinta-tool/pull/106))
 - **The same on the web page:** from the details of an image you can declare the use of AI and download a marked copy. The file you chose stays as it is. ([#107](https://github.com/Toms15/imprinta-tool/pull/107))
+- **Labels in bold on a terminal,** in the list and in `imprinta mark`, so that you can tell a row of the tool's own from a long file name that looks like one. Output to a file or a pipe does not change. ([#115](https://github.com/Toms15/imprinta-tool/pull/115))
 - **Thumbnails on the web page,** drawn by the browser on your device, only to help you recognise the images. The status still comes from the metadata alone. ([#104](https://github.com/Toms15/imprinta-tool/pull/104))
 
 ### Fixed
