@@ -588,7 +588,7 @@ With --json and --csv, warnings go to standard error. To save the Report:
       present: (theme) => `Theme: ${theme}`,
       names: { system: 'System', light: 'Light', dark: 'Dark' },
       stored:
-        'The one thing this page remembers is the theme, if you choose Light or Dark: that word stays in this browser, on this device, and says nothing about your files. With System nothing is stored.',
+        'When you close it, this page remembers only the theme, if you chose Light or Dark. The choice stays in this browser and says nothing about your files.',
     },
     menu: {
       name: 'Sections',
@@ -1029,7 +1029,7 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
       present: (theme) => `Tema: ${theme}`,
       names: { system: 'Sistema', light: 'Chiaro', dark: 'Scuro' },
       stored:
-        'L’unica cosa che la pagina ricorda è il tema, se scegli Chiaro o Scuro: quella parola resta in questo browser, su questo dispositivo, e non dice nulla dei tuoi file. Con Sistema non viene conservato nulla.',
+        'Quando la chiudi, la pagina ricorda solo il tema, se hai scelto Chiaro o Scuro. La scelta resta in questo browser e non dice nulla dei tuoi file.',
     },
     menu: {
       name: 'Sezioni',
