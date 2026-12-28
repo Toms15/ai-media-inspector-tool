@@ -6,6 +6,11 @@ import { provenanceName, type Filters, type ProvenanceChoice } from './filters.t
 import { useTexts } from './language.ts';
 import { StatusBar } from './status-bar.tsx';
 import { StatusLabel } from './status-label.tsx';
+import { Button } from './ui/button.tsx';
+import { Card } from './ui/card.tsx';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible.tsx';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table.tsx';
+import { Toggle } from './ui/toggle.tsx';
 
 interface OverviewProps {
   readonly counts: Counts;
@@ -29,39 +34,37 @@ export function Overview({ counts, total, filters, onChange }: OverviewProps) {
     onChange({ ...filters, [key]: filters[key] === value ? null : value });
 
   return (
-    <section className="rounded-xl border bg-card">
-      <div className="relative grid gap-2 rounded-xl px-4 py-3 hover:bg-muted/60">
-        <h3 className="text-sm font-semibold">
-          {/* The whole head can be clicked, but only the title names the button. */}
-          <button
-            type="button"
-            aria-expanded={isOpen}
-            aria-describedby={isOpen ? undefined : summary}
-            onClick={() => setIsOpen(!isOpen)}
-            className="flex w-full cursor-pointer items-center justify-between gap-2 text-left after:absolute after:inset-0"
-          >
-            {page.allImagesData(number(total))}
-            <ChevronDownIcon className={cn('size-4 shrink-0', isOpen && 'rotate-180')} />
-          </button>
-        </h3>
-        {!isOpen && (
-          <>
-            <StatusBar statuses={counts.statuses} isThin />
-            <p id={summary} className="text-xs text-muted-foreground tabular-nums">
-              {DETECTED_STATUSES.map((status) => `${statuses[status]}: ${number(counts.statuses[status])}`).join(' · ')}
-            </p>
-          </>
-        )}
-      </div>
-      {isOpen && (
-        <div className="grid gap-5 px-4 pt-1 pb-4">
+    <Card className="gap-0 py-1.5">
+      <Collapsible open={isOpen} onOpenChange={setIsOpen}>
+        <div className="relative px-1.5">
+          <h3>
+            {/* The whole head can be clicked, but only the title names the button. Pressed, it does not move, or what covers the head would. */}
+            <CollapsibleTrigger
+              aria-describedby={isOpen ? undefined : summary}
+              render={<Button variant="ghost" />}
+              className="group w-full justify-between text-left after:absolute after:inset-0 active:not-aria-[haspopup]:translate-none"
+            >
+              {page.allImagesData(number(total))}
+              <ChevronDownIcon className="text-muted-foreground group-aria-expanded:rotate-180" />
+            </CollapsibleTrigger>
+          </h3>
+          {!isOpen && (
+            <div className="grid gap-2 px-2.5 pt-1 pb-1.5">
+              <StatusBar statuses={counts.statuses} isThin />
+              <p id={summary} className="text-xs text-muted-foreground tabular-nums">
+                {DETECTED_STATUSES.map((status) => `${statuses[status]}: ${number(counts.statuses[status])}`).join(' · ')}
+              </p>
+            </div>
+          )}
+        </div>
+        <CollapsibleContent className="grid gap-5 px-4 pt-2 pb-2.5 max-[16rem]:px-2">
           <Figure title={texts.imagesByStatus} note={texts.noMarkerWarning}>
             <StatusBar statuses={counts.statuses} onChoose={(status) => toggle('status', status)} />
-            <div className="mt-2 grid sm:-mx-2 sm:flex sm:flex-wrap sm:gap-x-3">
+            <div className="mt-3 flex flex-wrap gap-2">
               {DETECTED_STATUSES.map((status) => (
-                <FigureButton key={status} isOn={filters.status === status} images={counts.statuses[status]} onClick={() => toggle('status', status)}>
+                <FigureToggle key={status} isOn={filters.status === status} images={counts.statuses[status]} onToggle={() => toggle('status', status)}>
                   <StatusLabel status={status} />
-                </FigureButton>
+                </FigureToggle>
               ))}
             </div>
           </Figure>
@@ -73,46 +76,40 @@ export function Overview({ counts, total, filters, onChange }: OverviewProps) {
               <Tools counts={counts} chosen={filters.tool} onChoose={(tool) => toggle('tool', tool)} />
             </Figure>
           </div>
-        </div>
-      )}
-    </section>
+        </CollapsibleContent>
+      </Collapsible>
+    </Card>
   );
 }
 
 function Figure({ title, note, children }: { readonly title: string; readonly note: string | null; readonly children: ReactNode }) {
   return (
     <section className="min-w-0">
-      <h4 className="mb-2 text-sm font-semibold">{title}</h4>
+      <h4 className="mb-2 text-sm font-medium">{title}</h4>
       {children}
       {note !== null && <p className="mt-2 text-xs text-muted-foreground">{note}</p>}
     </section>
   );
 }
 
-const PRESSED = 'aria-pressed:bg-muted aria-pressed:font-semibold aria-pressed:ring-1 aria-pressed:ring-foreground aria-pressed:ring-inset';
-
-interface FigureButtonProps {
+interface FigureToggleProps {
   readonly isOn: boolean;
   readonly images: number;
-  readonly onClick: () => void;
+  readonly onToggle: () => void;
   readonly children: ReactNode;
 }
 
-function FigureButton({ isOn, images, onClick, children }: FigureButtonProps) {
+function FigureToggle({ isOn, images, onToggle, children }: FigureToggleProps) {
   const { number } = useTexts();
   return (
-    <button
-      type="button"
-      aria-pressed={isOn}
-      onClick={onClick}
-      className={cn(
-        'flex min-h-8 cursor-pointer items-center justify-between gap-3 rounded-md px-2 text-left text-sm hover:bg-muted',
-        PRESSED,
-        images === 0 && 'text-muted-foreground',
-      )}
+    <Toggle
+      variant="outline"
+      pressed={isOn}
+      onPressedChange={onToggle}
+      className={cn('max-[20rem]:flex-wrap max-[20rem]:justify-start', images === 0 && 'text-muted-foreground')}
     >
       {children} <span className="tabular-nums">{number(images)}</span>
-    </button>
+    </Toggle>
   );
 }
 
@@ -123,6 +120,12 @@ interface ProvenanceProps {
   readonly onChoose: (choice: ProvenanceChoice) => void;
 }
 
+/** On a phone with the text at 200% there is room for little more than the words. */
+const HEAD = 'max-[16rem]:px-1 max-[16rem]:text-xs';
+/** With large text on a narrow screen, the name of a row goes over its two numbers. */
+const ROW = 'max-[20rem]:grid max-[20rem]:grid-cols-2';
+const ROW_HEAD = cn(HEAD, 'max-[20rem]:col-span-2 max-[20rem]:content-center');
+
 /** IPTC across and C2PA down. Under them, what has no cell of its own. */
 function Provenance({ counts, total, chosen, onChoose }: ProvenanceProps) {
   const texts = useTexts();
@@ -132,53 +135,52 @@ function Provenance({ counts, total, chosen, onChoose }: ProvenanceProps) {
   const cell = (combination: ProvenanceCombination) => {
     const images = number(counts.provenance[combination]);
     return (
-      <td className="p-0.5">
-        <button
-          type="button"
-          aria-pressed={chosen === combination}
+      <TableCell>
+        <Toggle
+          variant="outline"
+          pressed={chosen === combination}
           aria-label={`${provenanceName(texts, combination)}: ${images}`}
           title={provenanceName(texts, combination)}
-          onClick={() => onChoose(combination)}
-          className={cn('h-10 w-full cursor-pointer rounded-md border bg-background tabular-nums hover:border-control', PRESSED)}
+          onPressedChange={() => onChoose(combination)}
+          className="min-h-9 w-full text-sm tabular-nums max-[20rem]:px-0"
         >
           {images}
-        </button>
-      </td>
+        </Toggle>
+      </TableCell>
     );
   };
   const others = [
     ['unknown', total - known],
     ['c2pa_online', counts.c2paOnline],
   ] as const;
-  const head = 'px-1 text-xs font-medium whitespace-nowrap';
   return (
     <>
-      <table className="w-full table-fixed">
-        <thead>
-          <tr>
-            <td className="w-16" />
-            <th scope="col" className={head}>IPTC: {page.yes}</th>
-            <th scope="col" className={head}>IPTC: {page.no}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row" className={cn(head, 'text-left')}>C2PA: {page.yes}</th>
+      <Table className="table-fixed">
+        <TableHeader>
+          <TableRow className={ROW}>
+            <td className="w-24 max-[20rem]:hidden" />
+            <TableHead scope="col" className={HEAD}>IPTC: {page.yes}</TableHead>
+            <TableHead scope="col" className={HEAD}>IPTC: {page.no}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow className={ROW}>
+            <TableHead scope="row" className={ROW_HEAD}>C2PA: {page.yes}</TableHead>
             {cell('iptc_and_c2pa')}
             {cell('c2pa_only')}
-          </tr>
-          <tr>
-            <th scope="row" className={cn(head, 'text-left')}>C2PA: {page.no}</th>
+          </TableRow>
+          <TableRow className={ROW}>
+            <TableHead scope="row" className={ROW_HEAD}>C2PA: {page.no}</TableHead>
             {cell('iptc_only')}
             {cell('neither')}
-          </tr>
-        </tbody>
-      </table>
-      <div className="mt-1 grid">
+          </TableRow>
+        </TableBody>
+      </Table>
+      <div className="mt-2 flex flex-wrap gap-2">
         {others.map(([choice, images]) => (
-          <FigureButton key={choice} isOn={chosen === choice} images={images} onClick={() => onChoose(choice)}>
+          <FigureToggle key={choice} isOn={chosen === choice} images={images} onToggle={() => onChoose(choice)}>
             {provenanceName(texts, choice)}
-          </FigureButton>
+          </FigureToggle>
         ))}
       </div>
     </>
@@ -207,28 +209,26 @@ function Tools({ counts, chosen, onChoose }: ToolsProps) {
       role="list"
       translate="no"
       // Down the first column and then the second, as they are read out.
-      className={cn('-mx-2 grid gap-x-3', isLong && 'grid-flow-col grid-cols-2')}
+      className={cn('-mx-2.5 grid gap-x-3 gap-y-0.5 max-[16rem]:mx-0', isLong && 'grid-flow-col grid-cols-2')}
       style={isLong ? { gridTemplateRows: `repeat(${Math.ceil(tools.length / 2)}, auto)` } : undefined}
     >
       {tools.map(([tool, images]) => (
         <li key={tool} className="min-w-0">
-          <button
-            type="button"
-            aria-pressed={chosen === tool}
-            onClick={() => onChoose(tool)}
+          <Toggle
+            pressed={chosen === tool}
+            onPressedChange={() => onChoose(tool)}
             className={cn(
-              'grid min-h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-muted',
-              PRESSED,
+              'grid w-full',
               // On a phone two columns leave no room for the bars: the numbers say the same.
-              isLong ? 'grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[7.5rem_minmax(0,1fr)_auto]' : 'grid-cols-[7.5rem_minmax(0,1fr)_auto]',
+              isLong ? 'grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[7.5rem_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_auto]',
             )}
           >
             <span className="wrap-anywhere">{tool}</span>
             <span aria-hidden="true" className={cn('h-2', isLong && 'max-sm:hidden')}>
-              <span className="block h-full rounded-r-sm bg-foreground/60" style={{ width: `${(images / most) * 100}%` }} />
+              <span className="block h-full rounded-full bg-foreground/60" style={{ width: `${(images / most) * 100}%` }} />
             </span>
             <span className="tabular-nums">{number(images)}</span>
-          </button>
+          </Toggle>
         </li>
       ))}
     </ul>

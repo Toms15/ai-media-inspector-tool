@@ -39,6 +39,8 @@
   --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.205 0 0);
   --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
   --muted-foreground: oklch(0.54 0 0);
   --accent: oklch(0.97 0 0);
@@ -66,6 +68,8 @@
     --popover-foreground: oklch(0.985 0 0);
     --primary: oklch(0.922 0 0);
     --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
     --muted: oklch(0.269 0 0);
     --muted-foreground: oklch(0.708 0 0);
     --accent: oklch(0.269 0 0);
@@ -97,6 +101,8 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
@@ -111,6 +117,26 @@
   --color-review: var(--review);
   --color-unread: var(--unread);
   --color-error: var(--error);
+  --animate-accordion-down: accordion-down 0.2s ease-out;
+  --animate-accordion-up: accordion-up 0.2s ease-out;
+
+  @keyframes accordion-down {
+    from {
+      height: 0;
+    }
+    to {
+      height: var(--accordion-panel-height, auto);
+    }
+  }
+
+  @keyframes accordion-up {
+    from {
+      height: var(--accordion-panel-height, auto);
+    }
+    to {
+      height: 0;
+    }
+  }
 }
 
 @layer base {
@@ -124,6 +150,15 @@
 
     @variant tall {
       scroll-margin-top: calc(var(--header-height, 0px) + 0.5rem);
+    }
+  }
+
+  /* The same under the header of a dialog. */
+  [data-slot='dialog-content'] * {
+    scroll-margin-block: 0.5rem;
+
+    @variant tall {
+      scroll-margin-top: calc(var(--dialog-header-height, 0px) + 0.5rem);
     }
   }
 
@@ -148,8 +183,8 @@
     }
   }
 
-  /* Who asks for less motion gets none, from any component. An animation still ends, at once, for what waits for its end. */
-  @media (prefers-reduced-motion: reduce) {
+  /* Who asks for less motion gets none, from any component. An animation still ends, at once, for what waits for its end. Nor on paper, or colours are printed half way from the dark theme. */
+  @media (prefers-reduced-motion: reduce), print {
     *,
     ::before,
     ::after {

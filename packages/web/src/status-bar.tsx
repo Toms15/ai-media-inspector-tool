@@ -24,12 +24,12 @@ interface StatusBarProps {
 export function StatusBar({ statuses, isThin = false, onChoose }: StatusBarProps) {
   const texts = useTexts();
   return (
-    <div aria-hidden="true" className={cn('flex gap-0.5 overflow-hidden', isThin ? 'h-1.5 rounded-xs' : 'h-7 rounded-md')}>
+    <div aria-hidden="true" className={cn('flex gap-0.5 overflow-hidden empty:bg-muted', isThin ? 'h-1.5 rounded-full' : 'h-7 rounded-md')}>
       {DETECTED_STATUSES.filter((status) => statuses[status] > 0).map((status) => (
         <div
           key={status}
           title={`${texts.statuses[status]}: ${texts.number(statuses[status])}`}
-          className={cn(isThin ? 'min-w-0.5' : 'min-w-1.5', FILLS[status], onChoose && 'cursor-pointer hover:opacity-80')}
+          className={cn(isThin ? 'min-w-0.5' : 'min-w-1.5', FILLS[status], onChoose && 'hover:opacity-80')}
           style={{ flexGrow: statuses[status], flexBasis: 0 }}
           onClick={onChoose && (() => onChoose(status))}
         />

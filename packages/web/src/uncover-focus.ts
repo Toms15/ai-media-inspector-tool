@@ -14,5 +14,8 @@ export function uncoverFocus({ currentTarget, target, relatedTarget }: FocusEven
   const { top, bottom } = shown.getBoundingClientRect();
   // From nowhere, it may only be the window that has the focus again: a page scrolled away from the control stays there.
   if (!relatedTarget && (bottom < 0 || top > window.innerHeight)) return;
-  shown.scrollIntoView({ block: 'nearest' });
+  // One too high to be whole, as a row can be with very large text, is shown from its start: `nearest` could show only its end.
+  const { scrollMarginTop, scrollMarginBottom } = getComputedStyle(shown);
+  const isTooHigh = bottom - top + parseFloat(scrollMarginTop) + parseFloat(scrollMarginBottom) > window.innerHeight;
+  shown.scrollIntoView({ block: isTooHigh ? 'start' : 'nearest' });
 }

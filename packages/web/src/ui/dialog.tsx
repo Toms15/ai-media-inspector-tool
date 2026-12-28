@@ -1,63 +1,43 @@
-import { useLayoutEffect, useRef, type ComponentProps, type ReactNode } from 'react';
+import type { ComponentProps } from 'react';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { cn } from 'cn';
-import { XIcon } from 'lucide-react';
-import { useTexts } from '../language.ts';
-import { Button } from './button.tsx';
+
+/*
+ * The Dialog of shadcn/ui (base-nova), with the parts in use. Changed: it stays
+ * at the top, so that it does not move as its content changes, and scrolls when
+ * it is higher than the window; it closes at once, without motion; its padding is
+ * that of its parts, and the header stays in sight; the button that closes it is
+ * left to who uses it, which has others beside it. The content is kept while it
+ * is hidden, with what was entered in it.
+ */
 
 export const Dialog = DialogPrimitive.Root;
+export const DialogClose = DialogPrimitive.Close;
 
-interface DialogContentProps extends Pick<ComponentProps<typeof DialogPrimitive.Popup>, 'finalFocus' | 'onKeyDown'> {
-  readonly title: string;
-  /** Under the title, and always in sight. With it the dialog does not move as its content changes. */
-  readonly bar?: ReactNode;
-  /** Which content it shows: another one is read from its start. */
-  readonly contentKey?: number;
-  readonly children: ReactNode;
-}
-
-/**
- * The content is new each time it opens, so it always starts from the top. Who
- * uses it takes the content away as it closes: closed with its content, it is
- * only hidden, and keeps what was entered.
- */
-export function DialogContent({ title, bar, contentKey, finalFocus, onKeyDown, children }: DialogContentProps) {
-  const texts = useTexts();
-  const popup = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (popup.current) popup.current.scrollTop = 0;
-  }, [contentKey]);
+export function DialogContent({ className, ...props }: DialogPrimitive.Popup.Props) {
   return (
     <DialogPrimitive.Portal keepMounted>
-      <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-black/50" />
+      <DialogPrimitive.Backdrop
+        data-slot="dialog-overlay"
+        className="fixed inset-0 isolate z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0"
+      />
       <DialogPrimitive.Popup
-        ref={popup}
-        // The start of what is to be read, and not the first button.
-        initialFocus={(): HTMLElement | null => document.getElementById(TITLE_ID)}
-        finalFocus={finalFocus}
-        onKeyDown={onKeyDown}
+        data-slot="dialog-content"
         className={cn(
-          'fixed left-1/2 z-50 max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-[52rem] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-xl border bg-popover text-sm text-popover-foreground shadow-lg outline-none',
-          bar ? 'top-2' : 'top-1/2 -translate-y-1/2',
+          'fixed top-2 left-1/2 z-50 max-h-[calc(100dvh-1rem)] w-full max-w-[calc(100%-1rem)] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-xl bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 forced-colors:border',
+          className,
         )}
-      >
-        <div className="sticky top-0 grid grid-cols-[minmax(0,1fr)] gap-2 border-b bg-popover px-4 py-3 sm:px-6">
-          <div className="flex items-center justify-between gap-4">
-            <DialogPrimitive.Title id={TITLE_ID} tabIndex={-1} className="text-base font-semibold">
-              {title}
-            </DialogPrimitive.Title>
-            <DialogPrimitive.Close render={<Button variant="outline" size="sm" />}>
-              <XIcon data-icon="inline-start" />
-              {texts.page.close}
-            </DialogPrimitive.Close>
-          </div>
-          {bar}
-        </div>
-        <div className="px-4 py-4 sm:px-6">{children}</div>
-      </DialogPrimitive.Popup>
+        {...props}
+      />
     </DialogPrimitive.Portal>
   );
 }
 
-/** One dialog at most is open. */
-const TITLE_ID = 'dialog-title';
+/** Always in sight, but in a window so low that it would take too much of it. */
+export function DialogHeader({ className, ...props }: ComponentProps<'div'>) {
+  return <div data-slot="dialog-header" className={cn('top-0 z-10 border-b bg-popover p-4 tall:sticky', className)} {...props} />;
+}
+
+export function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
+  return <DialogPrimitive.Title data-slot="dialog-title" className={cn('text-base leading-none font-medium', className)} {...props} />;
+}
