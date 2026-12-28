@@ -11,16 +11,17 @@ import { Points } from './parts.tsx';
 import { Switcher, VARIANTS, type Variant } from './switcher.tsx';
 import { useDeclare } from './use-declare.ts';
 import { useSection } from './use-section.ts';
+import { VariantM } from './variant-m.tsx';
 import { VariantA } from './variant-a.tsx';
 import { VariantB } from './variant-b.tsx';
 import { VariantC } from './variant-c.tsx';
 import { PAGE_TEXTS, WORDS, WordsContext } from './words.ts';
 
-const SHELLS = { A: VariantA, B: VariantB, C: VariantC };
+const SHELLS = { M: VariantM, A: VariantA, B: VariantB, C: VariantC };
 
 function variantOfUrl(): Variant {
   const asked = new URLSearchParams(location.search).get('variant');
-  return VARIANTS.find((variant) => variant === asked) ?? 'A';
+  return asked === 'B' ? asked : (VARIANTS.find((variant) => variant === asked) ?? 'M');
 }
 
 export function PrototypeApp() {
@@ -41,6 +42,16 @@ export function PrototypeApp() {
   }, []);
   const { running, report, message, start, cancel } = useScan(focusNext);
   const declare = useDeclare();
+
+  // Whether the last Scan ended while another section was open, and its Report was not seen yet.
+  const isScanning = running !== null;
+  const [isUnseen, setIsUnseen] = useState(false);
+  const wasScanning = useRef(false);
+  useEffect(() => {
+    if (section === 'scan' || isScanning) setIsUnseen(false);
+    else if (wasScanning.current) setIsUnseen(true);
+    wasScanning.current = isScanning;
+  }, [section, isScanning]);
 
   // What is dropped goes to the open section. "How it works" takes nothing.
   const isTaking = section === 'scan' ? running === null : section === 'declare';
@@ -130,6 +141,9 @@ export function PrototypeApp() {
           scan={scan}
           how={how}
           footer={footer}
+          isScanning={isScanning}
+          notice={isUnseen ? message(texts) : null}
+          onCloseNotice={() => setIsUnseen(false)}
         />
         <Switcher variant={variant} onChange={setVariant} />
       </WordsContext>

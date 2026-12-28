@@ -8,6 +8,9 @@ const it = {
   menu: 'Sezioni',
   sections: { scan: 'Analizza', declare: 'Dichiara IA', how: 'Come funziona' },
   otherLanguage: 'English',
+  scanning: 'scansione in corso',
+  seeReport: 'Vedi il Report',
+  closeNotice: 'Chiudi l’avviso',
   declare: {
     lead: 'Se sai che un’immagine è stata generata o modificata con IA, puoi scriverlo nei metadati di una copia.',
     notChecked: 'Viene registrato ciò che dichiari tu: lo strumento non lo controlla. Il file che hai scelto resta com’è.',
@@ -35,7 +38,7 @@ const it = {
       'È una tua dichiarazione: lo strumento la registra e non la controlla. L’originale resta com’è, e ciò che un file dichiara già non viene mai sostituito.',
     ],
   },
-  variants: { A: 'Schede e una colonna', B: 'Una riga e due riquadri', C: 'Colonna laterale e passi' },
+  variants: { M: 'Mix: schede e passi', A: 'Schede e una colonna', B: 'Una riga e due riquadri', C: 'Colonna laterale e passi' },
   previousVariant: 'Variante precedente',
   nextVariant: 'Variante successiva',
 };
@@ -46,6 +49,9 @@ const en: Words = {
   menu: 'Sections',
   sections: { scan: 'Scan', declare: 'Declare AI', how: 'How it works' },
   otherLanguage: 'Italiano',
+  scanning: 'Scan running',
+  seeReport: 'See the Report',
+  closeNotice: 'Close the notice',
   declare: {
     lead: 'If you know that an image was generated or edited with AI, you can write it in the metadata of a copy.',
     notChecked: 'It records what you declare: this tool does not check it. The file you chose stays as it is.',
@@ -73,7 +79,7 @@ const en: Words = {
       'It is your declaration: this tool records it and does not check it. The original stays as it is, and what a file already declares is never replaced.',
     ],
   },
-  variants: { A: 'Tabs and one column', B: 'One row and two panes', C: 'Side column and steps' },
+  variants: { M: 'Mix: tabs and steps', A: 'Tabs and one column', B: 'One row and two panes', C: 'Side column and steps' },
   previousVariant: 'Previous variant',
   nextVariant: 'Next variant',
 };

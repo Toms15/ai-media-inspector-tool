@@ -26,6 +26,11 @@ export interface ShellProps {
   readonly scan: ReactNode;
   readonly how: ReactNode;
   readonly footer: ReactNode;
+  /** Whether a Scan is running. */
+  readonly isScanning: boolean;
+  /** That a Scan has ended while another section was open. Null when there is nothing to say. */
+  readonly notice: string | null;
+  readonly onCloseNotice: () => void;
 }
 
 export function Title() {
@@ -62,13 +67,25 @@ export function LanguageButton({ language, onLanguage }: Pick<ShellProps, 'langu
 }
 
 /** The three entries: links, because each has an address. */
-export function Menu({ section, className, entry }: { readonly section: SectionName; readonly className: string; readonly entry: string }) {
+export function Menu({ section, className, entry, isScanning = false }: {
+  readonly section: SectionName;
+  readonly className: string;
+  readonly entry: string;
+  /** Puts a sign on the Scan while another section is open. */
+  readonly isScanning?: boolean;
+}) {
   const words = useWords();
   return (
     <nav aria-label={words.menu} className={className}>
       {SECTIONS.map((name) => (
         <a key={name} href={`#${name}`} aria-current={name === section ? 'page' : undefined} className={entry}>
           {words.sections[name]}
+          {isScanning && name === 'scan' && section !== 'scan' && (
+            <>
+              <span aria-hidden="true" className="ml-1.5 size-2 shrink-0 rounded-full bg-foreground motion-safe:animate-pulse" />
+              <span className="sr-only"> ({words.scanning})</span>
+            </>
+          )}
         </a>
       ))}
     </nav>
@@ -281,7 +298,7 @@ export function Done({ declare, isRepeated = false }: {
   const { marking } = useTexts();
   const words = useWords();
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] justify-items-start gap-2 text-sm">
+    <div className="grid grid-cols-[minmax(0,1fr)] justify-items-start gap-2 text-sm wrap-anywhere">
       <p id={DONE_ID} tabIndex={-1} className="font-semibold outline-none">{marking.copy('')}</p>
       <FileText text={printable(declare.copy)} isAddress={false} />
       {!isRepeated && <Declared declare={declare} />}

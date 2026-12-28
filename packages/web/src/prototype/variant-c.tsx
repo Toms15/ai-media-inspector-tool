@@ -43,7 +43,8 @@ export function VariantC({ section, language, onLanguage, declare, isDropping, h
   );
 }
 
-function Steps({ declare, isDropping }: Pick<ShellProps, 'declare' | 'isDropping'>) {
+/** Also in M. */
+export function Steps({ declare, isDropping }: Pick<ShellProps, 'declare' | 'isDropping'>) {
   const { declare: words, sections } = useWords();
   const { image, refused, isDone, isReviewing } = declare;
   const onSubmit = (event: SyntheticEvent) => {
@@ -66,7 +67,7 @@ function Steps({ declare, isDropping }: Pick<ShellProps, 'declare' | 'isDropping
             {image && (
               <div className="flex flex-wrap items-start gap-3">
                 <Thumbnail key={declare.copy} image={image} />
-                <div className="grid min-w-0 flex-1 gap-1 text-sm">
+                <div className="grid min-w-0 flex-1 basis-32 gap-1 text-sm">
                   <ImageName image={image} />
                   <ImageStatus image={image} />
                 </div>
@@ -93,7 +94,7 @@ function Steps({ declare, isDropping }: Pick<ShellProps, 'declare' | 'isDropping
           <Step number={3} title={words.steps.copy} isOpen={isThird}>
             {isThird && isDone && <Done declare={declare} isRepeated />}
             {isThird && !isDone && (
-              <div className="grid grid-cols-[minmax(0,1fr)] justify-items-start gap-3 text-sm">
+              <div className="grid grid-cols-[minmax(0,1fr)] justify-items-start gap-3 text-sm wrap-anywhere">
                 <p id={COPY_ID} tabIndex={-1} className="outline-none">{words.notChecked}</p>
                 <FileText text={printable(declare.copy)} isAddress={false} />
                 <SubmitButton declare={declare} />

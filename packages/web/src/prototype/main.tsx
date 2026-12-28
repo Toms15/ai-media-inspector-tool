@@ -1,4 +1,4 @@
-// PROTOTYPE, throwaway: three menus and three sections for Marker writing, on the real page, chosen by `?variant=`. See NOTES.md.
+// PROTOTYPE, throwaway: menus and sections for Marker writing, on the real page, chosen by `?variant=`. See NOTES.md.
 import { createRoot } from 'react-dom/client';
 import { PrototypeApp } from './app.tsx';
 
