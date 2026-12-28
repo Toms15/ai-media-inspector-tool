@@ -1,0 +1,52 @@
+# Changelog
+
+What changes for the people who use the `imprinta` command or [the web page](https://toms15.github.io/imprinta-tool/), newest version first. How the tool works, and what it cannot tell, is in the [README](https://github.com/Toms15/imprinta-tool/blob/main/README.md).
+
+Changes to paths, JSON, CSV, exit codes or texts are under **Can affect your scripts**.
+
+## Unreleased
+
+Not on npm or on the web page yet.
+
+### Can affect your scripts
+
+- **Paths with a symlink before `..`** now show the real folder in the list, the JSON and the CSV: `link/../a.jpg` becomes, for example, `real/a.jpg`. Before, for a file, the list and the JSON showed the path as you named it, and the CSV showed the path of another file. Other paths do not change. ([#108](https://github.com/Toms15/imprinta-tool/pull/108))
+- **Exit code 1 instead of 0,** in one rare case: you name a file and then a path that cannot be read, because its `..` comes after a folder you cannot enter, and the two looked like the same file. The second was left out without a word; now it is listed as an error. ([#112](https://github.com/Toms15/imprinta-tool/pull/112))
+- **Three or more spaces in a row in a path,** or other blank or invisible characters, are shown as `[…]` in the list, in messages and in a CSV shown in the terminal, so that they cannot make a name look like another row. The JSON, and a CSV saved to a file, keep the exact path. ([#110](https://github.com/Toms15/imprinta-tool/pull/110))
+- **The help and the usage message** have new text, for `imprinta mark`. ([#105](https://github.com/Toms15/imprinta-tool/pull/105))
+
+### Added
+
+- **`imprinta mark`** writes in a JPEG, PNG or WebP that it was generated or edited with AI and, if you want, with which AI system. It records what you declare, and does not check it. It makes a copy, such as `photo-ai.jpg`, or changes the file itself with `--in-place`. It only adds: it never replaces a value, and it refuses files with C2PA (Content Credentials). ([#105](https://github.com/Toms15/imprinta-tool/pull/105), [#106](https://github.com/Toms15/imprinta-tool/pull/106))
+- **The same on the web page:** from the details of an image you can declare the use of AI and download a marked copy. The file you chose stays as it is. ([#107](https://github.com/Toms15/imprinta-tool/pull/107))
+- **Thumbnails on the web page,** drawn by the browser on your device, only to help you recognise the images. The status still comes from the metadata alone. ([#104](https://github.com/Toms15/imprinta-tool/pull/104))
+
+### Fixed
+
+- **`imprinta scan link/..`,** where `link` is a symlink to a folder, could read files of another folder with the same names, or say that a subfolder could not be read. It now reads the right ones. ([#108](https://github.com/Toms15/imprinta-tool/pull/108))
+- **A path that cannot be read no longer hides another file** named after it in the same `imprinta scan`. Both are listed. ([#112](https://github.com/Toms15/imprinta-tool/pull/112))
+
+## 1.1.0 (2026-12-27)
+
+### Can affect your scripts
+
+These come from Rules version 1.2, and concern PNG files with damaged metadata (a wrong checksum), which is skipped. Before, nothing said so. Statuses and exit codes do not change. ([#99](https://github.com/Toms15/imprinta-tool/pull/99))
+
+- **JSON:** `rules_version` is `1.2`, and `skipped_text` also names the metadata skipped in this way.
+- **CSV:** for these files "AI tool" says "Not known" instead of "None found". "IPTC" does too, when the damaged part is the XMP, which may hold the IPTC Digital Source Type.
+- **Counts:** images whose IPTC is "Not known" for this reason are no longer counted under "Neither IPTC nor C2PA".
+- **Texts:** in the details of one file, "Text not read" is now "Metadata not read". The note under the counts is longer.
+
+### Changed
+
+- **The results on the web page** are arranged around what needs a look, in three sections: "To look at", "Declare AI" and "The rest". They replace the table. Each group says what it means and what to do. ([#102](https://github.com/Toms15/imprinta-tool/pull/102))
+- **On the web page** you can also search by name or folder, use every figure as a filter, and go through the images of a group with the arrow keys. ([#102](https://github.com/Toms15/imprinta-tool/pull/102))
+
+## 1.0.0 (2026-12-27)
+
+The first release. ([#97](https://github.com/Toms15/imprinta-tool/pull/97))
+
+- **`imprinta scan`** finds the AI-generation markers that JPEG, PNG, WebP, AVIF and HEIC files declare in their metadata, in single files or whole folders. "No marker found" does not mean "not AI".
+- **The results** are a list with counts, the details of one file, JSON for scripts or CSV for a spreadsheet. Exit codes tell a script whether something needs a look.
+- **The web page** does the same in the browser, with nothing to install. The files never leave your computer.
+- **In Italian and English.**
