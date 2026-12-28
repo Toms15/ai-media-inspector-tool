@@ -2,7 +2,7 @@ import { chmod, lstat, readdir, readFile, stat, symlink } from 'node:fs/promises
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { detect } from '@imprinta/core';
-import { corpus, folderWith, imprinta } from './command.ts';
+import { corpus, folderWith, imprinta, onTerminal } from './command.ts';
 
 const PLAIN = 'jpeg/no-metadata.jpg';
 const GENERATED = 'jpeg/xmp-generated.jpg';
@@ -58,13 +58,13 @@ Marked          b[…]c.png
   expect(await detect(await readFile(join(folder, 'a-ai.jpg')))).toMatchObject({ status: 'generated', ai_tools: ['DALL-E'] });
 
   // Nothing to write is a success, and makes no copy.
-  expect(await imprinta(folder, [...MARK, 'done.jpg', 'a-ai.jpg'], { locale: { LC_ALL: 'it_IT.UTF-8' } })).toEqual({
+  expect(await imprinta(folder, [...MARK, 'done.jpg', 'a-ai.jpg'], { locale: { LC_ALL: 'it_IT.UTF-8' }, preload: onTerminal() })).toEqual({
     code: 0,
     stderr: '',
     stdout: `\
-Già marcata  done.jpg
+\x1b[1mGià marcata\x1b[22m  done.jpg
              Il file contiene già ciò che dichiari: non è stato scritto nulla.
-Già marcata  a-ai.jpg
+\x1b[1mGià marcata\x1b[22m  a-ai.jpg
              Il file contiene già ciò che dichiari: non è stato scritto nulla.
 `,
   });

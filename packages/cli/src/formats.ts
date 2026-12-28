@@ -15,7 +15,7 @@ import {
   type DetailRow,
   type Texts,
 } from '@imprinta/report';
-import { printablePath } from './terminal.ts';
+import { ownLabel, printablePath } from './terminal.ts';
 import { wrap } from './wrap.ts';
 
 /** What a Scan knows once it has ended. */
@@ -45,7 +45,7 @@ export interface Format {
 export function textFormat(texts: Texts, all: boolean): Format {
   const labels = [...Object.values(texts.statuses), texts.folderNotRead];
   const labelWidth = Math.max(...labels.map((label) => label.length));
-  const row = (label: string, path: string) => `${label.padEnd(labelWidth)}  ${printablePath(path)}\n`;
+  const row = (label: string, path: string) => `${ownLabel(label, labelWidth)}  ${printablePath(path)}\n`;
 
   return {
     start: () => '',
