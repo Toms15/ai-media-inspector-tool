@@ -10,7 +10,7 @@ Not on npm or on the web page yet.
 
 ### Can affect your scripts
 
-- **Paths with a symlink before `..`** now show the real folder in the list, the JSON and the CSV: `link/../a.jpg` becomes, for example, `real/a.jpg`. Before, for a file, the list and the JSON showed the path as you named it, and the CSV showed the path of another file. Other paths do not change. ([#108](https://github.com/Toms15/imprinta-tool/pull/108))
+- **Paths with a symlink before `..`** now show the real folder in the list, the details of one file, the JSON and the CSV: `link/../a.jpg` becomes, for example, `real/a.jpg`. Before, for a file, the list and the JSON showed the path as you named it, and the CSV showed the path of another file. Other paths do not change. For a folder, as in `link/..`, the results and the exit code can change too: see Fixed. ([#108](https://github.com/Toms15/imprinta-tool/pull/108))
 - **Exit code 1 instead of 0,** in one rare case: you name a file and then a path that cannot be read, because its `..` comes after a folder you cannot enter, and the two looked like the same file. The second was left out without a word; now it is listed as an error. ([#112](https://github.com/Toms15/imprinta-tool/pull/112))
 - **Three or more spaces in a row in a path,** or other blank or invisible characters, are shown as `[…]` in the list, in messages and in a CSV shown in the terminal, so that they cannot make a name look like another row. The JSON, and a CSV saved to a file, keep the exact path. ([#110](https://github.com/Toms15/imprinta-tool/pull/110))
 - **The help and the usage message** have new text, for `imprinta mark`. ([#105](https://github.com/Toms15/imprinta-tool/pull/105))
@@ -23,7 +23,7 @@ Not on npm or on the web page yet.
 
 ### Fixed
 
-- **`imprinta scan link/..`,** where `link` is a symlink to a folder, could read files of another folder with the same names, or say that a subfolder could not be read. It now reads the right ones. ([#108](https://github.com/Toms15/imprinta-tool/pull/108))
+- **`imprinta scan link/..`,** where `link` is a symlink to a folder, could read files of another folder with the same names, or say that files and subfolders could not be read. It now reads the right ones. ([#108](https://github.com/Toms15/imprinta-tool/pull/108))
 - **A path that cannot be read no longer hides another file** named after it in the same `imprinta scan`. Both are listed. ([#112](https://github.com/Toms15/imprinta-tool/pull/112))
 
 ## 1.1.0 (2026-12-27)
