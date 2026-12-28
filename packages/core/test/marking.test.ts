@@ -260,22 +260,26 @@ test('a value outside the iTXt packet of a PNG is not written twice, and every c
   expect(await marked(png(others))).toBe(png(others + added));
 });
 
-test('the limits of a PNG outside its iTXt packet are exact', async () => {
-  const over = (chunks: string): Promise<unknown> => refusal(png(chunks), declare('generated', 'Tool'));
-  const within = (chunks: string): Promise<string> => marked(png(chunks), declare('generated', 'Tool'));
+const over = (chunks: string): Promise<unknown> => refusal(png(chunks), declare('generated', 'Tool'));
+const within = (chunks: string): Promise<string> => marked(png(chunks), declare('generated', 'Tool'));
 
+test('the limit on the property chunks of a PNG is exact', async () => {
   await within(text(SYSTEM, 'Tool').repeat(32));
   expect(await over(text(SYSTEM, 'Tool').repeat(32) + text(TYPE, ' '))).toBe('too_large');
+});
 
-  for (const make of [text, ztxt]) {
-    await within(make(SYSTEM, 'Tool'.padEnd(65_536)));
-    expect(await over(make(SYSTEM, 'Tool'.padEnd(65_537)))).toBe('too_large');
-    await within(make(XMP_KEYWORD, packet().padEnd(MIB)));
-    // Blank up to the limit, and what is after it is not known.
-    expect(await over(make(XMP_KEYWORD, ' '.repeat(MIB) + valued(TYPE, CAPTURE)))).toBe('too_large');
-    await within(make(PROFILE, profileText(packet().padEnd(MIB))));
-    expect(await over(make(PROFILE, profileText(packet().padEnd(MIB + 1))))).toBe('too_large');
-  }
+// One test for each, as a slow CI runner takes seconds.
+test.each([
+  ['tEXt', text],
+  ['zTXt', ztxt],
+])('the limits of a PNG outside its iTXt packet are exact: %s', async (_type, make) => {
+  await within(make(SYSTEM, 'Tool'.padEnd(65_536)));
+  expect(await over(make(SYSTEM, 'Tool'.padEnd(65_537)))).toBe('too_large');
+  await within(make(XMP_KEYWORD, packet().padEnd(MIB)));
+  // Blank up to the limit, and what is after it is not known.
+  expect(await over(make(XMP_KEYWORD, ' '.repeat(MIB) + valued(TYPE, CAPTURE)))).toBe('too_large');
+  await within(make(PROFILE, profileText(packet().padEnd(MIB))));
+  expect(await over(make(PROFILE, profileText(packet().padEnd(MIB + 1))))).toBe('too_large');
 });
 
 test('writing is for a JPEG, a PNG or a WebP that is not already detected as generated or edited', async () => {
