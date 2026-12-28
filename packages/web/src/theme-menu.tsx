@@ -28,7 +28,16 @@ export function ThemeMenu() {
         <PresentIcon />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuRadioGroup value={theme} onValueChange={chooseTheme}>
+        <DropdownMenuRadioGroup
+          value={theme}
+          onValueChange={chooseTheme}
+          onKeyDownCapture={(event) => {
+            // Held down since the button, it would choose the first theme.
+            if (event.key !== 'Enter' || !event.repeat) return;
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+        >
           {THEMES.map((value) => {
             const Icon = ICONS[value];
             return (
