@@ -15,6 +15,7 @@ import {
   type DetailRow,
   type Texts,
 } from '@imprinta/report';
+import { printablePath } from './terminal.ts';
 import { wrap } from './wrap.ts';
 
 /** What a Scan knows once it has ended. */
@@ -44,7 +45,7 @@ export interface Format {
 export function textFormat(texts: Texts, all: boolean): Format {
   const labels = [...Object.values(texts.statuses), texts.folderNotRead];
   const labelWidth = Math.max(...labels.map((label) => label.length));
-  const row = (label: string, path: string) => `${label.padEnd(labelWidth)}  ${printable(path)}\n`;
+  const row = (label: string, path: string) => `${label.padEnd(labelWidth)}  ${printablePath(path)}\n`;
 
   return {
     start: () => '',
@@ -52,8 +53,7 @@ export function textFormat(texts: Texts, all: boolean): Format {
       const isOnline = isC2paOnline(result);
       if (!all && !isOnline && !needsALook(result.status)) return '';
       const notes = [errorText(texts, result), isOnline ? texts.provenanceCounts.onlineFile : null];
-      // Indented, so that no file name can pass for them in a terminal wide enough: a name is not split, and a long one goes on
-      // from the first column.
+      // Indented by more than the blanks a file name keeps, so that none can pass for them.
       const lines = notes.filter((note) => note !== null).map((note) => `${' '.repeat(labelWidth)}  ${note}\n`);
       return row(texts.statuses[result.status], path) + lines.join('');
     },
@@ -212,7 +212,7 @@ function json(value: unknown): string {
 export function csvFormat(texts: Texts): Format {
   const unreadableFolders: string[] = [];
   // A file gets the names as they are, a terminal must not obey them.
-  const shown = process.stdout.isTTY ? printable : (path: string) => path;
+  const shown = process.stdout.isTTY ? printablePath : (path: string) => path;
 
   return {
     start: () => csvHeader(texts),
@@ -228,7 +228,7 @@ export function csvFormat(texts: Texts): Format {
 
 function warnings(texts: Texts, unreadableFolders: readonly string[], isPartial: boolean): string[] {
   return [
-    ...unreadableFolders.map((path) => `${texts.folderNotRead}: ${printable(path)}`),
+    ...unreadableFolders.map((path) => `${texts.folderNotRead}: ${printablePath(path)}`),
     ...(isPartial ? [texts.partialReport] : []),
   ];
 }

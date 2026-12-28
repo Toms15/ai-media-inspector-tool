@@ -18,14 +18,14 @@ const patched = (code: string): { preload: string } => ({
 test.concurrent('marks a copy of each file, goes on after a refusal, and says what came of each', async () => {
   const folder = await folderWith({
     'a.jpg': PLAIN,
-    'b.png': 'png/no-metadata.png',
+    'b   c.png': 'png/no-metadata.png',
     'c.jpg': 'jpeg/remote-reference.jpg',
     'done.jpg': GENERATED,
     'photos/d.jpg': PLAIN,
     'photos/d-ai.jpg': Buffer.from('theirs'),
     'e\x1b[2J.gif': new Uint8Array(9),
   });
-  const files = ['a.jpg', './a.jpg', 'c.jpg', 'photos/d.jpg', 'e\x1b[2J.gif', 'b.png'];
+  const files = ['a.jpg', './a.jpg', 'c.jpg', 'photos/d.jpg', 'e\x1b[2J.gif', 'b   c.png'];
   await chmod(join(folder, 'a.jpg'), 0o640);
 
   expect(await imprinta(folder, [...MARK, '--ai-system', 'DALL-E', ...files])).toEqual({
@@ -43,13 +43,13 @@ Not marked      photos/d.jpg
                   never overwritten: photos/d-ai.jpg
 Not marked      e\uFFFD[2J.gif
                 Writing is possible only on JPEG, PNG and WebP images.
-Marked          b.png
-                Marked copy: b-ai.png
+Marked          b[…]c.png
+                Marked copy: b[…]c-ai.png
 `,
   });
 
   expect(await readdir(folder)).toEqual(
-    ['a-ai.jpg', 'a.jpg', 'b-ai.png', 'b.png', 'c.jpg', 'done.jpg', 'e\x1b[2J.gif', 'photos'],
+    ['a-ai.jpg', 'a.jpg', 'b   c-ai.png', 'b   c.png', 'c.jpg', 'done.jpg', 'e\x1b[2J.gif', 'photos'],
   );
   expect(await readdir(join(folder, 'photos'))).toEqual(['d-ai.jpg', 'd.jpg']);
   expect(await readFile(join(folder, 'photos/d-ai.jpg'), 'utf8')).toBe('theirs');

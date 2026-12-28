@@ -8,7 +8,7 @@ import { lookUp, type NamedPath } from './files.ts';
 import { csvFormat, detailsFormat, jsonFormat, textFormat, type Format } from './formats.ts';
 import { markFiles } from './mark.ts';
 import { scan } from './scan.ts';
-import { print } from './terminal.ts';
+import { print, printablePath } from './terminal.ts';
 
 /** The exit codes. 0 never means "no AI". */
 const EXIT = {
@@ -149,7 +149,7 @@ function interruption(): AbortSignal {
 }
 
 function usageError(...messages: string[]): number {
-  for (const message of messages) console.error(printable(message));
+  for (const message of messages) console.error(printablePath(message));
   console.error(texts.command.usage);
   return EXIT.usageError;
 }

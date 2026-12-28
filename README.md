@@ -48,7 +48,7 @@ imprinta --version
 | `--help` | Shows the help |
 | `--version` | Prints the version, alone |
 
-Folders are scanned with their subfolders. Hidden files and folders and symlinks inside them are skipped, and files that are not images are ignored. Texts are in Italian or English, following `LC_ALL`, `LC_MESSAGES` or `LANG`.
+Folders are scanned with their subfolders. Hidden files and folders and symlinks inside them are skipped, and files that are not images are ignored. Three or more spaces in a row in a path, or other blank or invisible characters, are shown as `[…]`, so that they cannot make a name look like another row; `--json` has the exact path. Texts are in Italian or English, following `LC_ALL`, `LC_MESSAGES` or `LANG`.
 
 **One file, named alone,** is shown in detail: what IPTC and C2PA each declare, the signal that decided the status, the other AI markers and information found, the state of the signature, and the metadata that could not be read and was skipped. A folder always gives the list and the counts, even when it holds one image. Long values from the file are split over more lines, each further in than the first, except the address of Content Credentials kept online: `--json` has them all whole.
 

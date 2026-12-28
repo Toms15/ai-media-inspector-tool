@@ -1,7 +1,7 @@
 import type { Declaration } from '@imprinta/core';
-import { printable, type Texts } from '@imprinta/report';
+import type { Texts } from '@imprinta/report';
 import { markFile, type FileOutcome } from './marked-file.ts';
-import { print } from './terminal.ts';
+import { print, printablePath } from './terminal.ts';
 import { wrap } from './wrap.ts';
 
 /** Marks the files one at a time and prints what came of each. A refusal does not stop the others: true when there was none. */
@@ -26,11 +26,11 @@ function describe(path: string, outcome: FileOutcome, texts: Texts['marking']): 
   const indent = ' '.repeat(width);
   // Text from outside goes further in when it takes more lines, where no line of ours starts.
   const lines = wrap(note(outcome, texts), indent, `${indent}  `);
-  return [texts.outcomes[outcome.outcome].padEnd(width) + printable(path), ...lines, ''].join('\n');
+  return [texts.outcomes[outcome.outcome].padEnd(width) + printablePath(path), ...lines, ''].join('\n');
 }
 
 function note(outcome: FileOutcome, texts: Texts['marking']): string {
   if (outcome.outcome === 'unchanged') return texts.nothingToWrite;
-  if (outcome.outcome === 'marked') return outcome.copy === null ? texts.inPlace : texts.copy(printable(outcome.copy));
-  return texts.refusals[outcome.reason](printable(outcome.existing ?? ''));
+  if (outcome.outcome === 'marked') return outcome.copy === null ? texts.inPlace : texts.copy(printablePath(outcome.copy));
+  return texts.refusals[outcome.reason](printablePath(outcome.existing ?? ''));
 }
