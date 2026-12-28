@@ -1,6 +1,6 @@
 import { crc32, deflateSync } from 'node:zlib';
 import { expect, test } from 'vitest';
-import { detect, isAiSystemName, isMarkable, mark, type Declaration } from '@imprinta/core';
+import { detect, findRefusal, isAiSystemName, isMarkable, mark, type Declaration } from '@imprinta/core';
 
 /* Marker writing: the marked file is read back, all the rest of it is as it was, and a refusal has its reason. Every file is generated here. */
 
@@ -393,6 +393,43 @@ test.each<[name: string, bytes: string, reason: string]>([
   ['VP8L of another version', webp(riff('VP8L', '\x2f\0\0\0\x20')), 'malformed'],
 ])('%s is refused', async (_case, bytes, reason) => {
   expect(await mark(blob(bytes), declare('generated', 'Tool'))).toEqual({ outcome: 'refused', reason, existing: null });
+  // The same is known before any declaration, unless it is only the name that is refused.
+  const nameless = await mark(blob(bytes), declare());
+  expect(await findRefusal(blob(bytes), await detect(blob(bytes)))).toEqual(nameless.outcome === 'refused' ? nameless : null);
+});
+
+/** What is refused whatever is declared, before anything is. */
+const known = async (bytes: string): Promise<unknown> => {
+  const found = await findRefusal(blob(bytes), await detect(blob(bytes)));
+  return found && (found.existing ?? found.reason);
+};
+
+test('a refusal that no declaration changes is known before one is made', async () => {
+  // It shows the value when it is the reason. No origin is the one of a camera.
+  expect(await known(jpeg(xmpSegment(packet(`${NS} ${TYPE}="${CAPTURE}"`))))).toBe(CAPTURE);
+  expect(await known(png(pngChunk('tEXt', 'parameters\0a cat\nSteps: 20, Sampler: Euler, Seed: 1')))).toBe('already_marked');
+  const gone = blob(jpeg());
+  const detected = await detect(gone);
+  gone.slice = () => Object.assign(new Blob([]), { arrayBuffer: () => Promise.reject(new DOMException('gone', 'NotReadableError')) });
+  expect(await findRefusal(gone, detected)).toEqual({ outcome: 'refused', reason: 'unreadable', existing: null });
+});
+
+test('a refusal that depends on the declaration is not told before it', async () => {
+  // Another name, or a name where there is no place for one: without a name these are marked.
+  const [named, unfillable] = [` ${SYSTEM}="Kling"`, ` ${SYSTEM}=""`].map((attribute) => jpeg(xmpSegment(packet(NS + attribute, `<${SYSTEM}/>`))));
+  for (const [bytes, reason] of [[named, 'Kling'], [unfillable, 'unfillable']] as const) {
+    expect(await known(bytes ?? '')).toBeNull();
+    expect(await refusal(bytes ?? '')).toBe(reason);
+    await marked(bytes ?? '');
+  }
+  // The same origin is already there, and the other one is refused.
+  expect(await known(jpeg(xmpSegment(packet(`${NS} ${TYPE}="${GENERATED}"`))))).toBeNull();
+  // Room for the shorter of the two origins only.
+  const [short, long] = [declare('generated'), declare('edited')];
+  const added = `${NS} ${TYPE}="${GENERATED}"`.length;
+  const full = jpeg(xmpSegment(packet().padEnd(65_533 - 'http://ns.adobe.com/xap/1.0/\0'.length - added)));
+  expect([await refusal(full, short), await refusal(full, long), await known(full)]).toEqual(['marked', 'too_large', null]);
+  for (const bytes of [jpeg(), png(), webp(vp8(4, 3))]) expect(await known(bytes)).toBeNull();
 });
 
 test('the caps let through what is just within them', async () => {

@@ -4,6 +4,14 @@ What changes for the people who use the `imprinta` command or [the web page](htt
 
 Changes to paths, JSON, CSV, exit codes or texts are under **Can affect your scripts**.
 
+## Unreleased
+
+Not on npm or on the web page yet.
+
+### Changed
+
+- **On the web page, the details of an image say at once when it cannot be marked,** and why, as with C2PA (Content Credentials), instead of only after you fill in the form. ([#NNN](https://github.com/Toms15/imprinta-tool/pull/NNN))
+
 ## 1.2.0 (2026-12-28)
 
 ### Can affect your scripts

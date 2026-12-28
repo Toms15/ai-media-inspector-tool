@@ -6,6 +6,7 @@ import { decodePacket, IPTC_EXTENSION, parseXmp, RDF, XMP_NOTE } from '../detect
 import { aiSourceType, type AiSourceType } from '../domain/digital-source-type.ts';
 import { isRemoteManifestUri } from '../domain/remote-manifest.ts';
 import { trimAscii } from '../domain/text.ts';
+import { nextTask } from '../next-task.ts';
 import type { Declaration } from './mark.ts';
 import { Refusal } from './refusal.ts';
 
@@ -18,6 +19,13 @@ export const MAX_PACKET_LENGTH = 1024 * 1024;
  * inside it, so whole values could take hundreds of MiB.
  */
 const MAX_VALUE_LENGTH = 255;
+
+/**
+ * Most characters of a packet read without a pause. Reading one of 1 MB made to
+ * be slow can take ten times as long as the detector does, and the page looks at
+ * an image before a person asks to mark it. Ordinary packets are shorter.
+ */
+const STRETCH_LENGTH = 64 * 1024;
 
 /** The properties written, in the IPTC Extension namespace. */
 export type Property = 'DigitalSourceType' | 'AISystemUsed';
@@ -60,13 +68,20 @@ interface PacketFacts {
 }
 
 /**
- * The packet with what is declared added, and every other character as it was;
- * a new one in place of a blank packet. Null when the file already says it all,
- * in the packet or `elsewhere`. A value that differs is a Refusal, and a packet
- * that cannot be read is Damage.
+ * Reads a packet, and gives what writes it: the packet with what is declared
+ * added, and every other character as it was; a new one in place of a blank
+ * packet. Null when the file already says it all, in the packet or `elsewhere`.
+ * A value that differs is a Refusal, and a packet that cannot be read is Damage.
  */
-export function markPacket(packet: Uint8Array, declaration: Declaration, elsewhere = NO_VALUES): Uint8Array | null {
-  const facts = readPacket(packet);
+export async function packetWriter(
+  packet: Uint8Array,
+  elsewhere = NO_VALUES,
+): Promise<(declaration: Declaration) => Uint8Array | null> {
+  const facts = await readPacket(packet);
+  return (declaration) => markPacket(packet, facts, declaration, elsewhere);
+}
+
+function markPacket(packet: Uint8Array, facts: PacketFacts | null, declaration: Declaration, elsewhere: Values): Uint8Array | null {
   const missing = missingValues(joinValues([facts?.values ?? NO_VALUES, elsewhere]), declaration);
   if (missing.size === 0) return null;
   if (!facts) return new TextEncoder().encode(newPacket(missing));
@@ -99,8 +114,8 @@ export function markPacket(packet: Uint8Array, declaration: Declaration, elsewhe
 }
 
 /** What a packet that is only read says, by the same rules as one that is written. */
-export function packetValues(packet: Uint8Array): Values {
-  return readPacket(packet)?.values ?? NO_VALUES;
+export async function packetValues(packet: Uint8Array): Promise<Values> {
+  return (await readPacket(packet))?.values ?? NO_VALUES;
 }
 
 /** The value of a property outside XMP, read as the detector does and cut as in a packet. Empty when blank. */
@@ -174,10 +189,14 @@ interface OpenElement {
 }
 
 /** Reads a packet, or gives null for a blank one. The checks are those of the detector, with a lower cap on the length. */
-function readPacket(packet: Uint8Array): PacketFacts | null {
+async function readPacket(packet: Uint8Array): Promise<PacketFacts | null> {
   if (packet.length > MAX_PACKET_LENGTH) throw new Refusal('too_large');
   const xml = decodePacket(packet);
   if (xml === '') return null;
+  const pause = async (): Promise<void> => {
+    if (xml.length > STRETCH_LENGTH) await nextTask();
+  };
+  await pause();
   // Also here: the detector may have reached its caps on a file before this packet.
   if (parseXmp(packet).provenance.some(isRemoteManifestUri)) throw new Refusal('c2pa');
 
@@ -262,7 +281,12 @@ function readPacket(packet: Uint8Array): PacketFacts | null {
     found(property, value, isOfImage, takesText && !hasChildren ? tag.fillElement : null);
   });
 
-  parser.write(xml).close();
+  for (let at = 0; at < xml.length; at += STRETCH_LENGTH) {
+    await pause();
+    parser.write(xml.slice(at, at + STRETCH_LENGTH));
+  }
+  await pause();
+  parser.close();
   return { values, blanks, encoding, description: description ?? (rdf && insideRdf(rdf)) };
 }
 

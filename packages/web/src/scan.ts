@@ -1,4 +1,4 @@
-import { detect, isMarkable, UNREADABLE, type DetectionResult } from '@imprinta/core';
+import { detect, isMarkable, nextTask, UNREADABLE, type DetectionResult } from '@imprinta/core';
 import { countImage, isIgnored, NO_COUNTS, type Counts } from '@imprinta/report';
 import { versionOf, type FileVersion } from './file-version.ts';
 import type { FoundFile } from './files.ts';
@@ -79,16 +79,4 @@ async function isEmpty(file: File): Promise<boolean> {
   const { done } = await reader.read();
   await reader.cancel();
   return done;
-}
-
-/** Lets the browser handle clicks and draw. Unlike a timer, it is not slowed down in a background tab. */
-function nextTask(): Promise<void> {
-  return new Promise((resolve) => {
-    const { port1, port2 } = new MessageChannel();
-    port1.onmessage = () => {
-      port1.close();
-      resolve();
-    };
-    port2.postMessage(null);
-  });
 }

@@ -136,8 +136,8 @@ test('scans a chosen folder without any network request', async ({ page }, testI
 test('declares the origin of an image in a copy, which is then read as declared', async ({ page }, testInfo) => {
   const source = testInfo.outputPath('<i>photo.png');
   await writeFile(source, onePixelPng());
-  const other = testInfo.outputPath('zebra.png');
-  await writeFile(other, onePixelPng());
+  const other = testInfo.outputPath('zebra.jpg');
+  await copyFile(new URL('jpeg/c2pa-camera-capture.jpg', corpus), other);
 
   const server = await servePage();
   try {
@@ -174,6 +174,11 @@ test('declares the origin of an image in a copy, which is then read as declared'
     const copy = testInfo.outputPath('copy.png');
     await download.saveAs(copy);
     expect((await readFile(source)).equals(onePixelPng())).toBe(true);
+
+    // One that cannot be marked says so at once, and has no form.
+    await dialog.getByRole('button', { name: 'Next image' }).press('Enter');
+    await expect(dialog.getByRole('region', { name: 'Declare the use of AI' })).toContainText(/^Declare the use of AINot marked.*C2PA/);
+    await expect(submit).toHaveCount(0);
     await page.keyboard.press('Escape');
 
     await choose(page, [copy]);
