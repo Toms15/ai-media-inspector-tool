@@ -78,8 +78,9 @@ export async function isMarkable(source: Blob, { status }: DetectionResult): Pro
  *
  * It keeps no list of such refusals: it does what `mark` does with the least
  * that can be declared, either origin and no name, up to the parts of the
- * marked file. A name is only one more thing that can be refused. The one
- * refusal it cannot tell is `not_confirmed`, which takes a marked file.
+ * marked file. A name is only one more thing that can be refused. It cannot
+ * tell `not_confirmed`, which takes a marked file, nor a refusal whose reason
+ * changes with the origin: those come from `mark`.
  */
 export async function findRefusal(source: Blob, detected: DetectionResult): Promise<Refused | null> {
   const refusals: Refused[] = [];

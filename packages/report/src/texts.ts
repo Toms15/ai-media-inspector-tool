@@ -246,6 +246,8 @@ export interface Texts {
     /** Marker writing, in the details of one image. It never says that the source file changes. */
     readonly declare: {
       readonly title: string;
+      /** Heads the reason, when it takes the place of the form. */
+      readonly cannot: string;
       readonly lead: string;
       readonly origin: string;
       readonly originNeeded: string;
@@ -640,6 +642,7 @@ With --json and --csv, warnings go to standard error. To save the Report:
     imageDetails: 'Image details',
     declare: {
       title: 'Declare the use of AI',
+      cannot: 'This image cannot be marked',
       lead: 'If you know that this image was generated or edited with AI, you can write it in the metadata of a copy. It records what you declare: this tool does not check it. The file you chose stays as it is.',
       origin: 'What do you declare?',
       originNeeded: 'Choose what you declare.',
@@ -1045,6 +1048,7 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     imageDetails: 'Dettagli dell’immagine',
     declare: {
       title: 'Dichiara l’uso dell’IA',
+      cannot: 'Questa immagine non si può marcare',
       lead: 'Se sai che questa immagine è stata generata o modificata con IA, puoi scriverlo nei metadati di una copia. Viene registrato ciò che dichiari tu: lo strumento non lo controlla. Il file che hai scelto resta com’è.',
       origin: 'Che cosa dichiari?',
       originNeeded: 'Scegli che cosa dichiari.',

@@ -182,7 +182,7 @@ test('declares the origin of an image in a copy, which is then read as declared'
 
     // One that cannot be marked says so at once, and has no form.
     await dialog.getByRole('button', { name: 'Next image' }).press('Enter');
-    await expect(dialog.getByRole('region', { name: 'Declare the use of AI' })).toContainText(/^Declare the use of AINot marked.*C2PA/);
+    await expect(dialog.getByRole('region', { name: 'Declare the use of AI' })).toContainText(/^Declare the use of AIThis image cannot be marked.*C2PA/);
     await expect(submit).toHaveCount(0);
     await page.keyboard.press('Escape');
 

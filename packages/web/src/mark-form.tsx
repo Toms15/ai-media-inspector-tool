@@ -41,7 +41,7 @@ export function MarkSection({ image }: { readonly image: ScannedImage }) {
         </div>
       ) : (
         <div className="mt-1">
-          <Refusal refused={refusal} />
+          <Refusal heading={page.declare.cannot} refused={refusal} />
         </div>
       )}
     </section>
@@ -192,14 +192,19 @@ function Outcome({ outcome, copy }: { readonly outcome: MarkOutcome; readonly co
       </div>
     );
   }
-  return <Refusal refused={outcome} />;
+  return <Refusal heading={marking.outcomes.refused} refused={outcome} />;
 }
 
-function Refusal({ refused: { reason, existing } }: { readonly refused: Refused }) {
+interface RefusalProps {
+  readonly heading: string;
+  readonly refused: Refused;
+}
+
+function Refusal({ heading, refused: { reason, existing } }: RefusalProps) {
   const { marking } = useTexts();
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-1 wrap-anywhere">
-      <p className="font-semibold">{marking.outcomes.refused}</p>
+      <p className="font-semibold">{heading}</p>
       <p>{marking.refusals[reason]('')}</p>
       {existing !== null && <FileText text={printable(existing)} isAddress={false} />}
     </div>

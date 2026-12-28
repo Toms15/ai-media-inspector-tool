@@ -295,6 +295,12 @@ test('a value in many nested pieces is read and cut as one', async () => {
   expect(await refusal(png(itxt(deflated(nested), '\x01\0\0\0') + profile(nested) + ztxt(XMP_KEYWORD, nested)))).toBe(`${'T'.repeat(255)}…`);
 });
 
+test('a value across two stretches of a long packet is read whole', async () => {
+  const start = packet(NS, `<${TYPE}>`).indexOf(`<${TYPE}>`);
+  const long = packet(NS, `${' '.repeat(64 * 1024 - start - 40)}<${TYPE}>${CAPTURE}</${TYPE}>`);
+  expect(await refusal(png(itxt(long)))).toBe(CAPTURE);
+});
+
 const XMP = xmpSegment(packet());
 const NOTE = 'xmlns:xmpNote="http://ns.adobe.com/xmp/note/"';
 const REMOTE = ' xmlns:dcterms="http://purl.org/dc/terms/" dcterms:provenance="https://example.com/m.c2pa"';
