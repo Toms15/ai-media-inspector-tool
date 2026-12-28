@@ -133,7 +133,8 @@ Rules version: 1.2
 
 test.concurrent('lists only the images that need a look, in Italian on an Italian system', async () => {
   const folder = await folderWith({
-    'a.jpg': EDITED,
+    // At 80 columns, a terminal would start a line with the forged row.
+    [`a.jpg${' '.repeat(49)}Generata con IA           other.jpg`]: EDITED,
     'b.jpg': NO_MARKER,
     'c.gif': GIF,
     'd.jpg': DAMAGED,
@@ -157,7 +158,7 @@ test.concurrent('lists only the images that need a look, in Italian on an Italia
     code: 1,
     stderr: '',
     stdout: `\
-Modificata con IA         a.jpg
+Modificata con IA         a.jpg[…]Generata con IA[…]other.jpg
 Errore di analisi         d.jpg
                           I metadati XMP sono danneggiati.
 Da verificare             e.jpg
@@ -507,7 +508,7 @@ test.concurrent('a usage error exits 2 before anything is read', async () => {
   const folder = await folderWith({ 'a.jpg': GENERATED });
 
   const [missing, pipe, option, noPath, both] = await Promise.all([
-    imprinta(folder, ['scan', 'a.jpg', 'missing\u001b[2J.jpg']),
+    imprinta(folder, ['scan', 'a.jpg', 'missing\u001b[2J   .jpg']),
     imprinta(folder, ['scan', '/dev/null'], { locale: { LC_ALL: 'it_IT.UTF-8' } }),
     imprinta(folder, ['scan', '--al\u001bl', 'a.jpg']),
     imprinta(folder, ['scan']),
@@ -518,7 +519,7 @@ test.concurrent('a usage error exits 2 before anything is read', async () => {
 Usage: imprinta scan [--all] [--json | --csv] <file or folder>...
        imprinta mark --origin generated|edited [--ai-system <name>] [--in-place] <file>...
 `;
-  expect(missing).toEqual({ code: 2, stdout: '', stderr: `Not found: missing\uFFFD[2J.jpg\n${usage}` });
+  expect(missing).toEqual({ code: 2, stdout: '', stderr: `Not found: missing\uFFFD[2J[…].jpg\n${usage}` });
   expect(pipe).toEqual({
     code: 2,
     stdout: '',
@@ -586,7 +587,7 @@ const CSV_IMAGES = {
   '\u00a0\u0085\u180e\u200b\ufeff\uff1ddamaged.jpg': DAMAGED,
   '+skipped.png': 'png/mention-unreadable-text.png',
   '-cut.heic': 'heic/damage-c2pa-truncated-then-xmp.heic',
-  'cut.jpg': 'jpeg/partial-read-xmp-kept.jpg',
+  'cut   short.jpg': 'jpeg/partial-read-xmp-kept.jpg',
   '@remote.jpg': 'jpeg/remote-reference.jpg',
   '\uff0bingredient.png': 'png/c2pa-ingredient-parent-of.png',
 };
@@ -625,7 +626,7 @@ test.concurrent('--csv has the words of the plugin, a line for every file, and n
     `"'+skipped.png","No marker found","no_marker","","None found","None found","No signature","Not known","","","1.2"`,
     `"'-cut.heic","Generated with AI","generated","Partial read: The C2PA manifest store is corrupt.","Present","Present, not readable","Not verified","Not known","Digital Source Type · XMP · This file","High","1.2"`,
     `"'@remote.jpg","No marker found","no_marker","","None found","${remote}","Not verified","None found","","","1.2"`,
-    `"cut.jpg","Generated with AI","generated","Partial read: The EXIF metadata is corrupt.","Present","Not known","Not known","Not known","Digital Source Type · XMP · This file","High","1.2"`,
+    `"cut   short.jpg","Generated with AI","generated","Partial read: The EXIF metadata is corrupt.","Present","Not known","Not known","Not known","Digital Source Type · XMP · This file","High","1.2"`,
     `"skipped-alone.png","No marker found","no_marker","","Not known","None found","No signature","Not known","","","1.2"`,
     `"skipped-beside-xmp.png","Generated with AI","generated","","Present","None found","No signature","Not known","Digital Source Type · XMP · This file","High","1.2"`,
     `"skipped-other.png","No marker found","no_marker","","None found","None found","No signature","Not known","","","1.2"`,
@@ -649,26 +650,38 @@ test.concurrent('--csv has the words of the plugin, a line for every file, and n
 });
 
 test.concurrent('--csv on a terminal does not let a file name drive it', async () => {
-  const folder = await folderWith({ '\uff20\u001b[2J\n.jpg': NO_MARKER });
+  const folder = await folderWith({ '\uff20\u001b[2J\n   .jpg': NO_MARKER });
 
   const { stdout } = await imprinta(folder, ['scan', '--csv', '.'], { preload: 'process.stdout.isTTY = true;' });
 
-  expect(stdout).toContain('\r\n"\'\uff20\uFFFD[2J\uFFFD.jpg",');
+  expect(stdout).toContain('\r\n"\'\uff20\uFFFD[2J\uFFFD[…].jpg",');
 });
 
 test.concurrent('a file name cannot drive the terminal or fake a line', async () => {
-  const folder = await folderWith({ 'a\u001b[2J\nNo marker found  b\u202e.jpg': GENERATED });
+  const long = `${'long name '.repeat(12)} with  e\u0301 two spaces, 1\uFE0F\u20E3 keycap.jpg`;
+  const folder = await folderWith({
+    'a\u001b[2J\nNo marker found  b\u202e.jpg': GENERATED,
+    // At 80 columns, a terminal would start a line with the forged row.
+    [`b.jpg${' '.repeat(55)}Generated with AI   other.jpg`]: GENERATED,
+    // Blanks that are not spaces, and spaces under combining marks.
+    'c\u00a0\u3000\u200b\u3164\u2800\u00add  \u0301  \u0301e\u{13441}\u{13442}\u{13441}f.jpg': GENERATED,
+    [long]: GENERATED,
+  });
 
   const { stdout } = await imprinta(folder, ['scan', '.']);
 
-  expect(stdout.split('\n')[0]).toBe('Generated with AI   a\uFFFD[2J\uFFFDNo marker found  b\uFFFD.jpg');
+  expect(stdout.split('\n\n')[0]).toBe(`\
+Generated with AI   a\uFFFD[2J\uFFFDNo marker found  b\uFFFD.jpg
+Generated with AI   b.jpg[…]Generated with AI[…]other.jpg
+Generated with AI   c[…]d[…]e[…]f.jpg
+Generated with AI   ${long}`);
 });
 
 // Root can read everything.
 test.skipIf(process.getuid?.() === 0).concurrent('what cannot be read is reported and exits 1', async () => {
-  const folder = await folderWith({ '\uff0dfile/a.jpg': NO_MARKER, 'folder/locked\u001b/a.jpg': NO_MARKER });
+  const folder = await folderWith({ '\uff0dfile/a.jpg': NO_MARKER, 'folder/locked\u001b   x/a.jpg': NO_MARKER });
   await chmod(join(folder, '\uff0dfile/a.jpg'), 0);
-  await chmod(join(folder, 'folder/locked\u001b'), 0);
+  await chmod(join(folder, 'folder/locked\u001b   x'), 0);
 
   try {
     const [file, subfolder, json, csv] = await Promise.all([
@@ -681,20 +694,20 @@ test.skipIf(process.getuid?.() === 0).concurrent('what cannot be read is reporte
     expect(file.code).toBe(1);
     expect(file.stdout).toContain('Analysis error      \uff0dfile/a.jpg\n                    The file could not be read.\n');
     expect(subfolder.code).toBe(1);
-    expect(subfolder.stdout).toContain('Folder not read     folder/locked\uFFFD\n');
+    expect(subfolder.stdout).toContain('Folder not read     folder/locked\uFFFD[…]x\n');
     expect(subfolder.stdout).toContain('Folders that could not be read, whose images are not counted: 1\n');
     expect(subfolder.stdout).toContain('No images were found in what was read.\n');
     // A program reads stdout, a person stderr.
-    const stderr = 'Folder not read: folder/locked\uFFFD\n';
+    const stderr = 'Folder not read: folder/locked\uFFFD[…]x\n';
     expect(json).toMatchObject({ code: 1, stderr });
     expect(JSON.parse(json.stdout)).toMatchObject({
       files: [{ path: '\uff0dfile/a.jpg', status: 'error', signals: [], error: 'failed' }],
-      unreadable_folders: ['folder/locked\u001b'],
+      unreadable_folders: ['folder/locked\u001b   x'],
     });
     expect(csv).toMatchObject({ code: 1, stderr });
     expect(csv.stdout).toContain('\r\n"\'\uff0dfile/a.jpg","Analysis error","error","The file could not be read.",');
   } finally {
-    await chmod(join(folder, 'folder/locked\u001b'), 0o700);
+    await chmod(join(folder, 'folder/locked\u001b   x'), 0o700);
   }
 });
 
