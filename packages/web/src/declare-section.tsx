@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefO
 import { flushSync } from 'react-dom';
 import { imageReasons, printable } from '@imprinta/report';
 import { DeclarationFields, useDeclarationForm, type DeclarationForm } from './declaration-fields.tsx';
-import { chosenFile, type FoundFile } from './files.ts';
+import { chosenFile } from './files.ts';
 import { FileText } from './image-details.tsx';
 import { useTexts } from './language.ts';
 import { Message, Outcome, Refusal } from './marking-outcome.tsx';
@@ -26,6 +26,7 @@ export function DeclareSection({ chosen, isDropping }: DeclareSectionProps) {
   const { declare, declareSection: words } = texts.page;
   const { image, isReading, wrongDrops, choose, clear, forgetWrongDrops } = chosen;
   const chooseButton = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
 
   const onClick = (event: MouseEvent) => {
     forgetWrongDrops();
@@ -59,13 +60,29 @@ export function DeclareSection({ chosen, isDropping }: DeclareSectionProps) {
         ) : (
           <>
             <Step number={1} title={words.steps.image} isOpen>
-              <ChooseImage choose={choose} isReading={isReading} button={chooseButton} />
+              <ChooseImage onChoose={() => input.current?.click()} isReading={isReading} button={chooseButton} />
             </Step>
             <Step number={2} title={words.steps.declaration} />
             <Step number={3} title={words.steps.copy} />
           </>
         )}
       </ol>
+      {/*
+        Not in the first step, which can go away while the picker is open, and
+        with it the image chosen there. No `accept`: with it a phone may convert
+        the image, and its metadata would be lost.
+      */}
+      <input
+        ref={input}
+        type="file"
+        hidden
+        onChange={({ currentTarget }) => {
+          const file = currentTarget.files?.[0];
+          // So that choosing the same file again is a change.
+          currentTarget.value = '';
+          if (file) void choose(chosenFile(file));
+        }}
+      />
     </div>
   );
 }
@@ -81,35 +98,23 @@ function WrongDrop() {
 }
 
 interface ChooseImageProps {
-  readonly choose: (file: FoundFile) => Promise<void>;
+  /** Opens the file picker. */
+  readonly onChoose: () => void;
   readonly isReading: boolean;
   readonly button: RefObject<HTMLButtonElement | null>;
 }
 
 /** The button stays while an image is read: it keeps the focus, and is the way out of a file that takes long. */
-function ChooseImage({ choose, isReading, button }: ChooseImageProps) {
+function ChooseImage({ onChoose, isReading, button }: ChooseImageProps) {
   const { declareSection: words } = useTexts().page;
-  const input = useRef<HTMLInputElement>(null);
   return (
     <div className="grid justify-items-center gap-3 rounded-xl border border-dashed border-input bg-card px-4 py-8 text-center max-[16rem]:px-0">
       {/* On a phone with the text at 200% there is only room for its words. */}
-      <Button ref={button} className="max-[16rem]:px-2" onClick={() => input.current?.click()}>
+      <Button ref={button} className="max-[16rem]:px-2" onClick={onChoose}>
         <FileIcon className="max-[16rem]:hidden" />
         {words.choose}
       </Button>
       <p className="max-w-prose text-sm text-muted-foreground">{isReading ? words.reading : words.dropHint}</p>
-      {/* No `accept`: with it a phone may convert the image, and its metadata would be lost. */}
-      <input
-        ref={input}
-        type="file"
-        hidden
-        onChange={({ currentTarget }) => {
-          const file = currentTarget.files?.[0];
-          // So that choosing the same file again is a change.
-          currentTarget.value = '';
-          if (file) void choose(chosenFile(file));
-        }}
-      />
     </div>
   );
 }
