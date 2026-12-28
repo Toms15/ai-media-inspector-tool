@@ -67,7 +67,7 @@ The tool makes no network request. When a file only has the address of Content C
 
   ```json
   {
-    "detector_version": "1.2.0",
+    "detector_version": "1.3.0",
     "rules_version": "1.2",
     "files": [{ "path": "photos/a.jpg", "status": "generated", "signals": [] }],
     "unreadable_folders": [],
@@ -114,7 +114,7 @@ Exit codes: 0 when every file was marked or already carried the values, 1 when a
 
 Open <https://toms15.github.io/imprinta-tool/> in Safari 16.4, Chrome 111 or Firefox 128, or later. Choose a folder or files, or drop them on the page: it gives the same results as the command, in Italian or English, arranged around what needs a look. Nothing about your files is saved, so closing the tab loses the result.
 
-- **A menu at the top,** always in sight, except in very low windows, such as a phone on its side: "Scan", "Declare AI" (one image at a time, without a scan) and "How it works" (what is read, and what the tool cannot tell). Each has its own address, `#scan`, `#declare` and `#how`, and Back and Forward go through them; Back also closes the details of an image. Changing section or language loses nothing, and a scan goes on in the background: a notice says when it ends. The address never says anything about your files.
+- **A menu at the top,** always in sight, except in very low windows, such as a phone on its side: "Scan", "Declare AI" (one image at a time, without a scan) and "How it works" (what is read, what the tool cannot tell, and what declaring AI writes). Each has its own address, `#scan`, `#declare` and `#how`, and Back and Forward go through them; Back also closes the details of an image. Changing section or language loses nothing, and a scan goes on in the background: a notice says when it ends. The address never says anything about your files.
 - **A Report in three parts,** each image in one place only: "To look at" (to review, in error, with Content Credentials only online, or with metadata read only in part), "AI already declared" (generated or edited, by the AI tools named) and "The rest" (no marker found, which does not mean "not AI", and unsupported formats). The three numbers at the top lead to them. Their groups open and close, and say what they mean and what to do.
 - **Thumbnails:** each row shows the image, drawn by the browser on your device, only to help you recognise it. The status comes from the metadata: the tool does not look at what the image shows. In place of the picture there is an icon with the format when the file is not supported or was not read in full, is an animated AVIF or a HEIC sequence, is very large (over 50 megapixels or 100 MB) or very long and narrow, or when the browser cannot show it, such as HEIC outside Safari.
 - **Figures and filters:** "Figures for all the images" opens the counts by status, provenance metadata and AI tool, for the whole Report. Every figure is a filter, and they work together with each other and with the search by name or folder.
@@ -126,7 +126,7 @@ Open <https://toms15.github.io/imprinta-tool/> in Safari 16.4, Chrome 111 or Fir
 
 The files are read in the browser and never leave the computer: once loaded, the page makes no network request. As a second safeguard, a rule written in the page, its Content Security Policy, tells the browser to block the usual ways of sending data out: background requests, forms, embedded pages and images from the web. That rule has limits. It does not block opening another address, direct connections to other computers (WebRTC), connecting to a site in advance (`preconnect`, in some browsers) or loading scripts and styles from the page's own site. The page's code does none of these once loaded.
 
-Its one link opens the third-party licences, on the same site, when you choose it. The page is hosted by GitHub Pages, which sees the visits as any host does, but never your files.
+Its one link to another page opens the third-party licences, on the same site, when you choose it. The page is hosted by GitHub Pages, which sees the visits as any host does, but never your files.
 
 ## Development
 
