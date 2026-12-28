@@ -10,7 +10,7 @@ Not on npm or on the web page yet.
 
 ### Added
 
-- **The version on the web page,** next to the title.
+- **The version on the web page,** next to the title. ([#121](https://github.com/Toms15/imprinta-tool/pull/121))
 
 ## 1.2.0 (2026-12-28)
 
