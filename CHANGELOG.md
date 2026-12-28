@@ -25,6 +25,7 @@ Not on npm or on the web page yet.
 
 - **`imprinta scan link/..`,** where `link` is a symlink to a folder, could read files of another folder with the same names, or say that files and subfolders could not be read. It now reads the right ones. ([#108](https://github.com/Toms15/imprinta-tool/pull/108))
 - **A path that cannot be read no longer hides another file** named after it in the same `imprinta scan`. Both are listed. ([#112](https://github.com/Toms15/imprinta-tool/pull/112))
+- **The reason why XMP metadata could not be read,** as "The XMP metadata is corrupt" or "The metadata is larger than the analysis limit", now matches the one of the WordPress plugin when the XMP has several faults or a very long name. ([#PRNUM](https://github.com/Toms15/imprinta-tool/pull/PRNUM))
 
 ## 1.1.0 (2026-12-27)
 

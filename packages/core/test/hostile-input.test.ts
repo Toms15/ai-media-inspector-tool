@@ -100,13 +100,38 @@ test.each([
   ['1025 raw > in the values of one element', `<x:a b="${'>'.repeat(1025)}"/>`, 'over_limit'],
   ['1025 namespace declarations', '<x:a xmlns:p="u:p"/>'.repeat(1025), 'over_limit'],
   ['1025 instructions whose name starts with xml', '<?xmlq?>'.repeat(1025), 'over_limit'],
-  ['an element name of 50,001 bytes', `<${'a'.repeat(50001)}/>`, 'over_limit'],
-  ['an instruction name of 50,001 bytes', `<?${'a'.repeat(50001)}?>`, 'over_limit'],
+  ['an element name of 50,001 bytes', `<${'a'.repeat(50001)}/>`, 'damaged_xmp'],
+  ['an attribute name of 50,001 bytes', `<x:a ${'a'.repeat(50001)}=""/>`, 'damaged_xmp'],
+  ['an instruction name of 50,001 bytes', `<?${'a'.repeat(50001)}?>`, 'damaged_xmp'],
   ['an instruction whose name is not closed', '<?x?y?>', 'damaged_xmp'],
 ])('an XMP packet with %s says why it is damage', async (_problem, content, reason) => {
   const xml = packet(`ext:DigitalSourceType="${GENERATED}"`, content);
 
   expect(await detect(jpegWithXmp(xml))).toMatchObject({ status: 'error', signals: [], error_reason: reason });
+});
+
+const TOO_MANY_DECLARATIONS = '<x:a xmlns:p="u:p"/>'.repeat(1025);
+const LONG_URI = `<x:a xmlns:p="${'u'.repeat(1025)}"/>`;
+
+// The same one as the plugin, whose parser reads 512 bytes at a time.
+test.each([
+  ['bytes that are not UTF-8, then too many declarations', `\xff${TOO_MANY_DECLARATIONS}`, 'over_limit'],
+  ['too many declarations, then bytes that are not UTF-8', `${TOO_MANY_DECLARATIONS}\xff`, 'over_limit'],
+  ['a byte order mark of UTF-16, then too many declarations', TOO_MANY_DECLARATIONS, 'damaged_xmp', '\xff\xfe'],
+  ['a bad reference in text, then too many declarations', `&bad;${TOO_MANY_DECLARATIONS}`, 'damaged_xmp'],
+  ['a bad reference in a value, then too many declarations', `<x:a b="&#0;"/>${TOO_MANY_DECLARATIONS}`, 'damaged_xmp'],
+  ['good references, then too many declarations', `&lt;&#9;&#x0010FFFF;${TOO_MANY_DECLARATIONS}`, 'over_limit'],
+  ['too many declarations, then a bad reference', `${TOO_MANY_DECLARATIONS}&bad;`, 'over_limit'],
+  ['-- in a comment, then too many declarations', `<!-- a -- b -->${TOO_MANY_DECLARATIONS}`, 'damaged_xmp'],
+  ['a colon in the name of an instruction, then too many declarations', `<?a:b?>${TOO_MANY_DECLARATIONS}`, 'damaged_xmp'],
+  ['an instruction whose name is not closed, then too many declarations', `<?x?y?>${TOO_MANY_DECLARATIONS}`, 'over_limit'],
+  ['a long namespace URI alone', LONG_URI, 'over_limit'],
+  ['a long namespace URI and an undeclared prefix in one tag', LONG_URI.replace('/>', ' q:b=""/>'), 'damaged_xmp'],
+  ['a long namespace URI, then malformed XML', `${LONG_URI}</x:b>`, 'damaged_xmp'],
+  ['a long namespace URI, then malformed XML over 512 bytes later', `${LONG_URI}${' '.repeat(513)}</x:b>`, 'over_limit'],
+  ['a long namespace URI, then a bad reference over 512 bytes later', `${LONG_URI}${' '.repeat(513)}&bad;`, 'damaged_xmp'],
+])('of two faults in an XMP packet, the first is reported: %s', async (_faults, content, reason, start = '') => {
+  expect((await detect(jpegWithXmp(start + packet('', content)))).error_reason).toBe(reason);
 });
 
 test('stored values are cut by UTF-8 bytes, never inside a character', async () => {
