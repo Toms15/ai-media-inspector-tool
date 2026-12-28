@@ -30,12 +30,13 @@ Not on npm or on the web page yet.
 
 ### Can affect your scripts
 
-These come from Rules version 1.2, and concern PNG files with damaged metadata (a wrong checksum), which is skipped. Before, nothing said so. Statuses and exit codes do not change. ([#99](https://github.com/Toms15/imprinta-tool/pull/99))
+These come from Rules version 1.2, which also reports the XMP, EXIF, IPTC and `Software` metadata of a PNG that is skipped because it is damaged (a wrong checksum). Before, only some other damaged texts were reported. Statuses and exit codes do not change. ([#99](https://github.com/Toms15/imprinta-tool/pull/99))
 
-- **JSON:** `rules_version` is `1.2`, and `skipped_text` also names the metadata skipped in this way.
-- **CSV:** for these files "AI tool" says "Not known" instead of "None found". "IPTC" does too, when the damaged part is the XMP, which may hold the IPTC Digital Source Type.
+- **Every file:** the Rules version is `1.2` instead of `1.1`, in `rules_version` in the JSON, in the last column of each CSV row, and at the end of the list and of the details.
+- **JSON:** `skipped_text` also names the metadata skipped in this way.
+- **CSV:** for these PNG files "AI tool" says "Not known" instead of "None found". "IPTC" does too, when the damaged part is the XMP, which may hold the IPTC Digital Source Type.
 - **Counts:** images whose IPTC is "Not known" for this reason are no longer counted under "Neither IPTC nor C2PA".
-- **Texts:** in the details of one file, "Text not read" is now "Metadata not read". The note under the counts is longer.
+- **Texts:** in the details of one file, of any format, "Text not read" is now "Metadata not read". The note under the counts is longer.
 
 ### Changed
 
