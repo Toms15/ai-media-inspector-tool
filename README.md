@@ -173,7 +173,7 @@ npm run check
 
 To update the submodule: `git -C vendor/ai-media-inspector fetch && git -C vendor/ai-media-inspector checkout <commit>`, then commit `vendor/ai-media-inspector`.
 
-The build stops when a library in it is missing from `THIRD-PARTY-NOTICES.txt`, or is there with another version or licence. How to publish a version: [docs/releasing.md](https://github.com/Toms15/imprinta-tool/blob/main/docs/releasing.md).
+The build stops when a library in it is missing from `THIRD-PARTY-NOTICES.txt`, or is there with another version or licence. How to publish a version: [docs/releasing.md](https://github.com/Toms15/imprinta-tool/blob/main/docs/releasing.md). How to update the dependencies: [docs/dependencies.md](https://github.com/Toms15/imprinta-tool/blob/main/docs/dependencies.md). How to report a security flaw in private: [SECURITY.md](https://github.com/Toms15/imprinta-tool/blob/main/SECURITY.md).
 
 ## Licence
 
