@@ -25,6 +25,11 @@ const answer: RequestListener = (request, response) => {
   }
   if (path === '/to') return response.writeHead(302, { Location: decodeURIComponent(query) }).end();
   if (path.startsWith('/silent')) return;
+  if (path.startsWith('/closed')) return request.socket.destroy();
+  if (path.startsWith('/cut')) {
+    response.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': 1000 }).write('x');
+    return setTimeout(() => request.socket.destroy(), 20);
+  }
   if (path.startsWith('/missing')) return response.writeHead(404, { 'Content-Type': 'text/html' }).end();
   return response.writeHead(200, { 'Content-Type': 'image/jpeg' }).end(path.includes('generated') ? generated : noMarker);
 };
@@ -253,16 +258,29 @@ test.concurrent('only a page the person named on a private host reaches it', asy
 
 test.concurrent('gives up on a site that does not answer, and on a page that takes too long', async () => {
   pages['/dead'] = `${[1, 2, 3, 4, 5].map((n) => `<img src=http://public.example.com:${port}/silent-${n}.jpg>`).join('')}<img src=/alive.jpg>`;
+  pages['/closed'] = [1, 2, 3, 4].map((n) => `<img src=/closed-${n}.jpg>`).join('');
+  pages['/after-closed'] = '<img src=/alive-again.jpg>';
+  // It answers: with redirects to a dead site, then with downloads that break off.
+  const answers = [1, 2, 3].map((n) => `/to?${encodeURIComponent(`http://127.0.0.1:1/${n}.jpg`)}`).concat('/cut-1.jpg', '/cut-2.jpg', '/cut-3.jpg');
+  pages['/answers'] = [...answers, '/after-answers.jpg'].map((path) => `<img src="${path}">`).join('');
   pages['/long'] = '<img src=/long-1.jpg><img src=/long-2.jpg>';
 
-  const [dead, long] = await Promise.all([
+  const [dead, closed, answering, long] = await Promise.all([
     report([`${site}/dead`], network({ shorter: { 30_000: 300 } })),
+    report([`${site}/closed`, `${site}/after-closed`]),
+    report([`${site}/answers`]),
     // From the first image on, the clock is an hour ahead.
     report([`${site}/long`], network({ atAnswer: "if (request.path === '/long-1.jpg') { const now = performance.now(); performance.now = () => now + 3_600_000; }" })),
   ]);
 
   expect(dead.images_not_downloaded.map(({ reason }) => reason)).toEqual([...Array(3).fill('no_answer'), ...Array(2).fill('site_given_up')]);
   expect(dead.files).toMatchObject([{ path: `${site}/alive.jpg` }]);
+  expect(closed.images_not_downloaded.map(({ reason }) => reason)).toEqual([...Array(3).fill('connection'), 'site_given_up']);
+  expect(requests.filter((url) => url.startsWith('/closed-'))).toHaveLength(3);
+  // The next page starts again.
+  expect(closed.files).toMatchObject([{ path: `${site}/alive-again.jpg` }]);
+  expect(answering.images_not_downloaded.map(({ reason }) => reason)).toEqual(Array(6).fill('connection'));
+  expect(answering.files).toMatchObject([{ path: `${site}/after-answers.jpg` }]);
   expect(long).toMatchObject({ files: [{ path: `${site}/long-1.jpg` }], images_not_downloaded: [{ reason: 'page_too_slow' }] });
 });
 

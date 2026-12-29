@@ -22,7 +22,7 @@ export type DownloadFailure =
   | 'connection'
   /** Not HTTP, or compressed in a way that cannot be read. */
   | 'bad_answer'
-  /** The site did not answer for the images of a page that came before, so this one was not asked for. */
+  /** The site did not answer for the images that came before in the page, so this one was not asked for. */
   | 'site_given_up'
   /** The images of the page took too long, so this one was not asked for. */
   | 'page_too_slow';

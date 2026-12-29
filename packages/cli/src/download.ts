@@ -55,6 +55,8 @@ export interface NotDownloaded {
   readonly httpStatus: number | null;
   /** Whether the site had already said that it is a web page. */
   readonly isPage: boolean;
+  /** Whether a site had answered, if only with a redirect or a part of the content. */
+  readonly hasAnswered: boolean;
 }
 
 /** Why a download ended. Never leaves this file. */
@@ -77,7 +79,7 @@ class Failure extends Error {
 export async function downloadImage(address: string, privateHost: string | null, signal: AbortSignal): Promise<DownloadedImage | NotDownloaded> {
   const download = await downloadImageOrPage(address, privateHost, signal, false);
   // Never a page: with `false` it is a failure already, before its content is read.
-  return download.outcome === 'page' ? { outcome: 'not_downloaded', reason: 'web_page', httpStatus: null, isPage: true } : download;
+  return download.outcome === 'page' ? { outcome: 'not_downloaded', reason: 'web_page', httpStatus: null, isPage: true, hasAnswered: true } : download;
 }
 
 /** The same, of an address that can also be that of a web page: what the site answers tells which, in one request. */
@@ -89,9 +91,10 @@ export async function downloadImageOrPage(
 ): Promise<DownloadedImage | DownloadedPage | NotDownloaded> {
   signal.throwIfAborted();
   let isPage = false;
+  let hasAnswered = false;
   try {
     return await within(MAX_DOWNLOAD_TIME, 'too_slow', signal, async (signal) => {
-      const { response, ...place } = await follow(new URL(address), privateHost, signal);
+      const { response, ...place } = await follow(new URL(address), privateHost, signal, () => (hasAnswered = true));
       try {
         const type = response.headers['content-type'] ?? '';
         const contentType = type.split(';', 1).join().trim().toLowerCase();
@@ -106,7 +109,7 @@ export async function downloadImageOrPage(
     });
   } catch (error) {
     if (!(error instanceof Failure)) throw error;
-    return { outcome: 'not_downloaded', reason: error.reason, httpStatus: error.httpStatus, isPage };
+    return { outcome: 'not_downloaded', reason: error.reason, httpStatus: error.httpStatus, isPage, hasAnswered };
   }
 }
 
@@ -135,6 +138,7 @@ async function follow(
   url: URL,
   privateHost: string | null,
   signal: AbortSignal,
+  onAnswer: () => void,
 ): Promise<{ readonly response: IncomingMessage; readonly address: string; readonly privateHost: string | null }> {
   for (let redirects = 0; ; redirects++) {
     // Once somewhere else, nothing leads back: a public site never leads to a private address.
@@ -142,6 +146,7 @@ async function follow(
     const response = await within(MAX_ANSWER_TIME, 'no_answer', signal, async (signal) =>
       request(url, await addressesOf(url, privateHost !== null, signal), signal),
     );
+    onAnswer();
     const { statusCode: status = 0 } = response;
     if (status === 200) return { response, address: url.href, privateHost };
 

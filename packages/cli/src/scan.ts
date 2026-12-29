@@ -13,7 +13,7 @@ import { clearProgress, print, showProgress } from './terminal.ts';
 const MAX_PAGE_TIME = 30 * 60_000;
 /** After how many images in a row without an answer a site is not asked for those left in a page. */
 const MAX_SILENCES = 3;
-/** No answer came. A site that is slow to send an image has answered. */
+/** No answer came, unless `hasAnswered` says otherwise. */
 const SILENCES: ReadonlySet<DownloadFailure> = new Set(['no_answer', 'host_not_found', 'connection']);
 /** Nothing was asked for. */
 const NOT_ASKED: ReadonlySet<DownloadFailure> = new Set(['private_address', 'site_given_up', 'page_too_slow']);
@@ -39,8 +39,6 @@ export async function scan(named: readonly NamedPath[], format: Format, signal: 
 
   /** The addresses already in the Report. */
   const seen = new Set<string>();
-  /** How many images in a row each site gave no answer for. */
-  const silences = new Map<string, number>();
 
   const reportImage = async (address: string, page: string | null, answer: DownloadedImage | NotDownloaded) => {
     const result = await readImage(address, answer);
@@ -62,6 +60,8 @@ export async function scan(named: readonly NamedPath[], format: Format, signal: 
     if (addresses.length === 0 || rest.hasMore || rest.unusable > 0) pages.incomplete++;
     await print(format.page(page, { ...rest, images: addresses.length, repeated: addresses.length - left.length }));
 
+    /** How many images in a row each site gave no answer for. */
+    const silences = new Map<string, number>();
     const start = performance.now();
     for (const [index, address] of left.entries()) {
       showProgress(format.progress(index + 1, left.length));
@@ -72,7 +72,8 @@ export async function scan(named: readonly NamedPath[], format: Format, signal: 
       else if (silent >= MAX_SILENCES) answer = notDownloadedFor('site_given_up');
       else {
         answer = await downloadImage(address, privateHost, signal);
-        silences.set(site, answer.outcome === 'not_downloaded' && SILENCES.has(answer.reason) ? silent + 1 : 0);
+        const isSilence = answer.outcome === 'not_downloaded' && !answer.hasAnswered && SILENCES.has(answer.reason);
+        silences.set(site, isSilence ? silent + 1 : 0);
       }
       // One that was not asked for can still be, when the person names it too.
       if (answer.outcome === 'downloaded' || !NOT_ASKED.has(answer.reason)) seen.add(address);
@@ -162,5 +163,5 @@ function nameIn(address: string): string {
 }
 
 function notDownloadedFor(reason: DownloadFailure): NotDownloaded {
-  return { outcome: 'not_downloaded', reason, httpStatus: null, isPage: false };
+  return { outcome: 'not_downloaded', reason, httpStatus: null, isPage: false, hasAnswered: false };
 }
