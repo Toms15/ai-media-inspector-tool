@@ -7,10 +7,10 @@
       browser refuses fetches, forms, frames and images from the network. It does
       not stop navigation, WebRTC, preconnect in some browsers, or scripts and
       styles from the page's own site, so the code must not use them after load:
-      the one link, to the licences, is opened only by who chooses it. The policy
-      comes before anything it governs. worker-src is there because it would
-      otherwise fall back to script-src, and a worker loaded from a file does not
-      inherit this policy.
+      the one link to another page, to the licences, is opened only by who chooses
+      it. The policy comes before anything it governs. worker-src is there because
+      it would otherwise fall back to script-src, and a worker loaded from a file
+      does not inherit this policy.
     -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1">
