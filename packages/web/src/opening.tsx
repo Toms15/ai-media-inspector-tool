@@ -1,5 +1,5 @@
 import { cn } from 'cn';
-import { ImagesIcon, PenLineIcon } from 'lucide-react';
+import { PenLineIcon } from 'lucide-react';
 import { TOOL_NAME } from '@imprinta/report';
 import { ChooseButton, DROPPING, HAS_FOLDER_PICKER } from './choose-files.tsx';
 import { Command } from './command.tsx';
@@ -7,7 +7,7 @@ import { useTexts } from './language.ts';
 import { followLink } from './navigation.ts';
 import { ProjectLinks } from './project-links.tsx';
 import { buttonVariants } from './ui/button.tsx';
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from './ui/empty.tsx';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from './ui/empty.tsx';
 import type { ListFiles } from './use-scan.ts';
 
 /**
@@ -35,7 +35,7 @@ export function Opening({ start, isDropping }: OpeningProps) {
   const { page } = useTexts();
   const { opening } = page;
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] justify-items-center gap-8">
+    <div className="grid grid-cols-[minmax(0,1fr)] justify-items-center gap-4 tall:gap-8">
       <div className="grid justify-items-center gap-3 text-center text-balance">
         <p className="sm:tall:text-xl">{opening.lead}</p>
         {/* Before the buttons, so that it is read before any file is chosen. */}
@@ -52,19 +52,17 @@ export function Opening({ start, isDropping }: OpeningProps) {
           </a>
         </div>
       </div>
-      <Empty className={cn('border', isDropping && DROPPING)}>
-        <EmptyHeader>
-          <EmptyMedia>
-            <ImagesIcon />
-          </EmptyMedia>
-          <EmptyTitle>{page.dropHint}</EmptyTitle>
-          <EmptyDescription>{page.uploadPrompt}</EmptyDescription>
-        </EmptyHeader>
+      <Empty className={cn('border p-4 tall:p-6', isDropping && DROPPING)}>
+        {/* First, to be in sight without scrolling on a small phone and in a low window. */}
         {HAS_FOLDER_PICKER && (
           <EmptyContent>
             <ChooseButton what="files" start={start} variant="outline" />
           </EmptyContent>
         )}
+        <EmptyHeader>
+          <EmptyTitle>{page.dropHint}</EmptyTitle>
+          <EmptyDescription>{page.uploadPrompt}</EmptyDescription>
+        </EmptyHeader>
         <EmptyDescription>{page.resultLost}</EmptyDescription>
       </Empty>
       <div className="grid w-full max-w-xl justify-items-center gap-2">

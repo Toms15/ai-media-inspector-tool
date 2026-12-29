@@ -54,6 +54,10 @@ test('scans a chosen folder without any network request', async ({ page, context
 
     // The opening: one title, a command to copy, and links that say nothing to the other sites.
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(['Imprinta – AI Image Provenance']);
+    // Before anything takes the focus, which would scroll the page.
+    const chooseFolder = page.getByRole('button', { name: 'Choose a folder' });
+    await expect(chooseFolder).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: 'Choose files' })).toBeInViewport({ ratio: 1 });
     const toCopy = 'npx imprinta@latest scan https://example.com/article';
     const copy = page.getByRole('button', { name: `Copy ${toCopy}` });
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -66,8 +70,6 @@ test('scans a chosen folder without any network request', async ({ page, context
     await expect(page.getByRole('link', { name: 'npm (opens in a new tab)' })).toHaveAttribute('rel', 'noopener noreferrer');
 
     const chooser = page.waitForEvent('filechooser');
-    const chooseFolder = page.getByRole('button', { name: 'Choose a folder' });
-    await expect(chooseFolder).toBeInViewport({ ratio: 1 });
     await chooseFolder.press('Enter');
     await (await chooser).setFiles(folder);
 
