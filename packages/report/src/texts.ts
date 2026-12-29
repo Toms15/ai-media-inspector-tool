@@ -415,7 +415,7 @@ const en: Texts = {
       connection: 'The connection to the site failed or broke off.',
       bad_answer: 'The answer of the site could not be read.',
       site_given_up: 'Not requested: the site had not answered for three images of this page in a row.',
-      page_too_slow: 'Not requested: the images of this page were taking more than 30 minutes.',
+      page_too_slow: 'Not requested: the images of this page had already taken 30 minutes.',
     },
     httpStatus: (code) => `(Code ${code})`,
     servedCopy:
@@ -435,7 +435,7 @@ const en: Texts = {
     },
     images: 'Images found',
     noImages: 'No images to download were found in this page. JavaScript may add them, and this tool does not run it.',
-    hasMore: 'The page has more images than the 1,000 this tool reads at most: the others were left out.',
+    hasMore: 'The page has more than this tool reads at most, 1,000 images or 50,000 addresses: the rest was left out.',
     repeated: 'Already in this Report, and not repeated',
     embedded: 'Images or placeholders written inside the page itself, not scanned',
     unusable: 'Images whose address this tool does not open, not scanned',
@@ -910,7 +910,7 @@ const it: Texts = {
       connection: 'La connessione al sito non è riuscita o si è interrotta.',
       bad_answer: 'Non è stato possibile leggere la risposta del sito.',
       site_given_up: 'Non richiesta: il sito non aveva risposto per tre immagini di seguito di questa pagina.',
-      page_too_slow: 'Non richiesta: le immagini di questa pagina stavano richiedendo più di 30 minuti.',
+      page_too_slow: 'Non richiesta: le immagini di questa pagina avevano già richiesto 30 minuti.',
     },
     httpStatus: (code) => `(Codice ${code})`,
     servedCopy:
@@ -923,14 +923,14 @@ const it: Texts = {
   pages: {
     label: 'Pagina web',
     notRead: 'Pagina non letta',
-    notReadCount: 'Pagine web che non è stato possibile leggere, le cui immagini non sono contate',
+    notReadCount: 'Pagine web che non è stato possibile leggere, con immagini non contate',
     reasons: {
       other_answer: 'Il sito non ha inviato la pagina.',
       too_large: 'La pagina supera i 10 MB.',
     },
     images: 'Immagini trovate',
     noImages: 'In questa pagina non è stata trovata nessuna immagine da scaricare. Può aggiungerle JavaScript, che questo strumento non esegue.',
-    hasMore: 'La pagina ha più immagini delle 1.000 che questo strumento legge al massimo: le altre sono state tralasciate.',
+    hasMore: 'La pagina ha più di quanto questo strumento legge al massimo, 1.000 immagini o 50.000 indirizzi: il resto è stato tralasciato.',
     repeated: 'Già in questo Report, e non ripetute',
     embedded: 'Immagini o segnaposto scritti dentro la pagina stessa, non scansionati',
     unusable: 'Immagini il cui indirizzo questo strumento non apre, non scansionate',

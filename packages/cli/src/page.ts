@@ -110,13 +110,16 @@ export function findImages(html: string, address: string): PageImages {
 
     if (name === 'base' && base === null) {
       const href = attribute('href');
-      if (href !== '' && href.length <= MAX_ADDRESS_LENGTH) base = URL.parse(href, address)?.href ?? null;
+      const url = href !== '' && href.length <= MAX_ADDRESS_LENGTH ? URL.parse(href, address) : null;
+      // Browsers ignore these two.
+      if (url !== null && url.protocol !== 'data:' && url.protocol !== 'javascript:') base = url.href;
     } else if (name === 'picture') {
       picture = { source: null };
     } else if (name === 'source' && picture !== null) {
       // Its `src` means nothing here.
       picture.source = firstOf(picture.source, largest(attribute('data-srcset'), ''), largest(attribute('srcset'), ''));
-    } else if (name === 'img') {
+    } else if (name === 'img' || (name === 'image' && !tokenizer.inForeignNode)) {
+      // Outside a drawing `<image>` is another name for `<img>`.
       tokenizer.inForeignNode = false; // It ends a drawing left open.
       const source = firstOf(
         // What waits for a script comes first: beside it there is often a small stand-in.

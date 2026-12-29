@@ -20,7 +20,7 @@ const answer: RequestListener = (request, response) => {
   const [path = '', query = ''] = url.split('?', 2);
   const page = pages[path];
   if (page !== undefined) {
-    const type = { latin1: 'text/html; charset=ISO-8859-1', gzip: 'text/html' }[query] ?? 'Text/HTML';
+    const type = { latin2: 'text/html; charset=ISO-8859-2', gzip: 'text/html' }[query] ?? 'Text/HTML';
     return response.writeHead(200, { 'Content-Type': type, ...(query === 'gzip' && { 'Content-Encoding': 'gzip' }) }).end(page);
   }
   if (path === '/to') return response.writeHead(302, { Location: decodeURIComponent(query) }).end();
@@ -81,28 +81,32 @@ test.concurrent('finds one version of each image that the HTML shows', async () 
     <video poster=/no-poster.jpg><source src=/no-video.jpg srcset=/no-video.jpg></video><input type=image src=/no-input.jpg>
     <noscript><img src=/noscript.jpg></noscript><template><img src=/no-template.jpg><template></template><img src=/no-template.jpg></template>
     <svg><title/><style/><image href=/no-svg.jpg /></svg><iframe srcdoc="<img src=/no-frame.jpg>"><img src=/no-frame.jpg></iframe>
-    <img src="#"><img src=""><img><img src=about:blank><b><i></b><img src=/last.jpg`;
+    <img src="#"><img src=""><img><img src=about:blank><image src=/image.jpg><b><i></b><img src=/last.jpg`;
 
   expect(await imagesOf('/found', `${html}>`)).toEqual([
     '/no-base-yet.jpg', '/base/relative.jpg', '/up.jpg?a=1&b=2', '/wide,comma.jpg', '/dense.jpg', '/src.jpg', '/only.jpg', '/valid.jpg',
-    '/lazy.jpg', '/lazy-set.jpg', '/in-picture.jpg', '/first.jpg', '/noscript.jpg', '/last.jpg',
+    '/lazy.jpg', '/lazy-set.jpg', '/in-picture.jpg', '/first.jpg', '/noscript.jpg', '/image.jpg', '/last.jpg',
   ]);
+  // From where the page is after a redirect, and whatever a base that browsers ignore says.
+  pages['/folder/moved'] = '<base href="data:,"><img src=moved.jpg>';
+  expect((await report([`${site}/to?/folder/moved`])).files).toMatchObject([{ path: `${site}/folder/moved.jpg` }]);
 });
 
 test.concurrent('reads addresses in the encoding of the page', async () => {
   const image = '<img src="/caf\u00E9.jpg">';
   const latin = Buffer.from(image, 'latin1');
-  const expected = ['/caf%C3%A9.jpg'];
+  // In ISO-8859-2 this is an ą, in the encoding of old western pages a ±.
+  const latin2 = Buffer.from('<img src="/\xB1.jpg">', 'latin1');
 
   expect(
     await Promise.all([
       imagesOf('/utf-8', image),
-      imagesOf('/declared', Buffer.concat([Buffer.from('<meta charset="windows-1252">'), latin])),
-      imagesOf('/header', latin, '?latin1'),
+      imagesOf('/declared', Buffer.concat([Buffer.from('<meta charset="ISO-8859-2">'), latin2])),
+      imagesOf('/header', latin2, '?latin2'),
       imagesOf('/utf-16', Buffer.from(`\uFEFF${image}`, 'utf16le')),
       imagesOf('/unknown', Buffer.concat([Buffer.from('<meta charset="nothing">'), latin])),
     ]),
-  ).toEqual(Array(5).fill(expected));
+  ).toEqual([['/caf%C3%A9.jpg'], ['/%C4%85.jpg'], ['/%C4%85.jpg'], ['/caf%C3%A9.jpg'], ['/caf%C3%A9.jpg']]);
 });
 
 test.concurrent('the list has the images under their page, with files and folders, and each address once', async () => {
@@ -199,12 +203,14 @@ Some images of a web page may be missing: this tool reads the page as the site s
 test.concurrent('the exit code is 0 only for a page whose images were all read', async () => {
   pages['/clean'] = '<img src=/clean.jpg>';
   pages['/empty'] = '<p>';
+  pages['/not-opened'] = '<img src=/clean.jpg><img src="ftp://example.com/a.jpg">';
   pages['/page-as-image'] = '<img src=/empty>';
 
-  const [clean, empty, soft] = await Promise.all(['/clean', '/empty', '/page-as-image'].map((path) => report([site + path])));
+  const [clean, empty, notOpened, soft] = await Promise.all(['/clean', '/empty', '/not-opened', '/page-as-image'].map((path) => report([site + path])));
 
   expect(clean?.code).toBe(0);
   expect(empty?.code).toBe(1);
+  expect(notOpened).toMatchObject({ code: 1, files: [{}], images_not_downloaded: [] });
   expect(soft).toMatchObject({ code: 1, images_not_downloaded: [{ path: `${site}/empty`, reason: 'web_page' }] });
 });
 
@@ -258,7 +264,8 @@ test.concurrent('only a page the person named on a private host reaches it', asy
 
 test.concurrent('gives up on a site that does not answer, and on a page that takes too long', async () => {
   pages['/dead'] = `${[1, 2, 3, 4, 5].map((n) => `<img src=http://public.example.com:${port}/silent-${n}.jpg>`).join('')}<img src=/alive.jpg>`;
-  pages['/closed'] = [1, 2, 3, 4].map((n) => `<img src=/closed-${n}.jpg>`).join('');
+  // The answer after the first starts the count again.
+  pages['/closed'] = ['closed-1', 'between', 'closed-2', 'closed-3', 'closed-4', 'closed-5'].map((name) => `<img src=/${name}.jpg>`).join('');
   pages['/after-closed'] = '<img src=/alive-again.jpg>';
   // It answers: with redirects to a dead site, then with downloads that break off.
   const answers = [1, 2, 3].map((n) => `/to?${encodeURIComponent(`http://127.0.0.1:1/${n}.jpg`)}`).concat('/cut-1.jpg', '/cut-2.jpg', '/cut-3.jpg');
@@ -266,7 +273,7 @@ test.concurrent('gives up on a site that does not answer, and on a page that tak
   pages['/long'] = '<img src=/long-1.jpg><img src=/long-2.jpg>';
 
   const [dead, closed, answering, long] = await Promise.all([
-    report([`${site}/dead`], network({ shorter: { 30_000: 300 } })),
+    report([`${site}/dead`], network({ shorter: { 30_000: 600 } })),
     report([`${site}/closed`, `${site}/after-closed`]),
     report([`${site}/answers`]),
     // From the first image on, the clock is an hour ahead.
@@ -275,10 +282,10 @@ test.concurrent('gives up on a site that does not answer, and on a page that tak
 
   expect(dead.images_not_downloaded.map(({ reason }) => reason)).toEqual([...Array(3).fill('no_answer'), ...Array(2).fill('site_given_up')]);
   expect(dead.files).toMatchObject([{ path: `${site}/alive.jpg` }]);
-  expect(closed.images_not_downloaded.map(({ reason }) => reason)).toEqual([...Array(3).fill('connection'), 'site_given_up']);
-  expect(requests.filter((url) => url.startsWith('/closed-'))).toHaveLength(3);
+  expect(closed.images_not_downloaded.map(({ reason }) => reason)).toEqual([...Array(4).fill('connection'), 'site_given_up']);
+  expect(requests.filter((url) => url.startsWith('/closed-'))).toHaveLength(4);
   // The next page starts again.
-  expect(closed.files).toMatchObject([{ path: `${site}/alive-again.jpg` }]);
+  expect(closed.files).toMatchObject([{ path: `${site}/between.jpg` }, { path: `${site}/alive-again.jpg` }]);
   expect(answering.images_not_downloaded.map(({ reason }) => reason)).toEqual(Array(6).fill('connection'));
   expect(answering.files).toMatchObject([{ path: `${site}/after-answers.jpg` }]);
   expect(long).toMatchObject({ files: [{ path: `${site}/long-1.jpg` }], images_not_downloaded: [{ reason: 'page_too_slow' }] });
