@@ -15,7 +15,8 @@ export function ProjectLinks() {
   const { page } = useTexts();
   return PLACES.map(([name, address], index) => (
     <Fragment key={name}>
-      {index > 0 && <span aria-hidden="true">·</span>}
+      {/* A link has less room inside after its icon than before its name. */}
+      {index > 0 && <span aria-hidden="true" className="ml-1">·</span>}
       <a
         href={address}
         target="_blank"

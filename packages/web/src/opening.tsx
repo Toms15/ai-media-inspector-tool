@@ -69,9 +69,10 @@ export function Opening({ start, isDropping }: OpeningProps) {
       <div className="grid w-full max-w-xl justify-items-center gap-2">
         <p className="text-center text-sm text-balance text-muted-foreground">{opening.site}</p>
         <Commands commands={[page.commands.scanPage]} />
-        <div className="flex flex-wrap items-center justify-center gap-1 pt-2 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-center gap-y-1 pt-2 text-sm text-muted-foreground">
           <VersionBadge />
-          <span aria-hidden="true">·</span>
+          {/* As far from the badge as from the name of the link, which has room around it. */}
+          <span aria-hidden="true" className="ml-2.75">·</span>
           <ProjectLinks />
         </div>
       </div>
