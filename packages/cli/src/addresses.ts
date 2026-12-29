@@ -46,6 +46,8 @@ const CREDENTIALS = new RegExp(`^(?:\\s*//|.*(?:[:\uFF1A]|%3a|https?\\W)).*${AT}
  * colon, `http` or a starting `//` in front is left out.
  */
 export function withoutPassword(word: string): string {
+  // The colon of a drive, as in `C:\logo@2x.png`, is not that of a password.
+  if (/^[a-z]:[\\/][^:]*$/i.test(word)) return word;
   const [, scheme = '', rest = ''] = LIKE_AN_ADDRESS.exec(word) ?? [];
   if (scheme === '') return word.replace(CREDENTIALS, '…@');
   if (BEFORE_AT.test(rest)) return scheme + rest.replace(BEFORE_AT, '…@');

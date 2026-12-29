@@ -365,7 +365,7 @@ test.concurrent('a private address is reached only when the person wrote it', as
     from(site, `${publicSite}/generated.jpg`),
     from(site, '/café.jpg'),
     // The public IPv4 as a network with IPv6 only reaches it.
-    `http://[64:ff9b::808:808]:${port}/generated.jpg`,
+    from(site, `http://[64:ff9b::808:808]:${port}/generated.jpg`),
     from(publicSite, '//public.example.com.:' + port + '/generated.jpg'),
   ];
   const badRedirects = ['file:///etc/passwd', 'data:image/gif,x', 'http://a:b@public.example.com/', 'http://[', 'ftp://public.example.com/'].map((to) => from(site, to));
@@ -415,7 +415,8 @@ test.concurrent('a wrong address is a usage error before any request, and no pas
     'https;//secret@example.com/a.jpg',
     '"https://user:secret%40example.com/a.jpg',
     'user:secret@example.com/a.jpg',
-    `https:/user:${'secret'.repeat(50)}@example.com/a.jpg`,
+    `user:${'secret'.repeat(50)}@example.com/a.jpg`,
+    'C:\\Users\\anna\\logo@2x.png',
     'photo@2x.jpg',
   ];
   const [scan, mark, option] = await Promise.all([
@@ -439,7 +440,8 @@ test.concurrent('a wrong address is a usage error before any request, and no pas
     'Not found: …@example.com/a.jpg',
     'Not found: …@example.com/a.jpg',
     'Not found: …@example.com/a.jpg',
-    'Not found: https:/…@example.com/a.jpg',
+    'Not found: …@example.com/a.jpg',
+    'Not found: C:\\Users\\anna\\logo@2x.png',
     'Not found: photo@2x.jpg',
   ]);
   expect(mark).toMatchObject({ code: 2, stdout: '' });
