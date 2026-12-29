@@ -10,13 +10,13 @@ Not on npm or on the web page yet.
 
 ### Can affect your scripts
 
-- **The JSON has two new keys:** `page` for each file, now always `null`, and `images_not_downloaded`, empty when you name no address. The others do not change. ([#135](https://github.com/Toms15/imprinta-tool/pull/135))
+- **The JSON has new keys:** `page` for each file, `null` when it is not in a web page, and `images_not_downloaded`, `pages` and `pages_not_read`, empty when you name no address. The others do not change. ([#135](https://github.com/Toms15/imprinta-tool/pull/135), [#138](https://github.com/Toms15/imprinta-tool/pull/138))
 - **What starts with `http://` or `https://`** is now an address, and no longer the path of a file. If you have a folder named `http:`, write `./http:/…`. ([#135](https://github.com/Toms15/imprinta-tool/pull/135))
 - **The help and the usage message** have new text, for addresses. The message about an unknown option no longer repeats its value, which could be a password: `--name=…`. ([#135](https://github.com/Toms15/imprinta-tool/pull/135))
 
 ### Added
 
-- **`imprinta scan` takes the address of an image on the web,** as in `imprinta scan https://example.com/photo.jpg`, alone or with other addresses, files and folders. The command uses the network only if you write an address, and only for that address and those it redirects to. What it reads is the copy the site sends, which may have lost the metadata of the original: the Report says so. An image that cannot be downloaded is listed with the reason, and the exit code is 1. ([#135](https://github.com/Toms15/imprinta-tool/pull/135))
+- **`imprinta scan` takes the address of a web page, or of an image on the web,** as in `imprinta scan https://example.com/article`, alone or with other addresses, files and folders. Of a page it reads the images that its HTML shows, and lists them under it. Some may be missing, since it runs no JavaScript, and the Report says so. The command uses the network only if you write an address, and only for that address, the images of the page and the addresses these redirect to. What it reads is the copy the site sends, which may have lost the metadata of the original: the Report says so too. A page or an image that cannot be read is listed with the reason, and the exit code is 1, as for a page without images. ([#135](https://github.com/Toms15/imprinta-tool/pull/135), [#138](https://github.com/Toms15/imprinta-tool/pull/138))
 
 ## 1.3.0 (2026-12-28)
 

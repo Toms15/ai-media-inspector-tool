@@ -3,7 +3,31 @@ import { printable } from '@imprinta/report';
 
 /** Prints to stdout, and waits when its reader is slower than the Scan. */
 export async function print(text: string): Promise<void> {
-  if (text !== '' && !process.stdout.write(text)) await once(process.stdout, 'drain');
+  if (text === '') return;
+  clearProgress();
+  isAtLineStart = !process.stdout.isTTY || text.endsWith('\n');
+  if (!process.stdout.write(text)) await once(process.stdout, 'drain');
+}
+
+/** Whether the last thing printed on the terminal ended its line: otherwise the progress would erase it. */
+let isAtLineStart = true;
+let hasProgress = false;
+
+/**
+ * Shows how far a long wait is, on a line of its own that the next one takes the
+ * place of. On stderr, and only when that is a terminal: whoever saves or reads
+ * the Report never gets it. `text` is ours, never of a site.
+ */
+export function showProgress(text: string): void {
+  if (!process.stderr.isTTY || process.env.TERM === 'dumb' || !isAtLineStart) return;
+  // One line at most, or only the last would be erased.
+  process.stderr.write(`\r\x1b[K${text.slice(0, (process.stderr.columns || 80) - 1)}`);
+  hasProgress = true;
+}
+
+export function clearProgress(): void {
+  if (hasProgress) process.stderr.write('\r\x1b[K');
+  hasProgress = false;
 }
 
 /**

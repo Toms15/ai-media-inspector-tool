@@ -34,5 +34,8 @@
   "scripts": {
     "build": "tsdown",
     "prepack": "cp ../../README.md ../../LICENSE ../../THIRD-PARTY-NOTICES.txt ."
+  },
+  "devDependencies": {
+    "parse5": "8.1.1"
   }
 }

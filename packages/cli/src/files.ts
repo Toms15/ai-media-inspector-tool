@@ -11,7 +11,7 @@ export interface NamedPath {
   readonly kind: 'file' | 'folder' | 'missing' | 'other' | 'address' | 'bad_address' | 'credentials';
 }
 
-/** Something a Scan reports on: a file to read, an image to download, or a folder whose content cannot be listed. */
+/** Something a Scan reports on: a file to read, an address to ask for, or a folder whose content cannot be listed. */
 export interface Found {
   readonly path: string;
   readonly kind: 'file' | 'address' | 'unreadable_folder';
@@ -69,17 +69,18 @@ async function realPath(path: string): Promise<string | null> {
 }
 
 /**
- * The files under the named paths, and the named addresses, one at a time and
- * each only once. Throws the signal's reason when aborted before the end.
+ * The files under the named paths, each only once, and the named addresses, one
+ * at a time. An address named twice comes twice: it can also be in a web page,
+ * which only the Scan knows. Throws the signal's reason when aborted before the end.
  */
 export async function* findFiles(named: readonly NamedPath[], signal: AbortSignal): AsyncGenerator<Found> {
-  // Real paths and addresses already visited. A single path cannot lead to the same file twice.
+  // Real paths already visited. A single path cannot lead to the same file twice.
   const visited = named.length > 1 ? new Set<string>() : null;
 
   for (const { path, key, kind } of named) {
     signal.throwIfAborted();
     if (kind === 'address') {
-      if (isFirstVisit(key, visited)) yield { path, kind };
+      yield { path, kind };
       continue;
     }
     const real = visited ? (await realPath(path)) ?? key : path;

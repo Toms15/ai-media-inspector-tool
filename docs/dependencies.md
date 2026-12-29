@@ -16,7 +16,7 @@ Dependabot never merges. The owner confirms each merge, as always.
    The error names the library. Update its line, and its licence if the text has changed, from its folder in `node_modules`. Repeat until the build passes, then commit as `chore(deps): update the third-party notices` and push.
 
    After that commit Dependabot no longer updates the branch by itself. `@dependabot recreate` would throw the commit away.
-2. **Read what changed** in the libraries that ship: `pako` and `saxes`, which read hostile files, and those of the page. The others only build and test, but `vite` and `tsdown` bring `rolldown`, which leaves a little code of its own in the command and is in the notices too.
+2. **Read what changed** in the libraries that ship: `pako` and `saxes`, which read hostile files, `parse5`, which reads hostile web pages in the command, and those of the page. The command uses the tokenizer of `parse5` alone, which its authors mark as internal: it can change in any version, so it is pinned. The others only build and test, but `vite` and `tsdown` bring `rolldown`, which leaves a little code of its own in the command and is in the notices too.
 3. **For the page,** the components in `packages/web/src/ui` are copies from shadcn/ui's registry, and Dependabot does not touch them. After an update of `@base-ui/react`, `tailwindcss` or `tw-animate-css` look at the page too: its test follows the flows, not the look.
 4. **A major update that breaks something** can wait, but until then that library gets no small updates either. `@dependabot ignore <name> major version`, in a comment, brings them back. It also closes the pull request: the other major updates return in a later one.
 

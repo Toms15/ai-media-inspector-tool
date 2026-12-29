@@ -1,13 +1,13 @@
 import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
-import http, { type RequestListener, type Server } from 'node:http';
+import http, { type RequestListener } from 'node:http';
 import https from 'node:https';
-import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gzipSync } from 'node:zlib';
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
 import { corpus, folderWith, imprinta, onTerminal, root } from './command.ts';
+import { network, serve } from './network.ts';
 
 /* The images named by their address, served by this computer. No test uses the internet. */
 
@@ -45,7 +45,6 @@ const answer: RequestListener = (request, response) => {
     case '/unnamed.gif': return send('application/octet-stream', gif);
     case '/photo.jpg/unnamed': return send('application/octet-stream', gif);
     case '/text.jpg': return send('text/plain', 'not an image');
-    case '/page.jpg': return send('Text/HTML; charset=utf-8', '<p>a page');
     case '/gzip.jpg': return send('image/jpeg', gzipSync(generated), { 'Content-Encoding': 'gzip' });
     case '/not-gzip.jpg': return send('image/jpeg', generated, { 'Content-Encoding': 'gzip' });
     case '/unknown-encoding.jpg': return send('image/jpeg', generated, { 'Content-Encoding': 'gzip, gzip' });
@@ -89,14 +88,6 @@ const answer: RequestListener = (request, response) => {
   }
 };
 
-const servers: Server[] = [];
-/** Starts a server on this computer and gives its port. */
-async function serve(server: Server): Promise<number> {
-  servers.push(server);
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  return (server.address() as AddressInfo).port; // Of a port, not of a pipe.
-}
-
 let port: number;
 let otherPort: number;
 let site: string;
@@ -107,59 +98,6 @@ beforeAll(async () => {
   site = `http://127.0.0.1:${port}`;
 });
 
-afterAll(() => {
-  for (const server of servers) {
-    server.closeAllConnections();
-    server.close();
-  }
-});
-
-/** The names the pretended network knows. 8.8.8.8 stands for any public address. */
-const NAMES = {
-  'public.example.com': ['8.8.8.8'],
-  'private.example.com': ['127.0.0.1'],
-  'mixed.example.com': ['8.8.8.8', '127.0.0.1'],
-  'site.test': ['127.0.0.1'],
-  'hangs.example.com': null,
-};
-
-/**
- * Loaded by the command and by the process that looks names up: a network where 8.8.8.8 is the
- * test's server and only this computer can be reached. `shorter` maps a limit to the time it lasts.
- */
-function network({ shorter = {}, atAnswer = '' }: { shorter?: Record<number, number>; atAnswer?: string } = {}): Record<string, string> {
-  const code = `
-    import dns from 'node:dns';
-    import http from 'node:http';
-    import channel from 'node:diagnostics_channel';
-    const names = ${JSON.stringify(NAMES)};
-    dns.lookup = (host, options, callback) => {
-      // Looked up again to connect, a name could lead somewhere else.
-      if (process.argv[1]?.endsWith('cli.ts')) throw new Error('Looked up twice');
-      const found = names[host];
-      if (found === null) setInterval(() => {}, 1000);
-      else if (found) callback(null, found.map((address) => ({ address, family: 4 })));
-      else callback(Object.assign(new Error('?'), { code: 'ENOTFOUND' }));
-    };
-    const connect = http.Agent.prototype.createConnection;
-    http.Agent.prototype.createConnection = function (options, ...rest) {
-      const reach = (address) => {
-        if (!['8.8.8.8', '64:ff9b::808:808', '127.0.0.1'].includes(address)) throw new Error('Connected to ' + address);
-        return '127.0.0.1';
-      };
-      const lookup = (host, how, callback) =>
-        options.lookup(host, how, (error, found) => callback(error, found.map(({ address }) => ({ address: reach(address), family: 4 }))));
-      const isAddress = /^[\\d.]+$|:/.test(options.host);
-      return connect.call(this, { ...options, lookup, host: isAddress ? reach(options.host) : options.host }, ...rest);
-    };
-    const later = globalThis.setTimeout;
-    const shorter = ${JSON.stringify(shorter)};
-    globalThis.setTimeout = (work, time, ...rest) => later(work, shorter[time] ?? time, ...rest);
-    channel.subscribe('http.client.response.finish', () => { ${atAnswer} });
-  `;
-  return { LC_ALL: 'en_US.UTF-8', NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(code)}` };
-}
-
 /** Why each address was not downloaded, or the status of its image. */
 async function outcomes(addresses: string[], locale: Record<string, string> = network()): Promise<Record<string, string>> {
   const { stdout, stderr } = await imprinta(root, ['scan', '--json', ...addresses], { locale });
@@ -167,10 +105,12 @@ async function outcomes(addresses: string[], locale: Record<string, string> = ne
   const report: {
     files: { path: string; status: string }[];
     images_not_downloaded: { path: string; reason: string; http_status: number | null }[];
+    pages_not_read: { path: string; reason: string; http_status: number | null }[];
   } = JSON.parse(stdout);
   return Object.fromEntries([
     ...report.files.map(({ path, status }) => [path, status]),
-    ...report.images_not_downloaded.map(({ path, reason, http_status: code }) => [path, code === null ? reason : `${reason} ${code}`]),
+    // A page and an image fail for the same reasons: which one it was is a test of the pages.
+    ...[...report.images_not_downloaded, ...report.pages_not_read].map(({ path, reason, http_status: code }) => [path, code === null ? reason : `${reason} ${code}`]),
   ]);
 }
 
@@ -289,13 +229,12 @@ Nessun marcatore trovato  ${site}/plain.jpg?list
 
 test.concurrent('says why an image was not downloaded, and goes on', async () => {
   const [alone] = await Promise.all([
-    imprinta(root, ['scan', `${site}/page.jpg`], { locale: { LC_ALL: 'it_IT.UTF-8' } }),
+    imprinta(root, ['scan', `${site}/text.jpg?alone`], { locale: { LC_ALL: 'it_IT.UTF-8' } }),
     expectOutcomes({
       '/status?403': 'refused 403',
       '/status?500': 'other_answer 500',
       '/status?204': 'other_answer 204',
       '/status?302': 'other_answer 302',
-      '/page.jpg': 'web_page',
       '/text.jpg': 'not_an_image',
       '/photo.jpg/unnamed': 'not_an_image',
       '/cut.jpg': 'connection',
@@ -317,9 +256,8 @@ test.concurrent('says why an image was not downloaded, and goes on', async () =>
     code: 1,
     stderr: '',
     stdout: `\
-Immagine non scaricata  ${site}/page.jpg
-                        È l’indirizzo di una pagina web. Usa l’indirizzo di
-                        un’immagine.
+Immagine non scaricata  ${site}/text.jpg?alone
+                        Ciò che il sito ha inviato non è un’immagine.
 `,
   });
 });

@@ -2,7 +2,7 @@
 
 Finds the AI-generation markers that image files declare in their metadata, on your own computer. It can also write one, when you know that an image was made or edited with AI and the file does not say so. Two separate products have this name:
 
-- **This one is a command, `imprinta`, and a web page.** They check files and folders on your computer, without WordPress. The command also checks an image on the web, by its address.
+- **This one is a command, `imprinta`, and a web page.** They check files and folders on your computer, without WordPress. The command also checks the images of a web page, or one image on the web, by its address.
 - **For the images of a WordPress site,** you need the [Imprinta plugin for WordPress](https://github.com/Toms15/imprinta-ai-image-provenance) instead.
 
 Both use the same detection rules.
@@ -36,6 +36,7 @@ imprinta scan photos
 imprinta scan photos            # the images that need a look or a second check, then the counts
 imprinta scan photo.jpg         # one file: why it has its status
 imprinta scan https://example.com/photo.jpg   # an image on the web, by its address
+imprinta scan https://example.com/article     # the images of a web page
 imprinta scan --all photos a.jpg
 imprinta scan --csv photos > report.csv
 imprinta scan --json photos > report.json
@@ -51,35 +52,39 @@ imprinta --version
 | `--help` | Shows the help |
 | `--version` | Prints the version, alone |
 
-Folders are scanned with their subfolders. Hidden files and folders and symlinks inside them are skipped, and files that are not images are ignored. Three or more spaces in a row in a path, or other blank or invisible characters, are shown as `[…]`, so that they cannot make a name look like another row; `--json` has the exact path. A long name can still go on from the first column of the terminal, where it can look like another row. To tell them apart, look at the start of the row: in the list, on a terminal, the status, "Folder not read" or "Image not downloaded" is in bold, and a name never is. Texts are in Italian or English, following `LC_ALL`, `LC_MESSAGES` or `LANG`.
+Folders are scanned with their subfolders. Hidden files and folders and symlinks inside them are skipped, and files that are not images are ignored. Three or more spaces in a row in a path, or other blank or invisible characters, are shown as `[…]`, so that they cannot make a name look like another row; `--json` has the exact path. A long name can still go on from the first column of the terminal, where it can look like another row. To tell them apart, look at the start of the row: in the list, on a terminal, the status, "Web page", "Folder not read", "Page not read" or "Image not downloaded" is in bold, and a name never is. Texts are in Italian or English, following `LC_ALL`, `LC_MESSAGES` or `LANG`.
 
-**One file, or the address of one image, named alone,** is shown in detail: what IPTC and C2PA each declare, the signal that decided the status, the other AI markers and information found, the state of the signature, and the metadata that could not be read and was skipped. A folder always gives the list and the counts, even when it holds one image. Long values from the file are split over more lines, each further in than the first, except the address of Content Credentials kept online: `--json` has them all whole.
+**One file, or the address of one image, named alone,** is shown in detail: what IPTC and C2PA each declare, the signal that decided the status, the other AI markers and information found, the state of the signature, and the metadata that could not be read and was skipped. A folder or a web page always gives the list and the counts, even when it holds one image. Long values from the file are split over more lines, each further in than the first, except the address of Content Credentials kept online: `--json` has them all whole.
 
 **The counts** are by status, by provenance metadata (IPTC, C2PA, both or neither) and by AI tool mentioned. Metadata that is there does not declare AI by itself, an image not read in full, or whose IPTC Digital Source Type, or the XMP that may hold it, could not be read, is not counted under "neither", and a name does not prove that a tool was used. At most ten tools are listed, those mentioned in most images first and equal ones by name.
 
 The tool never opens an address written in a file. When a file only has the address of Content Credentials kept online, it says so and shows the address, but does not read them: they may say more. In a scan of many files these images are listed too, whatever their status, with a line under the name; they do not change the exit code. Check them with a tool that reads Content Credentials online.
 
-### Images on the web
+### Web pages and images on the web
 
 ```sh
-imprinta scan https://example.com/photo.jpg            # in detail
-imprinta scan https://example.com/photo.jpg photos     # in the list, with a folder
+imprinta scan https://example.com/article              # the images of a page
+imprinta scan https://example.com/photo.jpg            # one image, in detail
+imprinta scan https://example.com/article photos       # in the list, with a folder
 ```
 
-**The command uses the network only if you write an address, and only for that address and those it redirects to.** With files and folders alone it makes no request. An address starts with `http://` or `https://`: `example.com/photo.jpg` alone is the name of a file. It must be the address of an image, not of a web page.
+**The command uses the network only if you write an address, and only for that address, the images of the page when it is one, and the addresses these redirect to.** With files and folders alone it makes no request. An address starts with `http://` or `https://`: `example.com/photo.jpg` alone is the name of a file. What the site answers tells a page from an image.
+
+- **Of a page, the images its HTML shows:** those of `<img>` and `<picture>`, also when they wait to be loaded (`data-src`, `data-srcset`) or are inside `<noscript>`. Of the versions of an image the page declares, the largest is read. The same address is read once, under the first page where it appears.
+- **Some images may be missing,** and the Report always says so. The tool runs no JavaScript, follows no links, and leaves out backgrounds, site icons and previews for social networks. Images written inside the page itself (`data:`) are counted, not scanned. A page where no image is found gives exit code 1.
 
 - **What is read is a served copy,** the file the site sends to its visitors. It may have lost the metadata of the original, so "No marker found" says even less in it, and the Report says so: the original is the file to check.
 - **What the site gets:** a request that says it comes from `imprinta` and its version, with no cookies and no login, and without saying which page you come from. An address with a user name or a password is a usage error. A refusal is reported, and an invalid certificate is refused.
 - **Addresses can hold access codes,** as in `photo.jpg?token=…`. The Report, the CSV and the JSON show the whole address, without what follows `#`: check it before you share them. The shell may also keep it in its history.
-- **Limits:** 50 MB for an image, 30 seconds for an answer, 2 minutes for a download, 5 redirects. Images are downloaded one at a time, into memory: nothing is written to disk.
-- **Private addresses,** such as those of your computer and your home network, are reached only when you write them: an IP address such as `http://192.168.1.10/`, or a name that can only be local (`localhost`, one without dots, or one that ends in `.localhost`, `.local`, `.test`, `.internal` or `.home.arpa`). From there a redirect can go to the same host or to public ones. Any other name that leads to a private address is refused, and so is a public site that redirects to one.
-- **What cannot be downloaded** is listed as "Image not downloaded", with the reason. It has no status and is not counted, since nothing was read; the rest goes on, and the exit code is 1.
+- **Limits:** 10 MB and 1,000 images for a page, 50 MB for an image, 30 seconds for an answer, 2 minutes for a download, 5 redirects. After three images in a row without an answer, a site is not asked for the others of the page; after 30 minutes, neither are the images left in it. The Report says so when a limit is met. Images are downloaded one at a time, into memory: nothing is written to disk.
+- **Private addresses,** such as those of your computer and your home network, are reached only when you write them: an IP address such as `http://192.168.1.10/`, or a name that can only be local (`localhost`, one without dots, or one that ends in `.localhost`, `.local`, `.test`, `.internal` or `.home.arpa`). From there a redirect, or an image of the page, can go to the same host, on any port, or to public ones. Any other name that leads to a private address is refused, and so is a public site that leads to one, with a redirect or an image.
+- **What cannot be downloaded** is listed as "Page not read" or "Image not downloaded", with the reason. When the site does not say which of the two an address is, its name does: it is an image if it ends like one, as in `.jpg`. It has no status and is not counted, since nothing was read; the rest goes on, and the exit code is 1.
 
 An address in quotes is safer: the shell gives `&` and `?` a meaning of their own.
 
 ### CSV and JSON
 
-`--csv` and `--json` print every image, also those with no marker and those in error; `--all` adds nothing to them, and they cannot be used together. Folders that could not be read, images that could not be downloaded and a Report cut short by Ctrl-C are told on standard error. The exit codes are the same.
+`--csv` and `--json` print every image, also those with no marker and those in error; `--all` adds nothing to them, and they cannot be used together. Folders and pages that could not be read, images that could not be downloaded, what may be missing from a page and a Report cut short by Ctrl-C are told on standard error. The exit codes are the same.
 
 - **`--csv`** is for a spreadsheet, in Italian or English. Its columns are file (the path from the current folder, or the address), status, status code, error, IPTC, C2PA, signature, AI tool, deciding signal, confidence and Rules version. "None found" is said only of a file read in full, otherwise "Not known", which IPTC also says when its Digital Source Type, or the XMP that may hold it, could not be read, and neither means "not AI". It holds no text read from the files and no address of a remote manifest, and a file name cannot run as a formula.
 - **`--json`** is for a script, and is the same in every language:
@@ -91,20 +96,24 @@ An address in quotes is safer: the shell gives `&` and `?` a meaning of their ow
     "files": [{ "path": "photos/a.jpg", "page": null, "status": "generated", "signals": [] }],
     "unreadable_folders": [],
     "images_not_downloaded": [
-      { "path": "https://example.com/b.jpg", "page": null, "reason": "not_found", "http_status": 404 }
+      { "path": "https://example.com/b.jpg", "page": "https://example.com/article", "reason": "not_found", "http_status": 404 }
     ],
+    "pages": [
+      { "path": "https://example.com/article", "images_found": 1, "more_images": false, "embedded_images": 0, "unusable_addresses": 0 }
+    ],
+    "pages_not_read": [{ "path": "https://example.com/old", "reason": "not_found", "http_status": 404 }],
     "partial": false
   }
   ```
 
-  Each file has its path, as it was named (with a symlink before `..`, the path of the real folder instead; for an image on the web, its address in standard form, without what follows `#`), `page`, always `null`, and all the keys of the [corpus result format](https://github.com/Toms15/imprinta-ai-image-provenance/blob/main/tests/corpus/README.md#expected-result) except `file`, `description` and `assume` (the example leaves most of them out); `ai_tools` and `skipped_text` are always there, even empty. `partial` is `true` after Ctrl-C. In `images_not_downloaded`, `http_status` is the code of the site's answer when that is the reason, otherwise `null`, and `reason` is one of `not_found`, `refused`, `other_answer`, `web_page`, `not_an_image`, `no_answer`, `too_slow`, `too_large`, `too_many_redirects`, `bad_redirect`, `private_address`, `certificate_expired`, `certificate_other_site`, `certificate`, `host_not_found`, `connection` and `bad_answer`. The JSON never holds a prompt or other free text, but it does hold short values the file declares, such as the software name and the address of a remote manifest: treat them as untrusted.
+  Each file has its path, as it was named (with a symlink before `..`, the path of the real folder instead; for an image on the web, its address in standard form, without what follows `#`), `page`, the address of the web page it is in, or `null`, and all the keys of the [corpus result format](https://github.com/Toms15/imprinta-ai-image-provenance/blob/main/tests/corpus/README.md#expected-result) except `file`, `description` and `assume` (the example leaves most of them out); `ai_tools` and `skipped_text` are always there, even empty. `partial` is `true` after Ctrl-C. In `pages`, `images_found` counts the images with an address, also those already listed under another page; `more_images` is `true` when the page has more than the tool reads; `embedded_images` are those written inside the page, placeholders included, and `unusable_addresses` those whose address the tool does not open, such as one with a password. In `images_not_downloaded` and `pages_not_read`, `http_status` is the code of the site's answer when that is the reason, otherwise `null`, and `reason` is one of `not_found`, `refused`, `other_answer`, `web_page`, `not_an_image`, `no_answer`, `too_slow`, `too_large`, `too_many_redirects`, `bad_redirect`, `private_address`, `certificate_expired`, `certificate_other_site`, `certificate`, `host_not_found`, `connection`, `bad_answer`, `site_given_up` and `page_too_slow`. The JSON never holds a prompt or other free text, but it does hold short values the file declares, such as the software name and the address of a remote manifest: treat them as untrusted.
 
 ### Exit codes of `scan`
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | No image is generated, edited, to review or in error, or `--help` or `--version` was asked for. It never means "no AI": unsupported images were not read, and they do not change the code |
-| 1 | At least one is, or a folder could not be read, or an image could not be downloaded |
+| 1 | At least one is, or a folder or a page could not be read, or an image could not be downloaded, or a page has no images, more than the tool reads, or some whose address it does not open |
 | 2 | Usage error, such as a path that does not exist, or an address that is mistyped or has a password: nothing was scanned or requested |
 | 130 | Interrupted with Ctrl-C, after a partial Report |
 

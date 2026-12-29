@@ -53,7 +53,7 @@ export interface Texts {
   readonly folderNotRead: string;
   readonly foldersNotRead: string;
   readonly rulesVersion: (version: string) => string;
-  /** The images named by their address, which only the command reads. */
+  /** The images read from an address, which only the command does. */
   readonly addresses: {
     /** The label of the address, in the details. */
     readonly label: string;
@@ -68,6 +68,25 @@ export interface Texts {
     readonly servedCopyNoMarker: string;
     /** In place of `details.explanations.remote`, which says that the tool makes no request. */
     readonly remote: string;
+  };
+  /** The web pages named by their address, which only the command reads. */
+  readonly pages: {
+    readonly label: string;
+    readonly notRead: string;
+    readonly notReadCount: string;
+    /** In place of those of `addresses`, which name the image. */
+    readonly reasons: Readonly<Partial<Record<DownloadFailure, string>>>;
+    /** Before a number, as the three that come after `hasMore`. */
+    readonly images: string;
+    readonly noImages: string;
+    readonly hasMore: string;
+    readonly repeated: string;
+    readonly embedded: string;
+    readonly unusable: string;
+    /** Said once in every Report with a page: nobody can tell that all its images were found. */
+    readonly mayBeMissing: string;
+    /** Shown while the images are downloaded. It must fit a narrow terminal. */
+    readonly progress: (image: number, images: number) => string;
   };
   readonly signalKinds: Readonly<Record<SignalKind, string>>;
   readonly containers: Readonly<Record<Container, string>>;
@@ -380,7 +399,7 @@ const en: Texts = {
       not_found: 'There is nothing at this address.',
       refused: 'The site refused the request.',
       other_answer: 'The site did not send the image.',
-      web_page: 'This is the address of a web page. Use the address of an image.',
+      web_page: 'The site sent a web page in place of the image.',
       not_an_image: 'What the site sent is not an image.',
       no_answer: 'The site did not answer within 30 seconds.',
       too_slow: 'The download was not over after 2 minutes.',
@@ -395,6 +414,8 @@ const en: Texts = {
       host_not_found: 'The site was not found: check its name and your connection.',
       connection: 'The connection to the site failed or broke off.',
       bad_answer: 'The answer of the site could not be read.',
+      site_given_up: 'Not requested: the site had not answered for three images in a row.',
+      page_too_slow: 'Not requested: the images of this page were taking more than 30 minutes.',
     },
     httpStatus: (code) => `(Code ${code})`,
     servedCopy:
@@ -403,6 +424,24 @@ const en: Texts = {
       'So “No marker found” says even less in such a copy: the original may have a marker that the site removed.',
     remote:
       'The file says that it has Content Credentials kept online. This tool did not read them, because it never opens an address written in a file. They may say more, for example whether AI was used: check them with a tool that reads Content Credentials online.',
+  },
+  pages: {
+    label: 'Web page',
+    notRead: 'Page not read',
+    notReadCount: 'Web pages that could not be read, whose images are not counted',
+    reasons: {
+      other_answer: 'The site did not send the page.',
+      too_large: 'The page is larger than 10 MB.',
+    },
+    images: 'Images found',
+    noImages: 'No images to download were found in this page. JavaScript may add them, and this tool does not run it.',
+    hasMore: 'The page has more images than the 1,000 this tool reads at most: the others were left out.',
+    repeated: 'Already in this Report, and not repeated',
+    embedded: 'Images or placeholders written inside the page itself, not scanned',
+    unusable: 'Images whose address this tool does not open, not scanned',
+    mayBeMissing:
+      'Some images of a web page may be missing: this tool reads the page as the site sends it, without running JavaScript, and leaves out backgrounds, icons and previews for social networks.',
+    progress: (image, images) => `Image ${image} of ${images} in the page…`,
   },
   signalKinds: {
     digital_source_type: 'Digital Source Type',
@@ -587,13 +626,16 @@ Other options:
   --help     Show this help
   --version  Show the version
 
-To see why one image has its status, name that file or address alone:
+To see why one image has its status, name its file or address alone:
   imprinta scan photo.jpg
 
-An address starts with http:// or https:// and must be that of an image:
+An address starts with http:// or https://, and is that of an image or of a web
+page, whose images are scanned. Links are not followed:
   imprinta scan https://example.com/photo.jpg
-The command uses the network only for the addresses you write. A site can send
-a copy without the metadata of the original, which is the file to check.
+  imprinta scan https://example.com/article
+The command uses the network only for the addresses you write and the images of
+those pages. Some may be missing, since JavaScript is not run. A site can send a
+copy without the metadata of the original, which is the file to check.
 
 With --json and --csv, warnings go to standard error. To save the Report:
   imprinta scan --csv photos > report.csv`,
@@ -852,7 +894,7 @@ const it: Texts = {
       not_found: 'A questo indirizzo non c’è nulla.',
       refused: 'Il sito ha rifiutato la richiesta.',
       other_answer: 'Il sito non ha inviato l’immagine.',
-      web_page: 'È l’indirizzo di una pagina web. Usa l’indirizzo di un’immagine.',
+      web_page: 'Il sito ha inviato una pagina web al posto dell’immagine.',
       not_an_image: 'Ciò che il sito ha inviato non è un’immagine.',
       no_answer: 'Il sito non ha risposto entro 30 secondi.',
       too_slow: 'Dopo 2 minuti lo scaricamento non era finito.',
@@ -867,6 +909,8 @@ const it: Texts = {
       host_not_found: 'Il sito non è stato trovato: controlla il nome e la tua connessione.',
       connection: 'La connessione al sito non è riuscita o si è interrotta.',
       bad_answer: 'Non è stato possibile leggere la risposta del sito.',
+      site_given_up: 'Non richiesta: il sito non aveva risposto per tre immagini di seguito.',
+      page_too_slow: 'Non richiesta: le immagini di questa pagina stavano richiedendo più di 30 minuti.',
     },
     httpStatus: (code) => `(Codice ${code})`,
     servedCopy:
@@ -875,6 +919,24 @@ const it: Texts = {
       'Quindi “Nessun marcatore trovato” dice ancora meno in una copia così: l’originale può avere un marcatore che il sito ha tolto.',
     remote:
       'Il file dice di avere Content Credentials conservate online. Questo strumento non le ha lette, perché non apre mai un indirizzo scritto in un file. Potrebbero dire altro, per esempio se è stata usata l’IA: controllale con uno strumento che legge le Content Credentials online.',
+  },
+  pages: {
+    label: 'Pagina web',
+    notRead: 'Pagina non letta',
+    notReadCount: 'Pagine web che non è stato possibile leggere, le cui immagini non sono contate',
+    reasons: {
+      other_answer: 'Il sito non ha inviato la pagina.',
+      too_large: 'La pagina supera i 10 MB.',
+    },
+    images: 'Immagini trovate',
+    noImages: 'In questa pagina non è stata trovata nessuna immagine da scaricare. Può aggiungerle JavaScript, che questo strumento non esegue.',
+    hasMore: 'La pagina ha più immagini delle 1.000 che questo strumento legge al massimo: le altre sono state tralasciate.',
+    repeated: 'Già in questo Report, e non ripetute',
+    embedded: 'Immagini o segnaposto scritti dentro la pagina stessa, non scansionati',
+    unusable: 'Immagini il cui indirizzo questo strumento non apre, non scansionate',
+    mayBeMissing:
+      'Alcune immagini di una pagina web possono mancare: questo strumento legge la pagina come il sito la invia, senza eseguire JavaScript, e tralascia sfondi, icone e anteprime per i social network.',
+    progress: (image, images) => `Immagine ${image} di ${images} nella pagina…`,
   },
   signalKinds: {
     digital_source_type: 'Digital Source Type',
@@ -1066,14 +1128,18 @@ Altre opzioni:
   --help     Mostra questo aiuto
   --version  Mostra la versione
 
-Per vedere perché un’immagine ha il suo stato, indica solo quel file o
+Per vedere perché un’immagine ha il suo stato, indica solo il suo file o
 indirizzo:
   imprinta scan foto.jpg
 
-Un indirizzo inizia con http:// o https:// e deve essere quello di un’immagine:
+Un indirizzo inizia con http:// o https://, ed è quello di un’immagine o di una
+pagina web, di cui si scansionano le immagini. I link non vengono seguiti:
   imprinta scan https://example.com/foto.jpg
-Il comando usa la rete solo per gli indirizzi che scrivi. Un sito può inviare
-una copia senza i metadati dell’originale, che è il file da controllare.
+  imprinta scan https://example.com/articolo
+Il comando usa la rete solo per gli indirizzi che scrivi e per le immagini di
+quelle pagine. Alcune possono mancare, perché JavaScript non viene eseguito. Un
+sito può inviare una copia senza i metadati dell’originale, che è il file da
+controllare.
 
 Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
   imprinta scan --csv foto > report.csv`,

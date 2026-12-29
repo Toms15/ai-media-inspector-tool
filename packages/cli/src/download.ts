@@ -18,6 +18,8 @@ import { hasCredentials, hostOf, isLocalHost, isPublicAddress } from './addresse
 
 /** Most bytes of an image, as they arrive and once decompressed. */
 const MAX_IMAGE_SIZE = 50_000_000;
+/** The same, of the HTML of a web page. */
+const MAX_PAGE_SIZE = 10_000_000;
 /** Longest wait for the headers of one answer, in milliseconds, from the search of the host on. */
 const MAX_ANSWER_TIME = 30_000;
 /** Longest download, in milliseconds, redirects included. */
@@ -28,20 +30,31 @@ setDefaultAutoSelectFamilyAttemptTimeout(2_000);
 /** Most bytes of the headers of an answer: Node's own limit, whatever its options say. */
 const MAX_HEADERS_SIZE = 16_384;
 
-export type ImageDownload =
-  | {
-      readonly outcome: 'downloaded';
-      readonly bytes: Uint8Array;
-      /** What the site says it is, in lower case and without parameters: untrusted, and empty when it says nothing. */
-      readonly contentType: string;
-    }
-  | NotDownloaded;
+export interface DownloadedImage {
+  readonly outcome: 'downloaded';
+  readonly bytes: Uint8Array;
+  /** What the site says it is, in lower case and without parameters: untrusted, and empty when it says nothing. */
+  readonly contentType: string;
+}
+
+export interface DownloadedPage {
+  readonly outcome: 'page';
+  readonly bytes: Uint8Array;
+  /** The text encoding the site declares: untrusted, and empty when it says nothing. */
+  readonly charset: string;
+  /** Where the page was, after the redirects. */
+  readonly address: string;
+  /** The one host its images may be on although it is private. Null once a redirect has led somewhere else. */
+  readonly privateHost: string | null;
+}
 
 export interface NotDownloaded {
   readonly outcome: 'not_downloaded';
   readonly reason: DownloadFailure;
   /** The code of the answer, when that is the reason. */
   readonly httpStatus: number | null;
+  /** Whether the site had already said that it is a web page. */
+  readonly isPage: boolean;
 }
 
 /** Why a download ended. Never leaves this file. */
@@ -58,24 +71,42 @@ class Failure extends Error {
 
 /**
  * Downloads an image into memory. `privateHost` is the one host that may be
- * private, because the person wrote it. Throws the signal's reason when aborted.
+ * private, because the person wrote it, or the page the image is in. Throws the
+ * signal's reason when aborted.
  */
-export async function downloadImage(address: string, privateHost: string | null, signal: AbortSignal): Promise<ImageDownload> {
+export async function downloadImage(address: string, privateHost: string | null, signal: AbortSignal): Promise<DownloadedImage | NotDownloaded> {
+  const download = await downloadImageOrPage(address, privateHost, signal, false);
+  // Never a page: with `false` it is a failure already, before its content is read.
+  return download.outcome === 'page' ? { outcome: 'not_downloaded', reason: 'web_page', httpStatus: null, isPage: true } : download;
+}
+
+/** The same, of an address that can also be that of a web page: what the site answers tells which, in one request. */
+export async function downloadImageOrPage(
+  address: string,
+  privateHost: string | null,
+  signal: AbortSignal,
+  mayBePage = true,
+): Promise<DownloadedImage | DownloadedPage | NotDownloaded> {
   signal.throwIfAborted();
+  let isPage = false;
   try {
     return await within(MAX_DOWNLOAD_TIME, 'too_slow', signal, async (signal) => {
-      const response = await follow(new URL(address), privateHost, signal);
+      const { response, ...place } = await follow(new URL(address), privateHost, signal);
       try {
-        const contentType = (response.headers['content-type'] ?? '').split(';', 1).join().trim().toLowerCase();
-        if (contentType === 'text/html' || contentType === 'application/xhtml+xml') throw new Failure('web_page');
-        return { outcome: 'downloaded', bytes: await readBody(response, signal), contentType };
+        const type = response.headers['content-type'] ?? '';
+        const contentType = type.split(';', 1).join().trim().toLowerCase();
+        isPage = contentType === 'text/html' || contentType === 'application/xhtml+xml';
+        if (!isPage) return { outcome: 'downloaded', bytes: await readBody(response, MAX_IMAGE_SIZE, signal), contentType };
+        if (!mayBePage) throw new Failure('web_page');
+        const charset = /;\s*charset\s*=\s*"?([^\s;"]+)/i.exec(type)?.[1] ?? '';
+        return { outcome: 'page', bytes: await readBody(response, MAX_PAGE_SIZE, signal), charset, ...place };
       } finally {
         response.destroy();
       }
     });
   } catch (error) {
     if (!(error instanceof Failure)) throw error;
-    return { outcome: 'not_downloaded', reason: error.reason, httpStatus: error.httpStatus };
+    return { outcome: 'not_downloaded', reason: error.reason, httpStatus: error.httpStatus, isPage };
   }
 }
 
@@ -99,8 +130,12 @@ async function within<Result>(
   }
 }
 
-/** The answer that has the content, after the redirects. Every address is checked as if it were the first. */
-async function follow(url: URL, privateHost: string | null, signal: AbortSignal): Promise<IncomingMessage> {
+/** The answer that has the content, and where it was, after the redirects. Every address is checked as if it were the first. */
+async function follow(
+  url: URL,
+  privateHost: string | null,
+  signal: AbortSignal,
+): Promise<{ readonly response: IncomingMessage; readonly address: string; readonly privateHost: string | null }> {
   for (let redirects = 0; ; redirects++) {
     // Once somewhere else, nothing leads back: a public site never leads to a private address.
     if (hostOf(url) !== privateHost) privateHost = null;
@@ -108,7 +143,7 @@ async function follow(url: URL, privateHost: string | null, signal: AbortSignal)
       request(url, await addressesOf(url, privateHost !== null, signal), signal),
     );
     const { statusCode: status = 0 } = response;
-    if (status === 200) return response;
+    if (status === 200) return { response, address: url.href, privateHost };
 
     response.destroy();
     const { location } = response.headers;
@@ -117,6 +152,7 @@ async function follow(url: URL, privateHost: string | null, signal: AbortSignal)
     // Node reads headers as Latin-1, and sites write UTF-8.
     const next = URL.parse(Buffer.from(location, 'latin1').toString(), url.href);
     if (next === null || !['http:', 'https:'].includes(next.protocol) || hasCredentials(next)) throw new Failure('bad_redirect');
+    next.hash = '';
     url = next;
   }
 }
@@ -229,15 +265,16 @@ function codeOf(error: unknown): string {
 }
 
 /** The body, decompressed. What the site declares about its length is never trusted. */
-async function readBody(response: IncomingMessage, signal: AbortSignal): Promise<Uint8Array> {
+async function readBody(response: IncomingMessage, maxSize: number, signal: AbortSignal): Promise<Uint8Array> {
   const encoding = (response.headers['content-encoding'] ?? 'identity').trim().toLowerCase();
   let bytes = new Uint8Array(65_536);
   let size = 0;
   // Copied into one array: a server can send a byte at a time, and as many small ones would fill the memory.
+  const limited = (body: AsyncIterable<Uint8Array>) => upTo(maxSize, body);
   const collect = async (body: AsyncIterable<Uint8Array>) => {
     for await (const chunk of limited(body)) {
       if (size + chunk.length > bytes.length) {
-        const larger = new Uint8Array(Math.min(Math.max(bytes.length * 2, size + chunk.length), MAX_IMAGE_SIZE));
+        const larger = new Uint8Array(Math.min(Math.max(bytes.length * 2, size + chunk.length), maxSize));
         larger.set(bytes.subarray(0, size));
         bytes = larger;
       }
@@ -261,12 +298,12 @@ async function readBody(response: IncomingMessage, signal: AbortSignal): Promise
   return bytes.subarray(0, size);
 }
 
-/** The same chunks, until they are more than an image may have. */
-async function* limited(body: AsyncIterable<Uint8Array>): AsyncGenerator<Uint8Array> {
+/** The same chunks, until they are more than `maxSize` bytes. */
+async function* upTo(maxSize: number, body: AsyncIterable<Uint8Array>): AsyncGenerator<Uint8Array> {
   let size = 0;
   for await (const chunk of body) {
     size += chunk.length;
-    if (size > MAX_IMAGE_SIZE) throw new Failure('too_large');
+    if (size > maxSize) throw new Failure('too_large');
     yield chunk;
   }
 }

@@ -569,7 +569,7 @@ test.concurrent('--json gives the core\'s result for every file, the same in eve
       return { path: join(folder, path), page: null, ...result }; // As named.
     }),
   );
-  const report = { detector_version: expect.stringMatching(/^\d+\.\d+\.\d+/), rules_version: '1.2', unreadable_folders: [], images_not_downloaded: [], partial: false };
+  const report = { detector_version: expect.stringMatching(/^\d+\.\d+\.\d+/), rules_version: '1.2', unreadable_folders: [], images_not_downloaded: [], pages: [], pages_not_read: [], partial: false };
   expect(JSON.parse(english.stdout)).toStrictEqual({ ...report, files });
   expect(english).toMatchObject({ code: 1, stderr: '' });
   expect(english.stdout).not.toMatch(/[^\P{Cc}\n]|[\p{Zl}\p{Zp}\p{Bidi_Control}]/u);

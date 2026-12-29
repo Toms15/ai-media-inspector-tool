@@ -12,7 +12,7 @@ export { copyName, downloadedCopyName } from './copy-name.ts';
 export { csvHeader, csvRow } from './csv.ts';
 export { imageDetails, type DetailRow } from './details.ts';
 export type { DownloadFailure } from './download-failure.ts';
-export { isIgnored } from './ignored.ts';
+export { hasImageExtension, isIgnored } from './ignored.ts';
 export { groupImages, type GroupId, type ImageGroup, type SectionId } from './image-groups.ts';
 export { imageReasons } from './image-reasons.ts';
 export { printable } from './printable.ts';
