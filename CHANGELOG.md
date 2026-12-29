@@ -4,13 +4,13 @@ What changes for the people who use the `imprinta` command or [the web page](htt
 
 Changes to paths, JSON, CSV, exit codes or texts are under **Can affect your scripts**.
 
-## Unreleased
+## 1.5.0 (2026-12-29)
 
-Not on npm or on the web page yet.
+Only the web page changes. The `imprinta` command does the same as in 1.4.0.
 
 ### Added
 
-- **The web page opens with what the tool does,** and says how to check the images of a web page, which it cannot do itself: the command to use, with a button to copy it. The folder, the files and dropping work as before, and the opening goes away with the first scan. "How it works" has a new part, "From the terminal", and the page links to GitHub and npm. ([#141](https://github.com/Toms15/imprinta-tool/pull/141))
+- **The web page opens with what the tool does,** and says how to check the images of a web page, which it cannot do itself: the command to use, with a button to copy it. It also leads to "Declare AI", and ends with the version, which is next to the title everywhere else. Choosing a folder or files and dropping them work as before, and the opening goes away with the first scan. "How it works" has a new part, "From the terminal", and the page links to GitHub and npm. ([#141](https://github.com/Toms15/imprinta-tool/pull/141))
 
 ## 1.4.0 (2026-12-29)
 
