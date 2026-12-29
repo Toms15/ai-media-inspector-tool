@@ -7,12 +7,16 @@ The detection vocabulary (Marker, Signal, Detected status, Detection result, Rul
 ## Language
 
 **Scan**:
-One run over the files and folders a person points the tool at, giving one Detection result per image. Nothing is kept once it ends, except a report the person saves.
+One run over what a person points the tool at, giving one Detection result per image: files and folders and, in the command, web pages and images named by their address. It never follows the links of a page. Nothing is kept once it ends, except a report the person saves.
 _Avoid_: Library scan (the plugin's batched, resumable run), Analysis (the plugin's stored one), crawl
 
 **Report**:
 What a Scan shows or exports: the counts, the AI tools named, and the Detection result of each image.
 _Avoid_: Verdict, certificate
+
+**Served copy**:
+The image file a website sends to who visits it. It may have lost the metadata of the original, so "No marker found" in one says even less than in the original, which is the file to check.
+_Avoid_: Original, download, cached image
 
 **Marker writing**:
 Adding an IPTC Digital Source Type (`generated` or `edited`), and optionally the AI system used, to a JPEG, PNG or WebP a person has named. It only adds: it never replaces or removes a value, and never writes to a file with C2PA. It records what that person declares, not something the tool found.
