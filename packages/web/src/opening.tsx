@@ -2,16 +2,17 @@ import { cn } from 'cn';
 import { PenLineIcon } from 'lucide-react';
 import { TOOL_NAME } from '@imprinta/report';
 import { ChooseButton, DROPPING, HAS_FOLDER_PICKER } from './choose-files.tsx';
-import { Command } from './command.tsx';
+import { Commands } from './commands.tsx';
 import { useTexts } from './language.ts';
 import { followLink } from './navigation.ts';
 import { ProjectLinks } from './project-links.tsx';
 import { buttonVariants } from './ui/button.tsx';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from './ui/empty.tsx';
 import type { ListFiles } from './use-scan.ts';
+import { VersionBadge } from './version-badge.tsx';
 
 /**
- * The name of the tool, which the header then leaves out: the page has one `h1`.
+ * The name of the tool, which the header then leaves out with the version: the page has one `h1`.
  * Smaller in a low window, where the choice of a folder must be in sight, and
  * with the text at 200% on a phone, where a word would not fit.
  */
@@ -67,8 +68,10 @@ export function Opening({ start, isDropping }: OpeningProps) {
       </Empty>
       <div className="grid w-full max-w-xl justify-items-center gap-2">
         <p className="text-center text-sm text-balance text-muted-foreground">{opening.site}</p>
-        <Command>{page.commands.scanPage}</Command>
-        <div className="flex flex-wrap justify-center gap-1 pt-2">
+        <Commands commands={[page.commands.scanPage]} />
+        <div className="flex flex-wrap items-center justify-center gap-1 pt-2 text-sm text-muted-foreground">
+          <VersionBadge />
+          <span aria-hidden="true">·</span>
           <ProjectLinks />
         </div>
       </div>

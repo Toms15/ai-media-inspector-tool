@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Command } from './command.tsx';
+import { Commands } from './commands.tsx';
 import { useTexts } from './language.ts';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card.tsx';
 
@@ -34,11 +34,9 @@ export function HowItWorks() {
       <Topic title={howItWorks.terminalTitle}>
         <p>{terminal.why}</p>
         <p>{terminal.withoutInstalling}</p>
-        <Command>{commands.scanFolder}</Command>
-        <Command>{commands.scanPage}</Command>
+        <Commands commands={[commands.scanFolder, commands.scanPage]} />
         <p>{terminal.installed}</p>
-        <Command>{commands.install}</Command>
-        <Command>{commands.scanInstalled}</Command>
+        <Commands commands={[commands.install, commands.scanInstalled]} />
         <p>{terminal.servedCopy}</p>
       </Topic>
     </div>

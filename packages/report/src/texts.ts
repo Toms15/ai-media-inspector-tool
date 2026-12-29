@@ -351,6 +351,8 @@ export interface Texts {
     readonly newTab: string;
     /** The commands to copy. Only the names of files and addresses change with the language. */
     readonly commands: Readonly<Record<'scanFolder' | 'scanPage' | 'install' | 'scanInstalled', string>>;
+    /** Over the commands. */
+    readonly terminal: string;
     readonly copy: string;
     readonly copied: string;
     readonly notCopied: string;
@@ -719,7 +721,7 @@ With --json and --csv, warnings go to standard error. To save the Report:
     intro: 'Find the AI-generation markers that image files declare in their metadata.',
     opening: {
       lead: 'Find which images declare the use of AI, or declare it yourself.',
-      site: 'To check the images of a website, use the command in a terminal:',
+      site: 'To check the images of a web page, run this in a terminal, with its address in place of the example:',
     },
     chooseFolder: 'Choose a folder',
     chooseFiles: 'Choose files',
@@ -858,6 +860,7 @@ With --json and --csv, warnings go to standard error. To save the Report:
       install: 'npm install --global imprinta',
       scanInstalled: 'imprinta scan photos',
     },
+    terminal: 'Terminal',
     copy: 'Copy',
     copied: 'Command copied.',
     notCopied: 'The browser did not let this page copy. Select the command and copy it by hand.',
@@ -1246,7 +1249,7 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     intro: 'Trova i marcatori di generazione con IA che i file immagine dichiarano nei metadati.',
     opening: {
       lead: 'Trova le immagini che dichiarano l’uso dell’IA, o dichiaralo tu.',
-      site: 'Per controllare le immagini di un sito, usa il comando in un terminale:',
+      site: 'Per controllare le immagini di una pagina web, esegui questo comando in un terminale, con il suo indirizzo al posto dell’esempio:',
     },
     chooseFolder: 'Scegli una cartella',
     chooseFiles: 'Scegli dei file',
@@ -1385,6 +1388,7 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
       install: 'npm install --global imprinta',
       scanInstalled: 'imprinta scan foto',
     },
+    terminal: 'Terminale',
     copy: 'Copia',
     copied: 'Comando copiato.',
     notCopied: 'Il browser non ha permesso alla pagina di copiare. Seleziona il comando e copialo a mano.',

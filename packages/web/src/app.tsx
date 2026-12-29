@@ -126,7 +126,7 @@ export function App() {
           {(isDeclaring || (report && section === 'scan')) && <p>{page.privacy}</p>}
           {/* The opening has them too. */}
           {!isOpeningShown && (
-            <div className="-ml-2.5 flex flex-wrap gap-1">
+            <div className="-ml-2.5 flex flex-wrap items-center gap-1">
               <ProjectLinks />
             </div>
           )}

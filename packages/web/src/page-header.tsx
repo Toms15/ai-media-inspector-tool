@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { LoaderCircleIcon } from 'lucide-react';
 import { TOOL_NAME, type Language } from '@imprinta/report';
 import { keepHeight } from './keep-height.ts';
@@ -14,19 +15,21 @@ interface PageHeaderProps {
   readonly language: Language;
   readonly onLanguage: (language: Language) => void;
   readonly isScanning: boolean;
-  /** Whether the opening says the name of the tool, which is then not repeated here. */
+  /** Whether the opening says the name of the tool and its version, which are then not repeated here. */
   readonly isNamedBelow: boolean;
 }
 
 /** Always in sight, but in a window so low that it would take too much of it. Under the dialogs. */
 export function PageHeader({ language, onLanguage, isScanning, isNamedBelow }: PageHeaderProps) {
+  const Name = isNamedBelow ? 'span' : 'h1';
   return (
     <header ref={keepHeaderHeight} className="top-0 z-40 border-b bg-background tall:sticky">
       <div className="mx-auto max-w-6xl px-4 pt-1.5 sm:px-6">
         {/* Under 16rem, as on a phone with the text at 200%, the version and the controls share the row under the title. */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <div className="flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-x-1.5 max-[16rem]:contents">
-            {!isNamedBelow && <h1 className="text-sm font-semibold tracking-tight sm:text-base">{TOOL_NAME}</h1>}
+          {/* Named below, they only keep their room, unread, so that the menu does not move. */}
+          <div className={cn('flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-x-1.5 max-[16rem]:contents', isNamedBelow && 'invisible')}>
+            <Name className="text-sm font-semibold tracking-tight sm:text-base">{TOOL_NAME}</Name>
             <VersionBadge />
           </div>
           <div className="ml-auto flex shrink-0 gap-2">
