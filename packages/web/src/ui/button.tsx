@@ -4,12 +4,14 @@ import { cn } from 'cn';
 
 /*
  * The Button of shadcn/ui (base-nova), with the variants and sizes in use.
+ * For a link, its guide asks for `buttonVariants` on an `a`, inside `cn`: the
+ * component would tell screen readers that it is a button.
  * Changed: a long text wraps, and the button grows with it, for text at 200% on
  * a phone; and a disabled button keeps the focus of whoever is on it, so its
  * look follows `aria-disabled`.
  */
 
-const buttonVariants = cva(
+export const buttonVariants = cva(
   "group/button inline-flex max-w-full shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
@@ -24,6 +26,7 @@ const buttonVariants = cva(
       size: {
         default: 'min-h-8 gap-1.5 px-2.5 py-1 has-data-[icon=inline-start]:pl-2',
         sm: "min-h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 py-0.5 text-[0.8rem] has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
+        lg: 'min-h-9 gap-1.5 px-2.5 py-1 has-data-[icon=inline-start]:pl-2',
         icon: 'size-8',
         'icon-sm': 'size-7 rounded-[min(var(--radius-md),12px)]',
       },

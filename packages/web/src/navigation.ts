@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useSyncExternalStore, type MouseEvent } from 'react';
 
 /** The sections of the page, in the order of its menu. Each has its name as its address, such as `#how`. */
 export const SECTIONS = ['scan', 'declare', 'how'] as const;
@@ -59,6 +59,14 @@ export function goTo(section: SectionName): void {
   history.pushState(null, '', `#${section}`);
   holdScroll();
   arrive();
+}
+
+/** For `onClick` of a link to a section. */
+export function followLink(event: MouseEvent, section: SectionName): void {
+  // Left to the browser: a new tab or window.
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  event.preventDefault();
+  goTo(section);
 }
 
 export function openDetails(image: OpenedImage): void {

@@ -7,8 +7,10 @@ import { listDropped, type droppedItems } from './files.ts';
 import { HowItWorks } from './how-it-works.tsx';
 import { TextsContext } from './language.ts';
 import { dropDetails, goTo, usePlace } from './navigation.ts';
+import { Opening, OpeningTitle } from './opening.tsx';
 import { PageHeader } from './page-header.tsx';
 import { focusTitle, PageSection } from './page-section.tsx';
+import { ProjectLinks } from './project-links.tsx';
 import { ReportSection } from './report-section.tsx';
 import { ScanNotice } from './scan-notice.tsx';
 import { ScanProgress } from './scan-progress.tsx';
@@ -37,6 +39,9 @@ export function App() {
   }, []);
   const { running, report, message, start, cancel } = useScan(focusNext);
   const isScanning = running !== null;
+  /** Until the first Scan starts: from then on there is a Report, and only another one takes its place. */
+  const hasOpening = report === null;
+  const isOpeningShown = hasOpening && section === 'scan';
   const chosen = useChosenImage();
 
   const startChosen = useCallback(
@@ -77,10 +82,15 @@ export function App() {
 
   return (
     <TextsContext value={texts}>
-      <PageHeader language={language} onLanguage={setLanguage} isScanning={isScanning} />
+      <PageHeader language={language} onLanguage={setLanguage} isScanning={isScanning} isNamedBelow={isOpeningShown} />
       <div onFocus={uncoverFocus} className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-8 px-4 pt-4 pb-12 sm:px-6">
         <main>
-          <PageSection name="scan" isTitleHidden className={report ? 'grid gap-4' : `grid gap-4 ${NARROW}`}>
+          <PageSection
+            name="scan"
+            isTitleHidden
+            before={isOpeningShown && <OpeningTitle />}
+            className={hasOpening ? `grid gap-4 ${NARROW}` : 'grid gap-4'}
+          >
             {/*
               An open dialog hides the rest of the page from screen readers, but for
               what has an explicit `aria-live`. It does so once, when it opens: these
@@ -89,10 +99,11 @@ export function App() {
             <div className="grid gap-4">
               {running ? (
                 <ScanProgress running={running} onCancel={cancel} cancelButton={cancelButton} />
+              ) : hasOpening ? (
+                <Opening start={startChosen} isDropping={isDropping} />
               ) : (
-                <ChooseFiles start={startChosen} isCompact={report !== null} isDropping={isDropping} />
+                <ChooseFiles start={startChosen} isDropping={isDropping} />
               )}
-              {!report && <p className="text-sm text-muted-foreground">{page.resultLost}</p>}
             </div>
             <p role="status" aria-live="polite" className="min-h-5 text-sm font-medium">
               {message(texts)}
@@ -113,6 +124,12 @@ export function App() {
         </main>
         <footer className="grid gap-1.5 border-t pt-4 text-sm text-muted-foreground">
           {(isDeclaring || (report && section === 'scan')) && <p>{page.privacy}</p>}
+          {/* The opening has them too. */}
+          {!isOpeningShown && (
+            <div className="-ml-2.5 flex flex-wrap gap-1">
+              <ProjectLinks />
+            </div>
+          )}
           <p>
             {/* In a new tab, because leaving this one loses the Report. */}
             <a href="THIRD-PARTY-NOTICES.txt" target="_blank" rel="noopener" className="underline underline-offset-4 hover:text-primary">
