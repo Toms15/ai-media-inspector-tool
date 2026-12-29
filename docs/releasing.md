@@ -42,6 +42,18 @@ In [the repository's settings](https://github.com/Toms15/imprinta-tool/settings/
 1. **Settings**, [**Pages**](https://github.com/Toms15/imprinta-tool/settings/pages), **Build and deployment**, **Source**: choose **GitHub Actions**. Nothing is published yet.
 2. **Settings**, **Environments**, `github-pages` (create it if it is not there). Under **Deployment branches and tags** choose **Selected branches and tags** and add a **Tag** rule with pattern `v*`. If there is a rule for `main`, remove it. Without the tag rule GitHub refuses to publish the page from a tag.
 
+### 4. GitHub: protect `main` and the version tags
+
+In **Settings**, under "Code, planning, and automation", **Rulesets**, **Rulesets**. Leave the **Bypass list** empty in both, and set the enforcement status to **Active**:
+
+| | **New branch ruleset** | **New tag ruleset** |
+| --- | --- | --- |
+| Name | `main` | `version tags` |
+| **Add a target** | the default branch | the pattern `v*` |
+| Rules | **Restrict deletions**, **Block force pushes**, **Require a pull request before merging** with 0 required approvals | **Restrict deletions**, **Restrict updates**, **Block force pushes** |
+
+Leave **Restrict creations** off, or you could not push a new tag. Do not require the check "Check" on `main`: it does not run on pull requests of documents alone, which could then never be merged.
+
 ## Every release
 
 1. For a version after 1.0.0, change the number in a PR, and the example in the README. If a line above the example says that a Rules version comes with the next release, or that `imprinta mark` or the page's marked copies do, remove it:
@@ -84,10 +96,24 @@ The workflow needs no change: npm tries this way first, and the token only if it
 
 | What happened | What to do |
 | --- | --- |
-| The checks or the build failed | Nothing was published. If the cause is outside the code, such as the network, use **Re-run failed jobs**. Otherwise delete the tag (`git push origin --delete v1.0.0`, `git tag -d v1.0.0`), fix through a PR, and tag again |
+| The checks or the build failed | Nothing was published. If the cause is outside the code, such as the network, use **Re-run failed jobs**. Otherwise fix through a PR, [delete the tag](#delete-a-tag), and tag again |
 | **Stage on npm** or **Publish the page** failed | Fix the cause (an expired token, a missing tag rule), then **Re-run failed jobs** within 30 days. The job that went well is not repeated, and what is published is still what was built the first time |
 | You chose **Re-run all jobs** by mistake | On the latest release, no harm. On an older one it puts the old page back: open the run of the latest release and re-run its **Publish the page** job. For npm, if the version is already public with the same contents, npm is skipped. If it is waiting for approval, npm refuses the second copy and that job fails: approve or reject the first one |
 | The version waiting on npm is wrong | **Reject** it under **Staged Packages**. Nobody has received it |
 | A bad version is public on npm | Release a fixed one with a higher number: a number can never be used again. Then warn who has the bad one: `npm login`, `npm deprecate imprinta@1.0.0 "Use 1.0.1 or later"`. Within 72 hours, if no other package depends on it, `npm unpublish imprinta@1.0.0` removes it; after removing every version you must wait 24 hours to publish the name again |
-| The tag is on the wrong commit | If the version is not public and not waiting on npm, delete the tag and tag again, as in the first row. **Never move the tag of a version that is public:** npm would keep the old contents while the page changed. Release a higher number |
+| The tag is on the wrong commit | If the version is not public and not waiting on npm, [delete the tag](#delete-a-tag) and tag again. **Never move the tag of a version that is public:** npm would keep the old contents while the page changed. Release a higher number |
 | The page is bad | Open the run of the last good release (at most 30 days old), and re-run its **Publish the page** job. Otherwise release a fix. To take the page offline: **Settings**, **Pages**, the **…** menu, **Unpublish site** |
+
+### Delete a tag
+
+Only for a version that is neither public nor waiting on npm. The ruleset refuses to delete a `v*` tag, so it goes off for a moment:
+
+1. **Settings**, **Rulesets**, **Rulesets**, `version tags`: set the enforcement status to **Disabled** and save.
+2. Delete the tag, on GitHub and on your computer:
+
+   ```sh
+   git push origin --delete v1.0.0
+   git tag -d v1.0.0
+   ```
+
+3. Set the ruleset back to **Active** and save, before you tag again.
