@@ -2,6 +2,16 @@
   "name": "imprinta",
   "version": "1.3.0",
   "description": "Imprinta – AI Image Provenance: finds the AI-generation markers that image files declare in their metadata.",
+  "keywords": [
+    "ai-generated",
+    "c2pa",
+    "cli",
+    "content-credentials",
+    "image-metadata",
+    "iptc",
+    "provenance",
+    "xmp"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -24,9 +34,5 @@
   "scripts": {
     "build": "tsdown",
     "prepack": "cp ../../README.md ../../LICENSE ../../THIRD-PARTY-NOTICES.txt ."
-  },
-  "devDependencies": {
-    "@imprinta/core": "*",
-    "@imprinta/report": "*"
   }
 }
