@@ -516,7 +516,7 @@ test.concurrent('a usage error exits 2 before anything is read', async () => {
   ]);
 
   const usage = `\
-Usage: imprinta scan [--all] [--json | --csv] <file or folder>...
+Usage: imprinta scan [--all] [--json | --csv] <file, folder or address>...
        imprinta mark --origin generated|edited [--ai-system <name>] [--in-place] <file>...
 `;
   expect(missing).toEqual({ code: 2, stdout: '', stderr: `Not found: missing\uFFFD[2J[…].jpg\n${usage}` });
@@ -525,7 +525,7 @@ Usage: imprinta scan [--all] [--json | --csv] <file or folder>...
     stdout: '',
     stderr: `\
 Non è un file né una cartella: /dev/null
-Uso: imprinta scan [--all] [--json | --csv] <file o cartella>...
+Uso: imprinta scan [--all] [--json | --csv] <file, cartella o indirizzo>...
      imprinta mark --origin generated|edited [--ai-system <nome>] [--in-place] <file>...
 `,
   });
@@ -566,10 +566,10 @@ test.concurrent('--json gives the core\'s result for every file, the same in eve
   const files = await Promise.all(
     Object.entries(images).map(async ([path, image]) => {
       const { error_reason, detector_version, rules_version, ...result } = await detect(await readFile(new URL(image, corpus)));
-      return { path: join(folder, path), ...result }; // As named.
+      return { path: join(folder, path), page: null, ...result }; // As named.
     }),
   );
-  const report = { detector_version: expect.stringMatching(/^\d+\.\d+\.\d+/), rules_version: '1.2', unreadable_folders: [], partial: false };
+  const report = { detector_version: expect.stringMatching(/^\d+\.\d+\.\d+/), rules_version: '1.2', unreadable_folders: [], images_not_downloaded: [], partial: false };
   expect(JSON.parse(english.stdout)).toStrictEqual({ ...report, files });
   expect(english).toMatchObject({ code: 1, stderr: '' });
   expect(english.stdout).not.toMatch(/[^\P{Cc}\n]|[\p{Zl}\p{Zp}\p{Bidi_Control}]/u);

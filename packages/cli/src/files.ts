@@ -1,19 +1,20 @@
 import type { Dirent } from 'node:fs';
 import { lstat, readdir, realpath, stat } from 'node:fs/promises';
 import { isAbsolute, join, normalize, relative, resolve } from 'node:path';
+import { withoutPassword } from './addresses.ts';
 
-/** A path a person named on the command line. */
+/** A path, or an address, that a person named on the command line. */
 export interface NamedPath {
   readonly path: string;
-  /** Equal for two paths only when they lead to the same place. */
+  /** Equal for two only when they lead to the same place. */
   readonly key: string;
-  readonly kind: 'file' | 'folder' | 'missing' | 'other';
+  readonly kind: 'file' | 'folder' | 'missing' | 'other' | 'address' | 'bad_address' | 'credentials';
 }
 
-/** Something a Scan reports on: a file to read, or a folder whose content cannot be listed. */
+/** Something a Scan reports on: a file to read, an image to download, or a folder whose content cannot be listed. */
 export interface Found {
   readonly path: string;
-  readonly kind: 'file' | 'unreadable_folder';
+  readonly kind: 'file' | 'address' | 'unreadable_folder';
 }
 
 /**
@@ -30,6 +31,8 @@ export async function lookUp(path: string): Promise<NamedPath> {
     return { path: followed ?? path, key, kind };
   } catch (error) {
     const code = error instanceof Error && 'code' in error ? error.code : undefined;
+    // A name too long to exist, when it is a mistyped address with a long password: the Report would show it.
+    if (code === 'ENAMETOOLONG' && withoutPassword(path) !== path) return { path, key, kind: 'missing' };
     // Anything else, such as a parent folder that cannot be entered, says the
     // path is unreadable, not that it is wrong. Reading it gives the error.
     return { path, key, kind: code === 'ENOENT' || code === 'ENOTDIR' ? 'missing' : 'file' };
@@ -66,15 +69,19 @@ async function realPath(path: string): Promise<string | null> {
 }
 
 /**
- * The files under the named paths, one at a time and each only once. Throws the
- * signal's reason when aborted before the end.
+ * The files under the named paths, and the named addresses, one at a time and
+ * each only once. Throws the signal's reason when aborted before the end.
  */
 export async function* findFiles(named: readonly NamedPath[], signal: AbortSignal): AsyncGenerator<Found> {
-  // Real paths already visited. A single path cannot lead to the same file twice.
+  // Real paths and addresses already visited. A single path cannot lead to the same file twice.
   const visited = named.length > 1 ? new Set<string>() : null;
 
   for (const { path, key, kind } of named) {
     signal.throwIfAborted();
+    if (kind === 'address') {
+      if (isFirstVisit(key, visited)) yield { path, kind };
+      continue;
+    }
     const real = visited ? (await realPath(path)) ?? key : path;
     if (kind === 'folder') yield* walk(path, real, visited, signal);
     else if (isFirstVisit(real, visited)) yield { path, kind: 'file' };

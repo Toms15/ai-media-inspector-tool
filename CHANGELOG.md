@@ -4,6 +4,20 @@ What changes for the people who use the `imprinta` command or [the web page](htt
 
 Changes to paths, JSON, CSV, exit codes or texts are under **Can affect your scripts**.
 
+## Unreleased
+
+Not on npm or on the web page yet.
+
+### Can affect your scripts
+
+- **The JSON has two new keys:** `page` for each file, now always `null`, and `images_not_downloaded`, empty when you name no address. The others do not change. ([#135](https://github.com/Toms15/imprinta-tool/pull/135))
+- **What starts with `http://` or `https://`** is now an address, and no longer the path of a file. If you have a folder named `http:`, write `./http:/…`. ([#135](https://github.com/Toms15/imprinta-tool/pull/135))
+- **The help and the usage message** have new text, for addresses. The message about an unknown option no longer repeats its value, which could be a password: `--name=…`. ([#135](https://github.com/Toms15/imprinta-tool/pull/135))
+
+### Added
+
+- **`imprinta scan` takes the address of an image on the web,** as in `imprinta scan https://example.com/photo.jpg`, alone or with other addresses, files and folders. The command uses the network only if you write an address, and only for that address and those it redirects to. What it reads is the copy the site sends, which may have lost the metadata of the original: the Report says so. An image that cannot be downloaded is listed with the reason, and the exit code is 1. ([#135](https://github.com/Toms15/imprinta-tool/pull/135))
+
 ## 1.3.0 (2026-12-28)
 
 ### Added

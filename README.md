@@ -2,7 +2,7 @@
 
 Finds the AI-generation markers that image files declare in their metadata, on your own computer. It can also write one, when you know that an image was made or edited with AI and the file does not say so. Two separate products have this name:
 
-- **This one is a command, `imprinta`, and a web page.** They check files and folders on your computer, without WordPress.
+- **This one is a command, `imprinta`, and a web page.** They check files and folders on your computer, without WordPress. The command also checks an image on the web, by its address.
 - **For the images of a WordPress site,** you need the [Imprinta plugin for WordPress](https://github.com/Toms15/imprinta-ai-image-provenance) instead.
 
 Both use the same detection rules.
@@ -35,6 +35,7 @@ imprinta scan photos
 ```sh
 imprinta scan photos            # the images that need a look or a second check, then the counts
 imprinta scan photo.jpg         # one file: why it has its status
+imprinta scan https://example.com/photo.jpg   # an image on the web, by its address
 imprinta scan --all photos a.jpg
 imprinta scan --csv photos > report.csv
 imprinta scan --json photos > report.json
@@ -50,40 +51,61 @@ imprinta --version
 | `--help` | Shows the help |
 | `--version` | Prints the version, alone |
 
-Folders are scanned with their subfolders. Hidden files and folders and symlinks inside them are skipped, and files that are not images are ignored. Three or more spaces in a row in a path, or other blank or invisible characters, are shown as `[…]`, so that they cannot make a name look like another row; `--json` has the exact path. A long name can still go on from the first column of the terminal, where it can look like another row. To tell them apart, look at the start of the row: in the list, on a terminal, the status or "Folder not read" is in bold, and a name never is. Texts are in Italian or English, following `LC_ALL`, `LC_MESSAGES` or `LANG`.
+Folders are scanned with their subfolders. Hidden files and folders and symlinks inside them are skipped, and files that are not images are ignored. Three or more spaces in a row in a path, or other blank or invisible characters, are shown as `[…]`, so that they cannot make a name look like another row; `--json` has the exact path. A long name can still go on from the first column of the terminal, where it can look like another row. To tell them apart, look at the start of the row: in the list, on a terminal, the status, "Folder not read" or "Image not downloaded" is in bold, and a name never is. Texts are in Italian or English, following `LC_ALL`, `LC_MESSAGES` or `LANG`.
 
-**One file, named alone,** is shown in detail: what IPTC and C2PA each declare, the signal that decided the status, the other AI markers and information found, the state of the signature, and the metadata that could not be read and was skipped. A folder always gives the list and the counts, even when it holds one image. Long values from the file are split over more lines, each further in than the first, except the address of Content Credentials kept online: `--json` has them all whole.
+**One file, or the address of one image, named alone,** is shown in detail: what IPTC and C2PA each declare, the signal that decided the status, the other AI markers and information found, the state of the signature, and the metadata that could not be read and was skipped. A folder always gives the list and the counts, even when it holds one image. Long values from the file are split over more lines, each further in than the first, except the address of Content Credentials kept online: `--json` has them all whole.
 
 **The counts** are by status, by provenance metadata (IPTC, C2PA, both or neither) and by AI tool mentioned. Metadata that is there does not declare AI by itself, an image not read in full, or whose IPTC Digital Source Type, or the XMP that may hold it, could not be read, is not counted under "neither", and a name does not prove that a tool was used. At most ten tools are listed, those mentioned in most images first and equal ones by name.
 
-The tool makes no network request. When a file only has the address of Content Credentials kept online, it says so and shows the address, but does not read them: they may say more. In a scan of many files these images are listed too, whatever their status, with a line under the name; they do not change the exit code. Check them with a tool that reads Content Credentials online.
+The tool never opens an address written in a file. When a file only has the address of Content Credentials kept online, it says so and shows the address, but does not read them: they may say more. In a scan of many files these images are listed too, whatever their status, with a line under the name; they do not change the exit code. Check them with a tool that reads Content Credentials online.
+
+### Images on the web
+
+```sh
+imprinta scan https://example.com/photo.jpg            # in detail
+imprinta scan https://example.com/photo.jpg photos     # in the list, with a folder
+```
+
+**The command uses the network only if you write an address, and only for that address and those it redirects to.** With files and folders alone it makes no request. An address starts with `http://` or `https://`: `example.com/photo.jpg` alone is the name of a file. It must be the address of an image, not of a web page.
+
+- **What is read is a served copy,** the file the site sends to its visitors. It may have lost the metadata of the original, so "No marker found" says even less in it, and the Report says so: the original is the file to check.
+- **What the site gets:** a request that says it comes from `imprinta` and its version, with no cookies and no login, and without saying which page you come from. An address with a user name or a password is a usage error. A refusal is reported, and an invalid certificate is refused.
+- **Addresses can hold access codes,** as in `photo.jpg?token=…`. The Report, the CSV and the JSON show the whole address, without what follows `#`: check it before you share them. The shell may also keep it in its history.
+- **Limits:** 50 MB for an image, 30 seconds for an answer, 2 minutes for a download, 5 redirects. Images are downloaded one at a time, into memory: nothing is written to disk.
+- **Private addresses,** such as those of your computer and your home network, are reached only when you write them: an IP address such as `http://192.168.1.10/`, or a name that can only be local (`localhost`, one without dots, or one that ends in `.localhost`, `.local`, `.test`, `.internal` or `.home.arpa`). From there a redirect can go to the same host or to public ones. Any other name that leads to a private address is refused, and so is a public site that redirects to one.
+- **What cannot be downloaded** is listed as "Image not downloaded", with the reason. It has no status and is not counted, since nothing was read; the rest goes on, and the exit code is 1.
+
+An address in quotes is safer: the shell gives `&` and `?` a meaning of their own.
 
 ### CSV and JSON
 
-`--csv` and `--json` print every image, also those with no marker and those in error; `--all` adds nothing to them, and they cannot be used together. Folders that could not be read and a Report cut short by Ctrl-C are told on standard error. The exit codes are the same.
+`--csv` and `--json` print every image, also those with no marker and those in error; `--all` adds nothing to them, and they cannot be used together. Folders that could not be read, images that could not be downloaded and a Report cut short by Ctrl-C are told on standard error. The exit codes are the same.
 
-- **`--csv`** is for a spreadsheet, in Italian or English. Its columns are file (the path from the current folder), status, status code, error, IPTC, C2PA, signature, AI tool, deciding signal, confidence and Rules version. "None found" is said only of a file read in full, otherwise "Not known", which IPTC also says when its Digital Source Type, or the XMP that may hold it, could not be read, and neither means "not AI". It holds no text read from the files and no address of a remote manifest, and a file name cannot run as a formula.
+- **`--csv`** is for a spreadsheet, in Italian or English. Its columns are file (the path from the current folder, or the address), status, status code, error, IPTC, C2PA, signature, AI tool, deciding signal, confidence and Rules version. "None found" is said only of a file read in full, otherwise "Not known", which IPTC also says when its Digital Source Type, or the XMP that may hold it, could not be read, and neither means "not AI". It holds no text read from the files and no address of a remote manifest, and a file name cannot run as a formula.
 - **`--json`** is for a script, and is the same in every language:
 
   ```json
   {
     "detector_version": "1.3.0",
     "rules_version": "1.2",
-    "files": [{ "path": "photos/a.jpg", "status": "generated", "signals": [] }],
+    "files": [{ "path": "photos/a.jpg", "page": null, "status": "generated", "signals": [] }],
     "unreadable_folders": [],
+    "images_not_downloaded": [
+      { "path": "https://example.com/b.jpg", "page": null, "reason": "not_found", "http_status": 404 }
+    ],
     "partial": false
   }
   ```
 
-  Each file has its path, as it was named (with a symlink before `..`, the path of the real folder instead), and all the keys of the [corpus result format](https://github.com/Toms15/imprinta-ai-image-provenance/blob/main/tests/corpus/README.md#expected-result) except `file`, `description` and `assume` (the example leaves most of them out); `ai_tools` and `skipped_text` are always there, even empty. `partial` is `true` after Ctrl-C. It never holds a prompt or other free text, but it does hold short values the file declares, such as the software name and the address of a remote manifest: treat them as untrusted.
+  Each file has its path, as it was named (with a symlink before `..`, the path of the real folder instead; for an image on the web, its address in standard form, without what follows `#`), `page`, always `null`, and all the keys of the [corpus result format](https://github.com/Toms15/imprinta-ai-image-provenance/blob/main/tests/corpus/README.md#expected-result) except `file`, `description` and `assume` (the example leaves most of them out); `ai_tools` and `skipped_text` are always there, even empty. `partial` is `true` after Ctrl-C. In `images_not_downloaded`, `http_status` is the code of the site's answer when that is the reason, otherwise `null`, and `reason` is one of `not_found`, `refused`, `other_answer`, `web_page`, `not_an_image`, `no_answer`, `too_slow`, `too_large`, `too_many_redirects`, `bad_redirect`, `private_address`, `certificate_expired`, `certificate_other_site`, `certificate`, `host_not_found`, `connection` and `bad_answer`. The JSON never holds a prompt or other free text, but it does hold short values the file declares, such as the software name and the address of a remote manifest: treat them as untrusted.
 
 ### Exit codes of `scan`
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | No image is generated, edited, to review or in error, or `--help` or `--version` was asked for. It never means "no AI": unsupported images were not read, and they do not change the code |
-| 1 | At least one is, or a folder could not be read |
-| 2 | Usage error, such as a path that does not exist: nothing was scanned |
+| 1 | At least one is, or a folder could not be read, or an image could not be downloaded |
+| 2 | Usage error, such as a path that does not exist, or an address that is mistyped or has a password: nothing was scanned or requested |
 | 130 | Interrupted with Ctrl-C, after a partial Report |
 
 ### Writing a marker
@@ -100,7 +122,7 @@ imprinta mark --origin generated --in-place photo.jpg   # changes photo.jpg itse
 | `--ai-system <name>` | Also writes the name of the AI system used, at most 200 bytes. For a name that starts with a dash: `--ai-system=-name` |
 | `--in-place` | Changes the files themselves, without a backup, instead of making copies |
 
-It writes the IPTC Digital Source Type, and the AI system if you name it, in the XMP metadata, where other tools can read them. This records what you declare: the tool does not check it. Name the images one by one, since each marking is a declaration about that image: a folder is a usage error.
+It writes the IPTC Digital Source Type, and the AI system if you name it, in the XMP metadata, where other tools can read them. This records what you declare: the tool does not check it. Name the images one by one, since each marking is a declaration about that image: a folder is a usage error, and so is an address: download the image first.
 
 - **It only adds.** The picture and all other metadata stay as they are, and a value already in the file is never replaced. If the file already carries what you declare, nothing is written, and that is a success.
 - **It refuses, and says why,** a file with C2PA (Content Credentials), embedded or online, because writing would invalidate its signature; one already detected as generated or edited, even when only the name of the AI system is missing; one that carries a different value; one that has the field already, but blank, and either more than once or in a form that cannot be filled in; one whose XMP declares a text encoding other than UTF-8; a JPEG that holds other pictures, with their index before the XMP metadata, since they could no longer be found; and one that is damaged, too large or ambiguous. The other files go on.

@@ -3,6 +3,7 @@ import { constants } from 'node:os';
 import { parseArgs } from 'node:util';
 import { DETECTOR_VERSION, isAiSystemName } from '@imprinta/core';
 import { languageOf, printable, TEXTS, TOOL_NAME } from '@imprinta/report';
+import { isAddress, lookUpAddress, withoutPassword } from './addresses.ts';
 import { lookUp, type NamedPath } from './files.ts';
 import { csvFormat, detailsFormat, jsonFormat, textFormat, type Format } from './formats.ts';
 import { markFiles } from './mark.ts';
@@ -57,7 +58,8 @@ async function main(args: string[]): Promise<number> {
     const { name, rawName, value, inlineValue } = token;
     const takesValue = Object.hasOwn(MARK_OPTIONS, name) && MARK_OPTIONS[name as keyof typeof MARK_OPTIONS].type === 'string'; // Just checked.
     if (!Object.hasOwn(known, name) || (!takesValue && value !== undefined)) {
-      return usageError(texts.command.unknownOption(rawName + (inlineValue ? `=${value}` : '')));
+      // Its value could be a password, or an address with one.
+      return usageError(texts.command.unknownOption(withoutPassword(rawName) + (inlineValue ? '=…' : '')));
     }
     // An option after it is not its value: `--ai-system --in-place` would write that name in the file.
     if (takesValue && (value === undefined || (!inlineValue && value.startsWith('-')))) {
@@ -77,11 +79,18 @@ async function main(args: string[]): Promise<number> {
 
   if ((command !== 'scan' && command !== 'mark') || paths.length === 0) return usageError();
 
-  // Every path is checked before any file is read, so that a mistyped one is
-  // not missed at the end of a long Scan, and before any is written.
-  const named = await Promise.all(paths.map(lookUp));
+  // Every path and address is checked before any file is read, so that a mistyped
+  // one is not missed at the end of a long Scan, and before any is written or requested.
+  const named = await Promise.all(paths.map((path) => (isAddress(path) ? lookUpAddress(path) : lookUp(path))));
+  const addresses = named.filter(({ kind }) => kind === 'address' || kind === 'bad_address' || kind === 'credentials');
+  if (command === 'mark' && addresses.length > 0) {
+    return usageError(...paths.filter(isAddress).map((path) => texts.command.noAddresses(withoutPassword(path))));
+  }
   const mistakes = named.flatMap(({ path, kind }) => {
-    if (kind === 'missing') return [texts.command.notFound(path)];
+    // It may be a mistyped address.
+    if (kind === 'missing') return [texts.command.notFound(withoutPassword(path))];
+    if (kind === 'bad_address') return [texts.command.badAddress(path)];
+    if (kind === 'credentials') return [texts.command.credentials(path)];
     return kind === 'other' ? [texts.command.notFileOrFolder(path)] : [];
   });
   if (mistakes.length > 0) return usageError(...mistakes);
@@ -95,8 +104,8 @@ async function main(args: string[]): Promise<number> {
   if (values.json === true) format = jsonFormat(texts);
   else if (values.csv === true) format = csvFormat(texts);
   // By what was named, never by what is found: a folder gives the same Report whatever it holds.
-  else if (named.length === 1 && named[0]?.kind === 'file') format = detailsFormat(texts);
-  else format = textFormat(texts, values.all === true);
+  else if (named.length === 1 && named[0]?.kind !== 'folder') format = detailsFormat(texts);
+  else format = textFormat(texts, values.all === true, addresses.length > 0);
 
   const outcome = await scan(named, format, interruption());
   if (outcome.isPartial) return EXIT.interrupted;
@@ -131,10 +140,10 @@ async function runMark(
 }
 
 /**
- * Aborted by Ctrl-C, so that the Scan ends after the current file with a
- * partial Report. Pressing it again later quits at once. The delay is there
- * because npx passes on the signal the terminal has already sent to the
- * command, which gets two for one Ctrl-C.
+ * Aborted by Ctrl-C, so that the Scan ends after the current file, or in the
+ * middle of a download, with a partial Report. Pressing it again later quits at
+ * once. The delay is there because npx passes on the signal the terminal has
+ * already sent to the command, which gets two for one Ctrl-C.
  */
 function interruption(): AbortSignal {
   const controller = new AbortController();
