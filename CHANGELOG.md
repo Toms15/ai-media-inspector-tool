@@ -16,7 +16,7 @@ Changes to paths, JSON, CSV, exit codes or texts are under **Can affect your scr
 
 - **`imprinta scan` takes the address of a web page, or of an image on the web,** as in `imprinta scan https://example.com/article`, alone or with other addresses, files and folders. Of a page it reads the images that its HTML shows, and lists them under it. Some may be missing, since it runs no JavaScript, and the Report says so. The command uses the network only if you write an address, and only for that address, the images of the page and the addresses these redirect to. What it reads is the copy the site sends, which may have lost the metadata of the original: the Report says so too. ([#135](https://github.com/Toms15/imprinta-tool/pull/135), [#138](https://github.com/Toms15/imprinta-tool/pull/138))
   - **Exit code 1** also when a page or an image cannot be read, which is listed with the reason, and when a page has no images, or some that the command leaves out because they are too many or it does not open their address.
-  - **Limits:** 10 MB and 1,000 images for a page, 50 MB for an image, and a time for each answer and download. The [README](https://github.com/Toms15/imprinta-tool/blob/main/README.md#web-pages-and-images-on-the-web) has them all.
+  - **Limits:** 10 MB and 1,000 images for a page, 50 MB for an image, and a time for each answer and download. The [README](https://github.com/Toms15/imprinta-tool/blob/main/README.md#web-pages-and-images-on-the-web) has the details.
   - **Private addresses,** such as those of your computer or your home network, are requested only if you write them, as an IP address or a local name such as `localhost`. A public site cannot lead there.
 
 ## 1.3.0 (2026-12-28)
