@@ -19,12 +19,10 @@ function noWorkspaceNames(): Rolldown.Plugin {
   return {
     name: 'no-workspace-names',
     generateBundle(_options, bundle) {
-      const published = { 'package.json': readFileSync(new URL('package.json', import.meta.url), 'utf8') };
-      for (const output of Object.values(bundle)) {
-        if (output.type === 'chunk') Object.assign(published, { [output.fileName]: output.code });
-      }
-      for (const [file, text] of Object.entries(published)) {
-        if (text.includes('@imprinta/')) this.error(`${file} names a package @imprinta/…, which is not on npm: remove it.`);
+      const code = Object.values(bundle).map((output) => (output.type === 'chunk' ? output.code : ''));
+      const published = [readFileSync(new URL('package.json', import.meta.url), 'utf8'), ...code];
+      if (published.some((text) => text.includes('@imprinta/'))) {
+        this.error('package.json or the built file names a package @imprinta/…, which is not on npm: remove it.');
       }
     },
   };

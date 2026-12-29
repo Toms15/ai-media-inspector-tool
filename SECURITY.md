@@ -2,7 +2,7 @@
 
 ## Report a flaw in private
 
-Open [**Report a vulnerability**](https://github.com/Toms15/imprinta-tool/security/advisories/new) and say what happens, with which version, and how to see it again. If a file causes it, describe how to build one, or attach one that holds nothing private. Only you and the maintainer can read the report until it is published.
+Open [**Report a vulnerability**](https://github.com/Toms15/imprinta-tool/security/advisories/new) and say what happens, with which version, and how to see it again. If a file causes it, describe how to build one rather than attaching it: GitHub may let anyone who has its link open an attached file. Only you and the maintainer can read the report until it is published.
 
 Please do not open a public issue for a flaw.
 
@@ -16,7 +16,7 @@ The tool reads files that nobody has checked and, from version 1.4.0, the answer
 
 - a file or an answer that runs code, makes the tool hang, or uses up the memory;
 - text from a file or an answer that controls the terminal, runs as a formula in the CSV, or runs as code in the page;
-- a request to an address found in the metadata of an image, or any request from the page after it has loaded;
+- a request to an address found in the metadata of an image, or to a private address you did not write, or any request from the page after it has loaded;
 - `imprinta mark` changing a file it should not touch;
 - a published package or page that is not what this repository builds.
 
