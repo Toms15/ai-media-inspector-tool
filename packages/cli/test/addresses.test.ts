@@ -19,6 +19,8 @@ const gif = await image('other/gif.gif');
 /** Over 50 MB once decompressed, and a few KB as it arrives. */
 const bomb = gzipSync(Buffer.alloc(50_000_001));
 
+const emptyGzips = Buffer.concat(Array<Buffer>(50_000).fill(gzipSync('')));
+
 /** What the server was asked for, in any test: each asks for addresses of its own. */
 const requests: { readonly url: string; readonly headers: http.IncomingHttpHeaders }[] = [];
 const asked = (text: string) => requests.filter(({ url }) => url.includes(text));
@@ -68,6 +70,16 @@ const answer: RequestListener = (request, response) => {
       request.socket.on('drain', more).on('error', () => {});
       return more();
     }
+    case '/empty-for-ever.jpg': {
+      // Nothing once decompressed, however much arrives.
+      response.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Encoding': 'gzip' });
+      const more = () => {
+        while (!response.destroyed && response.write(emptyGzips));
+      };
+      response.on('drain', more);
+      return more();
+    }
+    case '/caf%C3%A9.jpg': return send('image/jpeg', generated);
     case '/cut.jpg':
       response.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': 1000 }).write('x');
       return setTimeout(() => request.socket.destroy(), 20);
@@ -132,7 +144,7 @@ function network({ shorter = {}, atAnswer = '' }: { shorter?: Record<number, num
     const connect = http.Agent.prototype.createConnection;
     http.Agent.prototype.createConnection = function (options, ...rest) {
       const reach = (address) => {
-        if (address !== '8.8.8.8' && address !== '127.0.0.1') throw new Error('Connected to ' + address);
+        if (!['8.8.8.8', '64:ff9b::808:808', '127.0.0.1'].includes(address)) throw new Error('Connected to ' + address);
         return '127.0.0.1';
       };
       const lookup = (host, how, callback) =>
@@ -318,6 +330,7 @@ test.concurrent('stops at the limits, whatever the site declares', async () => {
       '/exactly-50-mb': 'generated',
       '/for-ever.jpg': 'too_large',
       '/bomb.jpg': 'too_large',
+      '/empty-for-ever.jpg': 'too_large',
       '/count?4': 'generated',
       '/count?5': 'too_many_redirects',
     }),
@@ -350,6 +363,9 @@ test.concurrent('a private address is reached only when the person wrote it', as
     `http://site.test:${port}/generated.jpg`,
     from(site, `http://127.0.0.1:${otherPort}/generated.jpg`),
     from(site, `${publicSite}/generated.jpg`),
+    from(site, '/café.jpg'),
+    // The public IPv4 as a network with IPv6 only reaches it.
+    `http://[64:ff9b::808:808]:${port}/generated.jpg`,
     from(publicSite, '//public.example.com.:' + port + '/generated.jpg'),
   ];
   const badRedirects = ['file:///etc/passwd', 'data:image/gif,x', 'http://a:b@public.example.com/', 'http://[', 'ftp://public.example.com/'].map((to) => from(site, to));

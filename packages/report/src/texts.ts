@@ -387,7 +387,8 @@ const en: Texts = {
       too_large: 'The image is larger than 50 MB.',
       too_many_redirects: 'The site leads to other addresses more than 5 times in a row.',
       bad_redirect: 'The site leads to an address that this tool does not open.',
-      private_address: 'The address leads inside a private network, or to this computer.',
+      private_address: 
+        'The address leads inside a private network, or to this computer. This tool goes there only if you write an IP address or a local name, such as localhost.',
       certificate_expired: 'The security certificate of the site has expired, or is not valid yet.',
       certificate_other_site: 'The security certificate belongs to another site.',
       certificate: 'The security certificate of the site is not one this computer trusts.',
@@ -858,7 +859,8 @@ const it: Texts = {
       too_large: 'L’immagine supera i 50 MB.',
       too_many_redirects: 'Il sito rimanda ad altri indirizzi più di 5 volte di seguito.',
       bad_redirect: 'Il sito rimanda a un indirizzo che questo strumento non apre.',
-      private_address: 'L’indirizzo porta dentro una rete privata, o a questo computer.',
+      private_address: 
+        'L’indirizzo porta dentro una rete privata, o a questo computer. Questo strumento ci va solo se scrivi un indirizzo IP o un nome locale, come localhost.',
       certificate_expired: 'Il certificato di sicurezza del sito è scaduto, o non è ancora valido.',
       certificate_other_site: 'Il certificato di sicurezza è di un altro sito.',
       certificate: 'Il certificato di sicurezza del sito non è tra quelli di cui questo computer si fida.',

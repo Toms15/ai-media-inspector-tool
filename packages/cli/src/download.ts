@@ -146,9 +146,9 @@ async function addressesOf(url: URL, mayBePrivate: boolean, signal: AbortSignal)
   return addresses;
 }
 
-/** Prints what the system knows of a name, hosts file included, as JSON. */
+/** Writes what the system knows of a name, hosts file included, as JSON. Not to standard output, where a module that NODE_OPTIONS loads can print too. */
 const LOOK_UP = `require('node:dns').lookup(process.argv[1], { all: true }, (error, addresses) => {
-  process.stdout.write(JSON.stringify(error ? [] : addresses));
+  require('node:fs').writeSync(3, JSON.stringify(error ? [] : addresses));
 });`;
 
 /**
@@ -162,7 +162,7 @@ function lookUpHost(host: string, signal: AbortSignal): Promise<readonly LookupA
     // Detached, or Ctrl-C would end it too, and look like a name that is not found.
     const child = spawn(process.execPath, ['-e', LOOK_UP, '--', host], {
       detached: true,
-      stdio: ['ignore', 'pipe', 'ignore'],
+      stdio: ['ignore', 'ignore', 'ignore', 'pipe'],
       windowsHide: true,
     });
     const stop = () => {
@@ -171,7 +171,7 @@ function lookUpHost(host: string, signal: AbortSignal): Promise<readonly LookupA
     };
     signal.addEventListener('abort', stop, { once: true });
     let output = '';
-    child.stdout.on('data', (chunk) => (output += chunk));
+    child.stdio[3]?.on('data', (chunk) => (output += chunk));
     child.on('error', () => resolve([]));
     child.on('close', (code) => {
       signal.removeEventListener('abort', stop);
@@ -256,6 +256,8 @@ async function readBody(response: IncomingMessage, signal: AbortSignal): Promise
     // The codes of zlib and Brotli: the compressed data is corrupt.
     throw new Failure(/^(?:Z_|ERR_(?:_|BR))/.test(code) ? 'bad_answer' : 'connection');
   }
+  // Without a length, Node ends the body as if it were whole when the connection is reset.
+  if (response.socket.errored) throw new Failure('connection');
   return bytes.subarray(0, size);
 }
 

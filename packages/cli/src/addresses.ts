@@ -43,7 +43,7 @@ const CREDENTIALS = new RegExp(`^(?:\\s*//|.*(?:[:\uFF1A]|%3a|https?\\W)).*${AT}
  * nothing before the last `@` or, without one, after the first colon when it is
  * not a valid address. A password can have any character, `/` too, so where it
  * ends is not certain. Of any other word, only what comes before an `@` with a
- * colon, or `http`, in front is left out.
+ * colon, `http` or a starting `//` in front is left out.
  */
 export function withoutPassword(word: string): string {
   const [, scheme = '', rest = ''] = LIKE_AN_ADDRESS.exec(word) ?? [];

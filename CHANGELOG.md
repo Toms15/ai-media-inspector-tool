@@ -16,7 +16,7 @@ Not on npm or on the web page yet.
 
 ### Added
 
-- **`imprinta scan` takes the address of an image on the web,** as in `imprinta scan https://example.com/photo.jpg`, alone or with other addresses, files and folders. The command uses the network only if you write an address, and only for that address. What it reads is the copy the site sends, which may have lost the metadata of the original: the Report says so. An image that cannot be downloaded is listed with the reason, and the exit code is 1. ([#135](https://github.com/Toms15/imprinta-tool/pull/135))
+- **`imprinta scan` takes the address of an image on the web,** as in `imprinta scan https://example.com/photo.jpg`, alone or with other addresses, files and folders. The command uses the network only if you write an address, and only for that address and those it redirects to. What it reads is the copy the site sends, which may have lost the metadata of the original: the Report says so. An image that cannot be downloaded is listed with the reason, and the exit code is 1. ([#135](https://github.com/Toms15/imprinta-tool/pull/135))
 
 ## 1.3.0 (2026-12-28)
 
