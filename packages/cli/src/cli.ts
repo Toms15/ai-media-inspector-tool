@@ -58,7 +58,8 @@ async function main(args: string[]): Promise<number> {
     const { name, rawName, value, inlineValue } = token;
     const takesValue = Object.hasOwn(MARK_OPTIONS, name) && MARK_OPTIONS[name as keyof typeof MARK_OPTIONS].type === 'string'; // Just checked.
     if (!Object.hasOwn(known, name) || (!takesValue && value !== undefined)) {
-      return usageError(texts.command.unknownOption(rawName + (inlineValue ? `=${value}` : '')));
+      // Its value could be a password, or an address with one.
+      return usageError(texts.command.unknownOption(withoutPassword(rawName) + (inlineValue ? '=…' : '')));
     }
     // An option after it is not its value: `--ai-system --in-place` would write that name in the file.
     if (takesValue && (value === undefined || (!inlineValue && value.startsWith('-')))) {
@@ -82,9 +83,11 @@ async function main(args: string[]): Promise<number> {
   // one is not missed at the end of a long Scan, and before any is written or requested.
   const named = await Promise.all(paths.map((path) => (isAddress(path) ? lookUpAddress(path) : lookUp(path))));
   const addresses = named.filter(({ kind }) => kind === 'address' || kind === 'bad_address' || kind === 'credentials');
-  if (command === 'mark' && addresses.length > 0) return usageError(...addresses.map(({ path }) => texts.command.noAddresses(path)));
+  if (command === 'mark' && addresses.length > 0) {
+    return usageError(...paths.filter(isAddress).map((path) => texts.command.noAddresses(withoutPassword(path))));
+  }
   const mistakes = named.flatMap(({ path, kind }) => {
-    // It may be an address with a slash missing, or of another kind.
+    // It may be a mistyped address.
     if (kind === 'missing') return [texts.command.notFound(withoutPassword(path))];
     if (kind === 'bad_address') return [texts.command.badAddress(path)];
     if (kind === 'credentials') return [texts.command.credentials(path)];

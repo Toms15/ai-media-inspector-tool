@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import type { LookupAddress } from 'node:dns';
 import http, { type IncomingMessage } from 'node:http';
 import https from 'node:https';
-import { isIP } from 'node:net';
+import { isIP, setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
 import { pipeline } from 'node:stream/promises';
 import { TLSSocket } from 'node:tls';
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
@@ -23,6 +23,8 @@ const MAX_ANSWER_TIME = 30_000;
 /** Longest download, in milliseconds, redirects included. */
 const MAX_DOWNLOAD_TIME = 120_000;
 const MAX_REDIRECTS = 5;
+// Node's 250 ms for each IP address of a site but the last would lose a site that is only slow.
+setDefaultAutoSelectFamilyAttemptTimeout(2_000);
 /** Most bytes of the headers of an answer: Node's own limit, whatever its options say. */
 const MAX_HEADERS_SIZE = 16_384;
 
@@ -219,7 +221,6 @@ function connectionFailure(error: Error, socket: unknown): DownloadFailure {
     if (code === 'CERT_HAS_EXPIRED' || code === 'CERT_NOT_YET_VALID') return 'certificate_expired';
     return code === 'ERR_TLS_CERT_ALTNAME_INVALID' ? 'certificate_other_site' : 'certificate';
   }
-  if (code === 'ETIMEDOUT') return 'no_answer';
   return code.startsWith('HPE_') ? 'bad_answer' : 'connection';
 }
 

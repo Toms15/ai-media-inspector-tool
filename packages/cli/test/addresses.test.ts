@@ -395,10 +395,17 @@ test.concurrent('a wrong address is a usage error before any request, and no pas
     'https://user:secret%40example.com/a.jpg',
     'https:/user:secret@example.com/a.jpg',
     'ftp://user:secret@example.com/a.jpg',
+    'https//user:secret@example.com/a.jpg',
+    'https;//secret@example.com/a.jpg',
+    '"https://user:secret%40example.com/a.jpg',
+    'user:secret@example.com/a.jpg',
+    `https:/user:${'secret'.repeat(50)}@example.com/a.jpg`,
+    'photo@2x.jpg',
   ];
-  const [scan, mark] = await Promise.all([
+  const [scan, mark, option] = await Promise.all([
     imprinta(root, ['scan', `${site}/generated.jpg?usage`, ...wrong]),
-    imprinta(root, ['mark', '--origin', 'edited', `${site}/generated.jpg?usage`, 'https://user:secret@example.com/a.jpg']),
+    imprinta(root, ['mark', '--origin', 'edited', `${site}/generated.jpg?usage`, 'https://user:secret@example.com/a.jpg', 'https://user:1/secret@example.com/a.jpg']),
+    imprinta(root, ['scan', '--url=https://user:secret@example.com/a.jpg']),
   ]);
 
   expect(scan).toMatchObject({ code: 2, stdout: '' });
@@ -412,9 +419,17 @@ test.concurrent('a wrong address is a usage error before any request, and no pas
     'Not a valid address: https://…@example.com/a.jpg',
     'Not found: https:/…@example.com/a.jpg',
     'Not found: ftp://…@example.com/a.jpg',
+    'Not found: …@example.com/a.jpg',
+    'Not found: …@example.com/a.jpg',
+    'Not found: …@example.com/a.jpg',
+    'Not found: …@example.com/a.jpg',
+    'Not found: https:/…@example.com/a.jpg',
+    'Not found: photo@2x.jpg',
   ]);
   expect(mark).toMatchObject({ code: 2, stdout: '' });
   expect(mark.stderr).toMatch(/^This is an address: http:.*\?usage\. Download the image first, then name the file\.\nThis is an address: https:\/\/…@example\.com\/a\.jpg\. /);
+  expect(mark.stderr).not.toContain('secret');
+  expect(option).toMatchObject({ code: 2, stdout: '', stderr: expect.stringMatching(/^Unknown option: --url=…\n/) });
   expect(asked('usage')).toEqual([]);
 });
 

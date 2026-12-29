@@ -1,6 +1,7 @@
 import type { Dirent } from 'node:fs';
 import { lstat, readdir, realpath, stat } from 'node:fs/promises';
 import { isAbsolute, join, normalize, relative, resolve } from 'node:path';
+import { withoutPassword } from './addresses.ts';
 
 /** A path, or an address, that a person named on the command line. */
 export interface NamedPath {
@@ -30,6 +31,8 @@ export async function lookUp(path: string): Promise<NamedPath> {
     return { path: followed ?? path, key, kind };
   } catch (error) {
     const code = error instanceof Error && 'code' in error ? error.code : undefined;
+    // A name too long to exist, when it is a mistyped address with a long password: the Report would show it.
+    if (code === 'ENAMETOOLONG' && withoutPassword(path) !== path) return { path, key, kind: 'missing' };
     // Anything else, such as a parent folder that cannot be entered, says the
     // path is unreadable, not that it is wrong. Reading it gives the error.
     return { path, key, kind: code === 'ENOENT' || code === 'ENOTDIR' ? 'missing' : 'file' };

@@ -30,17 +30,26 @@ export function hasCredentials({ username, password }: URL): boolean {
   return username !== '' || password !== '';
 }
 
+/** An `@` as it is, encoded, or wide as some keyboards write it. */
+const AT = '(?:[@\uFF20\uFE6B]|%40)';
+/** An address, also with slashes missing, or of another kind such as `ftp://`. */
+const LIKE_AN_ADDRESS = /^(\s*(?:https?:|[a-z][a-z\d+.-]+:(?=\/\/))[\\/]*)(.*)$/is;
+const BEFORE_AT = new RegExp(`^.*${AT}`, 'is');
+/** The same, only after a colon, something like `https//`, or `//` at the start. */
+const CREDENTIALS = new RegExp(`^(?:\\s*//|.*(?:[:\uFF1A]|%3a|https?\\W)).*${AT}`, 'is');
+
 /**
  * What can be repeated of a word that may be a mistyped address with a password:
- * nothing before the last `@` or, without one, after the first colon. A password
- * can have any character, `/` too, so where it ends is not certain. A word that
- * does not start like an address is as it was.
+ * nothing before the last `@` or, without one, after the first colon when it is
+ * not a valid address. A password can have any character, `/` too, so where it
+ * ends is not certain. Of any other word, only what comes before an `@` with a
+ * colon, or `http`, in front is left out.
  */
 export function withoutPassword(word: string): string {
-  const [, scheme = '', rest = ''] = /^(\s*(?:https?:|[a-z][a-z\d+.-]+:(?=\/\/))[\\/]*)(.*)$/is.exec(word) ?? [];
-  if (scheme === '') return word;
-  const afterAt = rest.replace(/^.*(?:@|%40)/is, '…@');
-  return scheme + (afterAt === rest ? rest.replace(/:.*$/s, ':…') : afterAt);
+  const [, scheme = '', rest = ''] = LIKE_AN_ADDRESS.exec(word) ?? [];
+  if (scheme === '') return word.replace(CREDENTIALS, '…@');
+  if (BEFORE_AT.test(rest)) return scheme + rest.replace(BEFORE_AT, '…@');
+  return URL.canParse(word) ? word : scheme + rest.replace(/:.*$/s, ':…');
 }
 
 /** The host of an address to compare with another: a last dot changes nothing. */

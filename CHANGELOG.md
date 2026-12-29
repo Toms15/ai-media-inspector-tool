@@ -12,7 +12,7 @@ Not on npm or on the web page yet.
 
 - **The JSON has two new keys:** `page` for each file, now always `null`, and `images_not_downloaded`, empty when you name no address. The others do not change. ([#135](https://github.com/Toms15/imprinta-tool/pull/135))
 - **What starts with `http://` or `https://`** is now an address, and no longer the path of a file. If you have a folder named `http:`, write `./http:/…`. ([#135](https://github.com/Toms15/imprinta-tool/pull/135))
-- **The help and the usage message** have new text, for addresses. ([#135](https://github.com/Toms15/imprinta-tool/pull/135))
+- **The help and the usage message** have new text, for addresses. The message about an unknown option no longer repeats its value, which could be a password: `--name=…`. ([#135](https://github.com/Toms15/imprinta-tool/pull/135))
 
 ### Added
 
