@@ -4,6 +4,14 @@ What changes for the people who use the `imprinta` command or [the web page](htt
 
 Changes to paths, JSON, CSV, exit codes or texts are under **Can affect your scripts**.
 
+## Unreleased
+
+Not on npm or on the web page yet.
+
+### Added
+
+- **The web page opens with what the tool does,** and says how to check the images of a web page, which it cannot do itself: the command to use, with a button to copy it. The folder, the files and dropping work as before, and the opening goes away with the first scan. "How it works" has a new part, "From the terminal", and the page links to GitHub and npm. ([#141](https://github.com/Toms15/imprinta-tool/pull/141))
+
 ## 1.4.0 (2026-12-29)
 
 ### Can affect your scripts

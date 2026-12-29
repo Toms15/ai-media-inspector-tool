@@ -7,6 +7,8 @@ interface PageSectionProps {
   /** Whether its title is only for screen readers: the menu says it too. */
   readonly isTitleHidden?: boolean;
   readonly className?: string;
+  /** What comes before its title. */
+  readonly before?: ReactNode;
   readonly children: ReactNode;
 }
 
@@ -15,7 +17,7 @@ interface PageSectionProps {
  * unread. When it is opened its title takes the focus, since what had it may
  * have gone with the section before, and the page is scrolled as it was left.
  */
-export function PageSection({ name, isTitleHidden = false, className, children }: PageSectionProps) {
+export function PageSection({ name, isTitleHidden = false, className, before, children }: PageSectionProps) {
   const { menu } = useTexts().page;
   const isOpen = usePlace().section === name;
   const wasOpen = useRef(isOpen);
@@ -30,6 +32,7 @@ export function PageSection({ name, isTitleHidden = false, className, children }
   return (
     <section hidden={!isOpen} aria-labelledby={titleId(name)}>
       <div className={className}>
+        {before}
         <h2 id={titleId(name)} tabIndex={-1} className={isTitleHidden ? 'sr-only' : 'mb-2 w-fit text-xl font-semibold tracking-tight'}>
           {menu.sections[name]}
         </h2>

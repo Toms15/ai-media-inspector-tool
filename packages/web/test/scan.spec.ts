@@ -29,7 +29,7 @@ function servePage() {
   return preview({ root: fileURLToPath(new URL('..', import.meta.url)), preview: { port: 0 }, logLevel: 'error' });
 }
 
-test('scans a chosen folder without any network request', async ({ page }, testInfo) => {
+test('scans a chosen folder without any network request', async ({ page, context }, testInfo) => {
   const folder = testInfo.outputPath('photos');
   const files = {
     'generated.jpg': 'jpeg/xmp-generated.jpg',
@@ -52,11 +52,31 @@ test('scans a chosen folder without any network request', async ({ page }, testI
     const requests: string[] = [];
     page.on('request', (request) => requests.push(request.url()));
 
+    // The opening: one title, a command to copy, and links that say nothing to the other sites.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(['Imprinta – AI Image Provenance']);
+    // Before anything takes the focus, which would scroll the page.
+    const chooseFolder = page.getByRole('button', { name: 'Choose a folder' });
+    await expect(chooseFolder).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: 'Choose files' })).toBeInViewport({ ratio: 1 });
+    const toCopy = 'npx imprinta@latest scan https://example.com/article';
+    const copy = page.getByRole('button', { name: `Copy ${toCopy}` });
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await copy.press('Enter');
+    await expect(page.getByText('Command copied.')).toBeAttached();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(toCopy);
+    await page.evaluate(() => (navigator.clipboard.writeText = () => Promise.reject(new Error('Refused'))));
+    await copy.press('Enter');
+    await expect(page.getByText(/^The browser did not let this page copy/)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'npm (opens in a new tab)' })).toHaveAttribute('rel', 'noopener noreferrer');
+
     const chooser = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Choose a folder' }).click();
+    await chooseFolder.press('Enter');
     await (await chooser).setFiles(folder);
 
     await expect(page.getByRole('status').first()).toHaveText('Scan complete. Images: 5.');
+    // The opening has gone with the button that had the focus.
+    await expect(page.getByRole('heading', { name: 'Report', exact: true })).toBeFocused();
+    await expect(copy).toHaveCount(0);
     const sections = page.getByRole('navigation', { name: 'Go to' }).getByRole('button');
     await expect(sections).toHaveText(['1 To look at', '2 AI already declared', '2 The rest']);
     // The image that is only online has this status too, and the page says where it is.

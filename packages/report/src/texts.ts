@@ -221,6 +221,12 @@ export interface Texts {
     /** The badge next to the title, for a screen reader. */
     readonly version: (version: string) => string;
     readonly intro: string;
+    /** What the page shows before the first Scan, with `privacy` after it. */
+    readonly opening: {
+      readonly lead: string;
+      /** Before the command that scans a web page. */
+      readonly site: string;
+    };
     readonly chooseFolder: string;
     readonly chooseFiles: string;
     readonly dropHint: string;
@@ -341,6 +347,15 @@ export interface Texts {
     };
     readonly close: string;
     readonly thirdPartyLicences: string;
+    /** After the name of a link, for a screen reader. */
+    readonly newTab: string;
+    /** The commands to copy. Only the names of files and addresses change with the language. */
+    readonly commands: Readonly<Record<'scanFolder' | 'scanPage' | 'install' | 'scanInstalled', string>>;
+    /** Over the commands. */
+    readonly terminal: string;
+    readonly copy: string;
+    readonly copied: string;
+    readonly notCopied: string;
     readonly howItWorks: {
       readonly readTitle: string;
       readonly read: readonly [metadata: string, places: string, names: string, formats: string];
@@ -349,6 +364,9 @@ export interface Texts {
       readonly limits: readonly [status: string, pixels: string, lost: string, online: string, compliance: string];
       readonly declareTitle: string;
       readonly declare: readonly string[];
+      readonly terminalTitle: string;
+      /** Each before the commands it speaks of, but for `servedCopy`. */
+      readonly terminal: Readonly<Record<'why' | 'withoutInstalling' | 'installed' | 'servedCopy', string>>;
     };
   };
 }
@@ -701,6 +719,10 @@ With --json and --csv, warnings go to standard error. To save the Report:
     },
     version: (version) => `Version ${version}`,
     intro: 'Find the AI-generation markers that image files declare in their metadata.',
+    opening: {
+      lead: 'Find which images declare the use of AI, or declare it yourself.',
+      site: 'To check the images of a web page, run this in a terminal, with its address in place of the example:',
+    },
     chooseFolder: 'Choose a folder',
     chooseFiles: 'Choose files',
     dropHint: 'Or drop files and folders anywhere on this page.',
@@ -831,6 +853,17 @@ With --json and --csv, warnings go to standard error. To save the Report:
     },
     close: 'Close',
     thirdPartyLicences: 'Third-party licences (opens in a new tab)',
+    newTab: 'opens in a new tab',
+    commands: {
+      scanFolder: 'npx imprinta@latest scan photos',
+      scanPage: 'npx imprinta@latest scan https://example.com/article',
+      install: 'npm install --global imprinta',
+      scanInstalled: 'imprinta scan photos',
+    },
+    terminal: 'Terminal',
+    copy: 'Copy',
+    copied: 'Command copied.',
+    notCopied: 'The browser did not let this page copy. Select the command and copy it by hand.',
     howItWorks: {
       readTitle: 'What is read',
       read: [
@@ -852,6 +885,13 @@ With --json and --csv, warnings go to standard error. To save the Report:
         'In “Declare AI”, or in the details of an image of the Report, you can make a copy that declares that it was generated or edited with AI. IPTC’s Digital Source Type is written in its XMP metadata and, if you give it, the name of the AI system used.',
         'It is your declaration: this tool records it and does not check it. The original stays as it is, and what a file already declares is never replaced.',
       ],
+      terminalTitle: 'From the terminal',
+      terminal: {
+        why: 'This page reads only the files you choose. To check images that are already online, use the imprinta command, which needs Node.js 24 or later.',
+        withoutInstalling: 'Without installing it, for a folder or for a web page:',
+        installed: 'If you use it often, install it. You then update it yourself, with the same command that installs it:',
+        servedCopy: 'The copy that a site sends may have lost the metadata: the original is the file to check.',
+      },
     },
   },
 };
@@ -1207,6 +1247,10 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     },
     version: (version) => `Versione ${version}`,
     intro: 'Trova i marcatori di generazione con IA che i file immagine dichiarano nei metadati.',
+    opening: {
+      lead: 'Trova le immagini che dichiarano l’uso dell’IA, o dichiaralo tu.',
+      site: 'Per controllare le immagini di una pagina web, esegui questo comando in un terminale, con il suo indirizzo al posto dell’esempio:',
+    },
     chooseFolder: 'Scegli una cartella',
     chooseFiles: 'Scegli dei file',
     dropHint: 'Oppure trascina file e cartelle in un punto qualsiasi della pagina.',
@@ -1337,6 +1381,17 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     },
     close: 'Chiudi',
     thirdPartyLicences: 'Licenze di terze parti (si apre in una nuova scheda)',
+    newTab: 'si apre in una nuova scheda',
+    commands: {
+      scanFolder: 'npx imprinta@latest scan foto',
+      scanPage: 'npx imprinta@latest scan https://example.com/articolo',
+      install: 'npm install --global imprinta',
+      scanInstalled: 'imprinta scan foto',
+    },
+    terminal: 'Terminale',
+    copy: 'Copia',
+    copied: 'Comando copiato.',
+    notCopied: 'Il browser non ha permesso alla pagina di copiare. Seleziona il comando e copialo a mano.',
     howItWorks: {
       readTitle: 'Che cosa viene letto',
       read: [
@@ -1358,6 +1413,13 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
         'In “Dichiara IA”, o nei dettagli di un’immagine del Report, puoi creare una copia che dichiara di essere stata generata o modificata con IA. Nei metadati XMP viene scritto il Digital Source Type di IPTC e, se lo indichi, il nome del sistema IA usato.',
         'È una tua dichiarazione: lo strumento la registra e non la controlla. L’originale resta com’è, e ciò che un file dichiara già non viene mai sostituito.',
       ],
+      terminalTitle: 'Dal terminale',
+      terminal: {
+        why: 'Questa pagina legge solo i file che scegli. Per controllare le immagini già online usa il comando imprinta, che richiede Node.js 24 o successivo.',
+        withoutInstalling: 'Senza installarlo, per una cartella o per una pagina web:',
+        installed: 'Se lo usi spesso, installalo. Poi lo aggiorni tu, con lo stesso comando che lo installa:',
+        servedCopy: 'La copia inviata da un sito può aver perso i metadati: il file da controllare è l’originale.',
+      },
     },
   },
 };

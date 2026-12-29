@@ -1,16 +1,17 @@
 import type { ReactNode } from 'react';
+import { Commands } from './commands.tsx';
 import { useTexts } from './language.ts';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card.tsx';
 
-/** What is read, what the tool cannot tell, and how to declare the use of AI. */
+/** What is read, what the tool cannot tell, how to declare the use of AI, and the command. */
 export function HowItWorks() {
   const texts = useTexts();
-  const { intro, privacy, uploadPrompt, theme, howItWorks } = texts.page;
+  const { intro, privacy, uploadPrompt, theme, howItWorks, commands } = texts.page;
   const [onMetadata, onPixels, onLoss, onOnline, onCompliance] = howItWorks.limits;
+  const { terminal } = howItWorks;
   const { notVerified } = texts.details.explanations;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-      {/* What the page says before the first Scan, for who comes here after it. */}
       <p className="text-muted-foreground">{intro}</p>
       <Card>
         <CardContent className="grid gap-2">
@@ -29,6 +30,14 @@ export function HowItWorks() {
         {howItWorks.declare.map((text) => (
           <p key={text}>{text}</p>
         ))}
+      </Topic>
+      <Topic title={howItWorks.terminalTitle}>
+        <p>{terminal.why}</p>
+        <p>{terminal.withoutInstalling}</p>
+        <Commands commands={[commands.scanFolder, commands.scanPage]} />
+        <p>{terminal.installed}</p>
+        <Commands commands={[commands.install, commands.scanInstalled]} />
+        <p>{terminal.servedCopy}</p>
       </Topic>
     </div>
   );
