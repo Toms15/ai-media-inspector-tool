@@ -10,6 +10,7 @@ import type {
   SignalKind,
   SignatureState,
 } from '@imprinta/core';
+import type { DownloadFailure } from './download-failure.ts';
 import type { GroupId, SectionId } from './image-groups.ts';
 import type { Declaration, ProvenanceCombination } from './provenance.ts';
 import type { Reading } from './reading.ts';
@@ -52,6 +53,22 @@ export interface Texts {
   readonly folderNotRead: string;
   readonly foldersNotRead: string;
   readonly rulesVersion: (version: string) => string;
+  /** The images named by their address, which only the command reads. */
+  readonly addresses: {
+    /** The label of the address, in the details. */
+    readonly label: string;
+    readonly notDownloaded: string;
+    readonly notDownloadedCount: string;
+    readonly reasons: Readonly<Record<DownloadFailure, string>>;
+    /** After a reason, the code the site answered with. */
+    readonly httpStatus: (code: number) => string;
+    /** Said once in a Report, of one Served copy or many. */
+    readonly servedCopy: string;
+    /** After it, when one of them has no marker. It must not sound like "not AI". */
+    readonly servedCopyNoMarker: string;
+    /** In place of `details.explanations.remote`, which says that the tool makes no request. */
+    readonly remote: string;
+  };
   readonly signalKinds: Readonly<Record<SignalKind, string>>;
   readonly containers: Readonly<Record<Container, string>>;
   readonly scopes: Readonly<Record<Scope, string>>;
@@ -143,6 +160,10 @@ export interface Texts {
     readonly unknownOption: (option: string) => string;
     readonly notFound: (path: string) => string;
     readonly notFileOrFolder: (path: string) => string;
+    readonly badAddress: (address: string) => string;
+    readonly credentials: (address: string) => string;
+    /** For Marker writing. */
+    readonly noAddresses: (address: string) => string;
     readonly missingValue: (option: string) => string;
     readonly noFolders: (path: string) => string;
     readonly originNeeded: string;
@@ -351,6 +372,37 @@ const en: Texts = {
   folderNotRead: 'Folder not read',
   foldersNotRead: 'Folders that could not be read, whose images are not counted',
   rulesVersion: (version) => `Rules version: ${version}`,
+  addresses: {
+    label: 'Address',
+    notDownloaded: 'Image not downloaded',
+    notDownloadedCount: 'Images that could not be downloaded, which are not counted',
+    reasons: {
+      not_found: 'There is nothing at this address.',
+      refused: 'The site refused the request.',
+      other_answer: 'The site did not send the image.',
+      web_page: 'This is the address of a web page. Use the address of an image.',
+      not_an_image: 'What the site sent is not an image.',
+      no_answer: 'The site did not answer within 30 seconds.',
+      too_slow: 'The download was not over after 2 minutes.',
+      too_large: 'The image is larger than 50 MB.',
+      too_many_redirects: 'The site leads to other addresses more than 5 times in a row.',
+      bad_redirect: 'The site leads to an address that this tool does not open.',
+      private_address: 'The address leads inside a private network, or to this computer.',
+      certificate_expired: 'The security certificate of the site has expired, or is not valid yet.',
+      certificate_other_site: 'The security certificate belongs to another site.',
+      certificate: 'The security certificate of the site is not one this computer trusts.',
+      host_not_found: 'The site was not found: check its name and your connection.',
+      connection: 'The connection to the site failed or broke off.',
+      bad_answer: 'The answer of the site could not be read.',
+    },
+    httpStatus: (code) => `(Code ${code})`,
+    servedCopy:
+      'What was read from an address is the copy that the site sends to its visitors. It may have lost the metadata of the original, which is the file to check.',
+    servedCopyNoMarker:
+      'So “No marker found” says even less in such a copy: the original may have a marker that the site removed.',
+    remote:
+      'The file says that it has Content Credentials kept online. This tool did not read them, because it never opens an address written in a file. They may say more, for example whether AI was used: check them with a tool that reads Content Credentials online.',
+  },
   signalKinds: {
     digital_source_type: 'Digital Source Type',
     aigc_label: 'AIGC label',
@@ -511,7 +563,7 @@ const en: Texts = {
   ],
   command: {
     usage: `\
-Usage: imprinta scan [--all] [--json | --csv] <file or folder>...
+Usage: imprinta scan [--all] [--json | --csv] <file, folder or address>...
        imprinta mark --origin generated|edited [--ai-system <name>] [--in-place] <file>...`,
     help: `\
 scan finds the AI-generation markers that image files declare in their metadata.
@@ -534,8 +586,13 @@ Other options:
   --help     Show this help
   --version  Show the version
 
-To see why one image has its status, name that file alone:
+To see why one image has its status, name that file or address alone:
   imprinta scan photo.jpg
+
+An address starts with http:// or https:// and must be that of an image:
+  imprinta scan https://example.com/photo.jpg
+The command uses the network only for the addresses you write. A site can send
+a copy without the metadata of the original, which is the file to check.
 
 With --json and --csv, warnings go to standard error. To save the Report:
   imprinta scan --csv photos > report.csv`,
@@ -543,6 +600,9 @@ With --json and --csv, warnings go to standard error. To save the Report:
     unknownOption: (option) => `Unknown option: ${option}`,
     notFound: (path) => `Not found: ${path}`,
     notFileOrFolder: (path) => `Not a file or a folder: ${path}`,
+    badAddress: (address) => `Not a valid address: ${address}`,
+    credentials: (address) => `This address has a user name or a password, which this tool never sends: ${address}`,
+    noAddresses: (address) => `This is an address: ${address}. Download the image first, then name the file.`,
     missingValue: (option) => `${option} needs a value.`,
     noFolders: (path) => `This is a folder: ${path}. Name the images one by one: each marking is a declaration about that image.`,
     originNeeded: 'Say what to declare: --origin generated or --origin edited.',
@@ -783,6 +843,37 @@ const it: Texts = {
   folderNotRead: 'Cartella non letta',
   foldersNotRead: 'Cartelle che non è stato possibile leggere, le cui immagini non sono contate',
   rulesVersion: (version) => `Versione delle regole: ${version}`,
+  addresses: {
+    label: 'Indirizzo',
+    notDownloaded: 'Immagine non scaricata',
+    notDownloadedCount: 'Immagini che non è stato possibile scaricare, non contate',
+    reasons: {
+      not_found: 'A questo indirizzo non c’è nulla.',
+      refused: 'Il sito ha rifiutato la richiesta.',
+      other_answer: 'Il sito non ha inviato l’immagine.',
+      web_page: 'È l’indirizzo di una pagina web. Usa l’indirizzo di un’immagine.',
+      not_an_image: 'Ciò che il sito ha inviato non è un’immagine.',
+      no_answer: 'Il sito non ha risposto entro 30 secondi.',
+      too_slow: 'Dopo 2 minuti lo scaricamento non era finito.',
+      too_large: 'L’immagine supera i 50 MB.',
+      too_many_redirects: 'Il sito rimanda ad altri indirizzi più di 5 volte di seguito.',
+      bad_redirect: 'Il sito rimanda a un indirizzo che questo strumento non apre.',
+      private_address: 'L’indirizzo porta dentro una rete privata, o a questo computer.',
+      certificate_expired: 'Il certificato di sicurezza del sito è scaduto, o non è ancora valido.',
+      certificate_other_site: 'Il certificato di sicurezza è di un altro sito.',
+      certificate: 'Il certificato di sicurezza del sito non è tra quelli di cui questo computer si fida.',
+      host_not_found: 'Il sito non è stato trovato: controlla il nome e la tua connessione.',
+      connection: 'La connessione al sito non è riuscita o si è interrotta.',
+      bad_answer: 'Non è stato possibile leggere la risposta del sito.',
+    },
+    httpStatus: (code) => `(Codice ${code})`,
+    servedCopy:
+      'Ciò che è stato letto da un indirizzo è la copia che il sito invia a chi lo visita. Può aver perso i metadati dell’originale, che è il file da controllare.',
+    servedCopyNoMarker:
+      'Quindi “Nessun marcatore trovato” dice ancora meno in una copia così: l’originale può avere un marcatore che il sito ha tolto.',
+    remote:
+      'Il file dice di avere Content Credentials conservate online. Questo strumento non le ha lette, perché non apre mai un indirizzo scritto in un file. Potrebbero dire altro, per esempio se è stata usata l’IA: controllale con uno strumento che legge le Content Credentials online.',
+  },
   signalKinds: {
     digital_source_type: 'Digital Source Type',
     aigc_label: 'Etichetta AIGC',
@@ -949,7 +1040,7 @@ const it: Texts = {
   ],
   command: {
     usage: `\
-Uso: imprinta scan [--all] [--json | --csv] <file o cartella>...
+Uso: imprinta scan [--all] [--json | --csv] <file, cartella o indirizzo>...
      imprinta mark --origin generated|edited [--ai-system <nome>] [--in-place] <file>...`,
     help: `\
 scan trova i marcatori di generazione con IA che i file immagine dichiarano nei
@@ -973,8 +1064,14 @@ Altre opzioni:
   --help     Mostra questo aiuto
   --version  Mostra la versione
 
-Per vedere perché un’immagine ha il suo stato, indica solo quel file:
+Per vedere perché un’immagine ha il suo stato, indica solo quel file o
+indirizzo:
   imprinta scan foto.jpg
+
+Un indirizzo inizia con http:// o https:// e deve essere quello di un’immagine:
+  imprinta scan https://example.com/foto.jpg
+Il comando usa la rete solo per gli indirizzi che scrivi. Un sito può inviare
+una copia senza i metadati dell’originale, che è il file da controllare.
 
 Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
   imprinta scan --csv foto > report.csv`,
@@ -982,6 +1079,9 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     unknownOption: (option) => `Opzione sconosciuta: ${option}`,
     notFound: (path) => `Non trovato: ${path}`,
     notFileOrFolder: (path) => `Non è un file né una cartella: ${path}`,
+    badAddress: (address) => `Indirizzo non valido: ${address}`,
+    credentials: (address) => `Questo indirizzo ha un nome utente o una password, che questo strumento non invia mai: ${address}`,
+    noAddresses: (address) => `Questo è un indirizzo: ${address}. Prima scarica l’immagine, poi indica il file.`,
     missingValue: (option) => `${option} richiede un valore.`,
     noFolders: (path) => `Questa è una cartella: ${path}. Indica le immagini una per una: ogni marcatura è una dichiarazione su quell’immagine.`,
     originNeeded: 'Indica che cosa dichiarare: --origin generated (generata) oppure --origin edited (modificata).',

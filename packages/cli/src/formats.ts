@@ -15,6 +15,7 @@ import {
   type DetailRow,
   type Texts,
 } from '@imprinta/report';
+import type { NotDownloaded } from './download.ts';
 import { ownLabel, printablePath } from './terminal.ts';
 import { wrap } from './wrap.ts';
 
@@ -22,6 +23,9 @@ import { wrap } from './wrap.ts';
 export interface ScanTotals {
   readonly counts: Counts;
   readonly unreadableFolders: number;
+  readonly notDownloaded: number;
+  /** The images read from an address, and how many of them have no marker. */
+  readonly servedCopies: { readonly images: number; readonly withoutMarker: number };
   readonly isPartial: boolean;
 }
 
@@ -31,7 +35,9 @@ export interface ScanTotals {
  */
 export interface Format {
   readonly start: () => string;
-  readonly image: (path: string, result: DetectionResult) => string;
+  /** `path` is an address when the image is a Served copy. */
+  readonly image: (path: string, result: DetectionResult, isServedCopy: boolean) => string;
+  readonly notDownloaded: (address: string, why: NotDownloaded) => string;
   readonly unreadableFolder: (path: string) => string;
   readonly end: (totals: ScanTotals) => string;
   /** What only a person needs to know, for stderr: it has no place in a file that a program reads. */
@@ -42,8 +48,9 @@ export interface Format {
  * The Report for a person: the images that need a look and those whose Content
  * Credentials are only online, or all of them, then the counts.
  */
-export function textFormat(texts: Texts, all: boolean): Format {
-  const labels = [...Object.values(texts.statuses), texts.folderNotRead];
+export function textFormat(texts: Texts, all: boolean, hasAddresses: boolean): Format {
+  // Files and folders alone keep the width they had before addresses.
+  const labels = [...Object.values(texts.statuses), texts.folderNotRead, ...(hasAddresses ? [texts.addresses.notDownloaded] : [])];
   const labelWidth = Math.max(...labels.map((label) => label.length));
   const row = (label: string, path: string) => `${ownLabel(label, labelWidth)}  ${printablePath(path)}\n`;
 
@@ -57,6 +64,7 @@ export function textFormat(texts: Texts, all: boolean): Format {
       const lines = notes.filter((note) => note !== null).map((note) => `${' '.repeat(labelWidth)}  ${note}\n`);
       return row(texts.statuses[result.status], path) + lines.join('');
     },
+    notDownloaded: (address, why) => notDownloadedRow(texts, address, why, labelWidth),
     unreadableFolder: (path) => row(texts.folderNotRead, path),
     end: (totals) => summary(texts, totals),
     warnings: () => [],
@@ -64,19 +72,22 @@ export function textFormat(texts: Texts, all: boolean): Format {
 }
 
 /**
- * The Report on the one file a person named: why it has its status. A file that
- * is not an image leaves the counts, all at 0.
+ * The Report on the one file, or address, a person named: why it has its status.
+ * A file that is not an image leaves the counts, all at 0.
  */
 export function detailsFormat(texts: Texts): Format {
-  let hasImage = false;
+  let isDone = false;
 
   return {
     start: () => '',
-    image: (path, result) => {
-      hasImage = true;
-      const { rows, groups } = imageDetails(texts, result);
+    image: (path, result, isServedCopy) => {
+      isDone = true;
+      const { rows, groups } = imageDetails(isServedCopy ? ofServedCopy(texts) : texts, result);
       const facts: DetailRow[] = [
-        { label: texts.details.labels.file, text: printable(path), source: 'file', explanations: [] },
+        // The address is the one the person wrote: whole, so that it can be copied.
+        isServedCopy
+          ? { label: texts.addresses.label, text: printable(path), source: 'address', explanations: [] }
+          : { label: texts.details.labels.file, text: printable(path), source: 'file', explanations: [] },
         ...rows,
       ];
       const signalWidth = labelWidth(groups.flatMap(({ signals }) => signals.flatMap(({ rows }) => rows)));
@@ -90,14 +101,39 @@ export function detailsFormat(texts: Texts): Format {
             ...table(rows, signalWidth, '    '),
           ]),
         ]),
+        ...(isServedCopy ? [wrap(servedCopyNote(texts, result.status === 'no_marker'))] : []),
         [texts.rulesVersion(result.rules_version)],
       ];
       return `${sections.map((lines) => lines.join('\n')).join('\n\n')}\n`;
     },
+    notDownloaded: (address, why) => {
+      isDone = true;
+      return notDownloadedRow(texts, address, why, texts.addresses.notDownloaded.length);
+    },
     unreadableFolder: () => '',
-    end: (totals) => (hasImage ? '' : summary(texts, totals)),
+    end: (totals) => (isDone ? '' : summary(texts, totals)),
     warnings: () => [],
   };
+}
+
+/** The texts for the details of a Served copy. The command has used the network, but not to read what a file only points to. */
+function ofServedCopy(texts: Texts): Texts {
+  const explanations = { ...texts.details.explanations, remote: texts.addresses.remote };
+  return { ...texts, details: { ...texts.details, explanations } };
+}
+
+function servedCopyNote({ addresses }: Texts, hasNoMarker: boolean): string {
+  return hasNoMarker ? `${addresses.servedCopy} ${addresses.servedCopyNoMarker}` : addresses.servedCopy;
+}
+
+/** An address and, indented so that nothing else can pass for it, why its image was not downloaded. */
+function notDownloadedRow(texts: Texts, address: string, why: NotDownloaded, labelWidth: number): string {
+  const lines = wrap(notDownloadedReason(texts, why), ' '.repeat(labelWidth + 2));
+  return `${[`${ownLabel(texts.addresses.notDownloaded, labelWidth)}  ${printablePath(address)}`, ...lines].join('\n')}\n`;
+}
+
+function notDownloadedReason({ addresses }: Texts, { reason, httpStatus }: NotDownloaded): string {
+  return addresses.reasons[reason] + (httpStatus === null ? '' : ` ${addresses.httpStatus(httpStatus)}`);
 }
 
 function labelWidth(rows: readonly DetailRow[]): number {
@@ -122,7 +158,7 @@ function table(rows: readonly DetailRow[], width: number, indent = ''): string[]
 }
 
 /** What closes the Report, after the list of files. */
-function summary(texts: Texts, { counts, unreadableFolders, isPartial }: ScanTotals): string {
+function summary(texts: Texts, { counts, unreadableFolders, notDownloaded, servedCopies, isPartial }: ScanTotals): string {
   const { statuses, provenance, c2paOnline } = counts;
   const { provenanceCounts, toolCounts } = texts;
   const total = DETECTED_STATUSES.reduce((sum, status) => sum + statuses[status], 0);
@@ -154,6 +190,8 @@ function summary(texts: Texts, { counts, unreadableFolders, isPartial }: ScanTot
           '',
         ]),
     ...(unreadableFolders > 0 ? [`${texts.foldersNotRead}: ${texts.number(unreadableFolders)}`] : []),
+    ...(notDownloaded > 0 ? [`${texts.addresses.notDownloadedCount}: ${texts.number(notDownloaded)}`] : []),
+    ...(servedCopies.images > 0 ? wrap(servedCopyNote(texts, servedCopies.withoutMarker > 0)) : []),
     texts.noMarkerWarning,
     texts.rulesVersion(RULES_VERSION),
     '',
@@ -174,6 +212,7 @@ function countTable(texts: Texts, counts: readonly (readonly [label: string, ima
  */
 export function jsonFormat(texts: Texts): Format {
   const unreadableFolders: string[] = [];
+  const notDownloaded: (NotDownloaded & { readonly address: string })[] = [];
   let separator = '\n';
 
   return {
@@ -182,17 +221,23 @@ export function jsonFormat(texts: Texts): Format {
     image: (path, result) => {
       // The versions are the same for every file, and the reason is not in the corpus result format.
       const { status, error_reason, detector_version, rules_version, ...rest } = result;
-      const entry = separator + json({ path, status, ...rest });
+      const entry = separator + json({ path, page: null, status, ...rest });
       separator = ',\n';
       return entry;
+    },
+    notDownloaded: (address, why) => {
+      notDownloaded.push({ ...why, address });
+      return '';
     },
     unreadableFolder: (path) => {
       unreadableFolders.push(path);
       return '';
     },
-    end: ({ isPartial }) =>
-      `\n],\n"unreadable_folders": ${json(unreadableFolders)},\n"partial": ${json(isPartial)}\n}\n`,
-    warnings: ({ isPartial }) => warnings(texts, unreadableFolders, isPartial),
+    end: ({ isPartial }) => {
+      const images = notDownloaded.map(({ address, reason, httpStatus }) => ({ path: address, page: null, reason, http_status: httpStatus }));
+      return `\n],\n"unreadable_folders": ${json(unreadableFolders)},\n"images_not_downloaded": ${json(images)},\n"partial": ${json(isPartial)}\n}\n`;
+    },
+    warnings: ({ isPartial }) => warnings(texts, unreadableFolders, notDownloaded, isPartial),
   };
 }
 
@@ -208,27 +253,38 @@ function json(value: unknown): string {
   );
 }
 
-/** The Report for a spreadsheet: one line per file, by its path from the current folder. */
+/** The Report for a spreadsheet: one line per file, by its path from the current folder, or per image downloaded, by its address. */
 export function csvFormat(texts: Texts): Format {
   const unreadableFolders: string[] = [];
+  const notDownloaded: (NotDownloaded & { readonly address: string })[] = [];
   // A file gets the names as they are, a terminal must not obey them.
   const shown = process.stdout.isTTY ? printablePath : (path: string) => path;
 
   return {
     start: () => csvHeader(texts),
-    image: (path, result) => csvRow(texts, shown(relative('', path)), result),
+    image: (path, result, isServedCopy) => csvRow(texts, shown(isServedCopy ? path : relative('', path)), result),
+    notDownloaded: (address, why) => {
+      notDownloaded.push({ ...why, address });
+      return '';
+    },
     unreadableFolder: (path) => {
       unreadableFolders.push(path);
       return '';
     },
     end: () => '',
-    warnings: ({ isPartial }) => warnings(texts, unreadableFolders, isPartial),
+    warnings: ({ isPartial }) => warnings(texts, unreadableFolders, notDownloaded, isPartial),
   };
 }
 
-function warnings(texts: Texts, unreadableFolders: readonly string[], isPartial: boolean): string[] {
+function warnings(
+  texts: Texts,
+  unreadableFolders: readonly string[],
+  notDownloaded: readonly (NotDownloaded & { readonly address: string })[],
+  isPartial: boolean,
+): string[] {
   return [
     ...unreadableFolders.map((path) => `${texts.folderNotRead}: ${printablePath(path)}`),
+    ...notDownloaded.map((why) => `${texts.addresses.notDownloaded}: ${printablePath(why.address)}\n  ${notDownloadedReason(texts, why)}`),
     ...(isPartial ? [texts.partialReport] : []),
   ];
 }
