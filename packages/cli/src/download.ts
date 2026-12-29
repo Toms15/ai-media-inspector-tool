@@ -124,6 +124,9 @@ function failureOf(status: number): DownloadFailure {
   return [401, 403, 407, 429, 451].includes(status) ? 'refused' : 'other_answer';
 }
 
+/** What the names looked up lead to, for the whole Scan: each search is a process, and a site often has more than one image. */
+const known = new Map<string, readonly LookupAddress[]>();
+
 /**
  * The IP addresses to connect to, all checked. The connection uses these and
  * looks nothing up again, so that a name cannot change in between. A name with
@@ -134,8 +137,9 @@ async function addressesOf(url: URL, mayBePrivate: boolean, signal: AbortSignal)
   // Some names are private whatever the network answers, and are not even looked up.
   if (!mayBePrivate && isLocalHost(host)) throw new Failure('private_address');
   const family = isIP(host);
-  const addresses = family === 0 ? await lookUpHost(host, signal) : [{ address: host, family }];
+  const addresses = family === 0 ? (known.get(host) ?? (await lookUpHost(host, signal))) : [{ address: host, family }];
   if (addresses.length === 0) throw new Failure('host_not_found');
+  if (family === 0) known.set(host, addresses);
   if (!mayBePrivate && !addresses.every(({ address }) => isPublicAddress(address))) throw new Failure('private_address');
   return addresses;
 }

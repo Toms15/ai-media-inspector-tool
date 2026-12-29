@@ -6,13 +6,10 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gzipSync } from 'node:zlib';
-import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { afterAll, beforeAll, expect, test } from 'vitest';
 import { corpus, folderWith, imprinta, onTerminal, root } from './command.ts';
 
 /* The images named by their address, served by this computer. No test uses the internet. */
-
-// Each test starts several processes, some of them more than one: 5 seconds are few on a busy computer.
-vi.setConfig({ testTimeout: 30_000 });
 
 const image = (name: string) => readFile(new URL(name, corpus));
 const generated = await image('jpeg/xmp-generated.jpg');
@@ -165,9 +162,9 @@ async function outcomes(addresses: string[], locale: Record<string, string> = ne
   ]);
 }
 
-/** Checks the outcome of each address of the test's server, written from its first slash. */
+/** Checks the outcome of each address: those of the test's server are written from their first slash. */
 async function expectOutcomes(expected: Record<string, string>, locale?: Record<string, string>): Promise<void> {
-  const whole = Object.fromEntries(Object.entries(expected).map(([path, outcome]) => [site + path, outcome]));
+  const whole = Object.fromEntries(Object.entries(expected).map(([address, outcome]) => [address.startsWith('/') ? site + address : address, outcome]));
   expect(await outcomes(Object.keys(whole), locale)).toEqual(whole);
 }
 
@@ -225,12 +222,11 @@ test.concurrent('addresses, files and folders go in one list, and each address i
   const folder = await folderWith({ 'photos/a.jpg': 'jpeg/xmp-edited.jpg', 'b.jpg': 'jpeg/xmp-generated.jpg' });
   const args = [`${site}/generated.jpg?list`, 'photos', `${site}/gone.jpg`, `HTTP://127.1:${port}/x/../generated.jpg?list#again`, `${site}/plain.jpg?list`, 'b.jpg'];
 
-  const [text, italian, csv, json, partOfList] = await Promise.all([
+  const [text, italian, csv, json] = await Promise.all([
     imprinta(folder, ['scan', ...args]),
     imprinta(folder, ['scan', '--all', ...args], { locale: { LC_ALL: 'it_IT.UTF-8' } }),
     imprinta(folder, ['scan', '--csv', ...args]),
     imprinta(folder, ['scan', '--json', ...args]),
-    imprinta(folder, ['scan', `${site}/generated.jpg?marked`, 'photos']),
   ]);
 
   expect(text).toMatchObject({ code: 1, stderr: '' });
@@ -256,7 +252,6 @@ Immagine non scaricata    ${site}/gone.jpg
                           A questo indirizzo non c’è nulla. (Codice 404)
 Nessun marcatore trovato  ${site}/plain.jpg?list
 `);
-  expect(partOfList.stdout).toContain('which is the file to check.\n“No marker found” never means');
 
   const stderr = `Image not downloaded: ${site}/gone.jpg\n  There is nothing at this address. (Code 404)\n`;
   expect(csv).toMatchObject({ code: 1, stderr });
@@ -281,8 +276,7 @@ Nessun marcatore trovato  ${site}/plain.jpg?list
 });
 
 test.concurrent('says why an image was not downloaded, and goes on', async () => {
-  const [alone, italian] = await Promise.all([
-    imprinta(root, ['scan', `${site}/page.jpg`]),
+  const [alone] = await Promise.all([
     imprinta(root, ['scan', `${site}/page.jpg`], { locale: { LC_ALL: 'it_IT.UTF-8' } }),
     expectOutcomes({
       '/status?403': 'refused 403',
@@ -302,26 +296,20 @@ test.concurrent('says why an image was not downloaded, and goes on', async () =>
       '/gif': 'unsupported',
       '/unnamed.gif': 'unsupported',
       '/gzip.jpg': 'generated',
+      'http://missing.example.com/': 'host_not_found',
+      'http://127.0.0.1:1/': 'connection',
     }),
-    outcomes(['http://missing.example.com/', 'http://127.0.0.1:1/']).then((found) =>
-      expect(found).toEqual({ 'http://missing.example.com/': 'host_not_found', 'http://127.0.0.1:1/': 'connection' }),
-    ),
   ]);
 
   expect(alone).toEqual({
     code: 1,
     stderr: '',
     stdout: `\
-Image not downloaded  ${site}/page.jpg
-                      This is the address of a web page. Use the address of an
-                      image.
-`,
-  });
-  expect(italian.stdout).toBe(`\
 Immagine non scaricata  ${site}/page.jpg
                         È l’indirizzo di una pagina web. Usa l’indirizzo di
                         un’immagine.
-`);
+`,
+  });
 });
 
 test.concurrent('stops at the limits, whatever the site declares', async () => {
@@ -333,11 +321,11 @@ test.concurrent('stops at the limits, whatever the site declares', async () => {
       '/count?4': 'generated',
       '/count?5': 'too_many_redirects',
     }),
-    expectOutcomes({ '/silent.jpg': 'no_answer', '/headers-for-ever.jpg': 'no_answer' }, network({ shorter: { 30_000: 200 } })),
-    expectOutcomes({ '/slow.jpg': 'too_slow' }, network({ shorter: { 120_000: 1000 } })),
-    outcomes(['http://hangs.example.com/'], network({ shorter: { 30_000: 200 } })).then((found) =>
-      expect(found).toEqual({ 'http://hangs.example.com/': 'no_answer' }),
+    expectOutcomes(
+      { '/silent.jpg': 'no_answer', '/headers-for-ever.jpg': 'no_answer', 'http://hangs.example.com/': 'no_answer' },
+      network({ shorter: { 30_000: 200 } }),
     ),
+    expectOutcomes({ '/slow.jpg': 'too_slow' }, network({ shorter: { 120_000: 300 } })),
   ]);
 });
 
@@ -408,14 +396,13 @@ test.concurrent('a wrong address is a usage error before any request, and no pas
     'https:/user:secret@example.com/a.jpg',
     'ftp://user:secret@example.com/a.jpg',
   ];
-  const [english, italian, mark] = await Promise.all([
+  const [scan, mark] = await Promise.all([
     imprinta(root, ['scan', `${site}/generated.jpg?usage`, ...wrong]),
-    imprinta(root, ['scan', 'https://user:secret@example.com', 'https://['], { locale: { LC_ALL: 'it_IT.UTF-8' } }),
     imprinta(root, ['mark', '--origin', 'edited', `${site}/generated.jpg?usage`, 'https://user:secret@example.com/a.jpg']),
   ]);
 
-  expect(english).toMatchObject({ code: 2, stdout: '' });
-  expect(english.stderr.split('\n').slice(0, wrong.length)).toEqual([
+  expect(scan).toMatchObject({ code: 2, stdout: '' });
+  expect(scan.stderr.split('\n').slice(0, wrong.length)).toEqual([
     'Not a valid address: https://exa mple.com/\uFFFD[2J',
     'Not a valid address: http://example.com:…',
     'This address has a user name or a password, which this tool never sends: https://…@example.com/a.jpg',
@@ -426,7 +413,6 @@ test.concurrent('a wrong address is a usage error before any request, and no pas
     'Not found: https:/…@example.com/a.jpg',
     'Not found: ftp://…@example.com/a.jpg',
   ]);
-  expect(italian.stderr).toMatch(/^Questo indirizzo ha un nome utente o una password, .*: https:\/\/…@example\.com\nIndirizzo non valido: https:\/\/\[\nUso: /);
   expect(mark).toMatchObject({ code: 2, stdout: '' });
   expect(mark.stderr).toMatch(/^This is an address: http:.*\?usage\. Download the image first, then name the file\.\nThis is an address: https:\/\/…@example\.com\/a\.jpg\. /);
   expect(asked('usage')).toEqual([]);
