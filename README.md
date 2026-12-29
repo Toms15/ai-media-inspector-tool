@@ -90,7 +90,7 @@ An address in quotes is safer: the shell gives `&` and `?` a meaning of their ow
 
   ```json
   {
-    "detector_version": "1.4.0",
+    "detector_version": "1.5.0",
     "rules_version": "1.2",
     "files": [{ "path": "photos/a.jpg", "page": null, "status": "generated", "signals": [] }],
     "unreadable_folders": [],
