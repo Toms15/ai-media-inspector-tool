@@ -5,7 +5,7 @@ import { DETECTOR_VERSION, isAiSystemName } from '@imprinta/core';
 import { languageOf, printable, TEXTS, TOOL_NAME } from '@imprinta/report';
 import { isAddress, lookUpAddress, withoutPassword } from './addresses.ts';
 import { lookUp, type NamedPath } from './files.ts';
-import { csvFormat, detailsFormat, jsonFormat, textFormat, type Format } from './formats.ts';
+import { addressFormat, csvFormat, detailsFormat, jsonFormat, textFormat, type Format } from './formats.ts';
 import { markFiles } from './mark.ts';
 import { scan } from './scan.ts';
 import { print, printablePath } from './terminal.ts';
@@ -104,6 +104,8 @@ async function main(args: string[]): Promise<number> {
   if (values.json === true) format = jsonFormat(texts);
   else if (values.csv === true) format = csvFormat(texts);
   // By what was named, never by what is found: a folder gives the same Report whatever it holds.
+  // Only the site can tell whether an address is that of an image or of a page.
+  else if (named.length === 1 && named[0]?.kind === 'address') format = addressFormat(texts, values.all === true);
   else if (named.length === 1 && named[0]?.kind !== 'folder') format = detailsFormat(texts);
   else format = textFormat(texts, values.all === true, addresses.length > 0);
 

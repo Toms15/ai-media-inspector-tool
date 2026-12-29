@@ -19,7 +19,11 @@ const IMAGE_EXTENSIONS: ReadonlySet<string> = new Set([
  */
 export function isIgnored(fileName: string, reading: Reading): boolean {
   const isUnrecognised = reading.status === 'unsupported' || reading.error_reason === 'empty_file';
-  return isUnrecognised && !IMAGE_EXTENSIONS.has(extensionOf(fileName));
+  return isUnrecognised && !hasImageExtension(fileName);
+}
+
+export function hasImageExtension(fileName: string): boolean {
+  return IMAGE_EXTENSIONS.has(extensionOf(fileName));
 }
 
 function extensionOf(fileName: string): string {
