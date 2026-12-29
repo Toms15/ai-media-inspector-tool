@@ -633,9 +633,10 @@ An address starts with http:// or https://, and is that of an image or of a web
 page, whose images are scanned. Links are not followed:
   imprinta scan https://example.com/photo.jpg
   imprinta scan https://example.com/article
-The command uses the network only for the addresses you write and the images of
-those pages. Some may be missing, since JavaScript is not run. A site can send a
-copy without the metadata of the original, which is the file to check.
+The command uses the network only for the addresses you write, the images of
+those pages and the addresses these redirect to. Some images may be missing,
+since JavaScript is not run. A site can send a copy without the metadata of the
+original, which is the file to check.
 
 With --json and --csv, warnings go to standard error. To save the Report:
   imprinta scan --csv photos > report.csv`,
@@ -1136,10 +1137,10 @@ Un indirizzo inizia con http:// o https://, ed è quello di un’immagine o di u
 pagina web, di cui si scansionano le immagini. I link non vengono seguiti:
   imprinta scan https://example.com/foto.jpg
   imprinta scan https://example.com/articolo
-Il comando usa la rete solo per gli indirizzi che scrivi e per le immagini di
-quelle pagine. Alcune possono mancare, perché JavaScript non viene eseguito. Un
-sito può inviare una copia senza i metadati dell’originale, che è il file da
-controllare.
+Il comando usa la rete solo per gli indirizzi che scrivi, per le immagini di
+quelle pagine e per gli indirizzi a cui questi rimandano. Alcune immagini
+possono mancare, perché JavaScript non viene eseguito. Un sito può inviare una
+copia senza i metadati dell’originale, che è il file da controllare.
 
 Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
   imprinta scan --csv foto > report.csv`,
