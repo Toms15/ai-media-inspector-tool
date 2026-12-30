@@ -1,6 +1,6 @@
 {
   "name": "imprinta",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Imprinta – AI Image Provenance: finds the AI-generation markers that image files, on your computer or in a web page, declare in their metadata.",
   "keywords": [
     "ai-generated",

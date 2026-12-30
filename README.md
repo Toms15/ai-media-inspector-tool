@@ -118,7 +118,7 @@ Content Credentials (C2PA) are signed. By default the command does not check the
 
   ```json
   {
-    "detector_version": "1.5.0",
+    "detector_version": "1.6.0",
     "rules_version": "1.2",
     "files": [{ "path": "photos/a.jpg", "page": null, "status": "generated", "signals": [] }],
     "unreadable_folders": [],
