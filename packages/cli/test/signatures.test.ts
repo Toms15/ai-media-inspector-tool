@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, readdir, stat, symlink, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import { delimiter, join, relative, resolve } from 'node:path';
 import { beforeAll, expect, test, vi } from 'vitest';
@@ -62,12 +62,21 @@ beforeAll(async () => {
     if (what === 'garbage') return console.log('\\u001b[2J not JSON');
     if (what === 'endless') return setInterval(() => process.stdout.write('['.repeat(1e6)), 1);
     if (what === 'edited') fs.appendFileSync(path, '>sound');
+    if (what === 'resets') fs.writeFileSync(settings, '{}');
+    if (what === 'leaves') {
+      const left = require('node:child_process').spawn('/bin/sleep', ['60'], { stdio: 'ignore' });
+      left.unref();
+      fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ what: 'left', pid: left.pid }) + '\\n');
+    }
     if (what === 'ctrl-c') process.kill(process.ppid, 'SIGINT');
     if (what === 'terminated') process.kill(process.ppid, 'SIGTERM');
     if (['hangs', 'ctrl-c', 'terminated'].includes(what)) return setInterval(() => {}, 1000);
-    console.log(JSON.stringify((${JSON.stringify(REPORTS)})[what === 'edited' ? 'sound' : what]));
+    console.log(JSON.stringify((${JSON.stringify(REPORTS)})[['edited', 'resets', 'leaves'].includes(what) ? 'sound' : what]));
   `);
   await chmod(tool, 0o755);
+  await mkdir(join(tools, 'inside'));
+  // Node itself would drop a `link/..` from the path of its script.
+  await writeFile(join(tools, 'wrapper'), `#!/bin/sh\nexec '${tool}' "$@"\n`, { mode: 0o755 });
 });
 
 interface Started {
@@ -96,7 +105,7 @@ async function verify(folder: string, args: string[], { preload = '', locale = {
 }
 
 test.concurrent('each answer gives its state and reason, and what cannot be relied on leaves the signature not verified', async () => {
-  const answers = [...Object.keys(REPORTS), 'fails', 'garbage', 'endless', 'hangs', 'edited'];
+  const answers = [...Object.keys(REPORTS), 'fails', 'garbage', 'endless', 'hangs', 'edited', 'leaves'];
   const folder = await folderWith({
     ...Object.fromEntries(answers.map((what) => [`${what}.png`, told(AI, what)])),
     'none.jpg': 'jpeg/xmp-generated.jpg',
@@ -112,6 +121,7 @@ test.concurrent('each answer gives its state and reason, and what cannot be reli
   expect(Object.fromEntries(states)).toEqual({
     'sound.png': 'generated untrusted false null',
     'trusted.png': 'generated untrusted false null',
+    'leaves.png': 'generated untrusted false null',
     'ingredient.png': 'generated untrusted true null',
     'changed.png': 'review invalid false changed',
     'part-changed.png': 'review invalid false changed',
@@ -128,6 +138,9 @@ test.concurrent('each answer gives its state and reason, and what cannot be reli
 
   const [hung] = await started('hangs');
   expect(() => process.kill(hung?.pid ?? 0, 0)).toThrow('ESRCH');
+  // What a wrapper started and left behind goes with it.
+  const [left] = await started('left');
+  await vi.waitFor(() => expect(() => process.kill(left?.pid ?? 0, 0)).toThrow('ESRCH'));
   // A full path, our settings, and nothing of the person's environment.
   expect(await started('sound')).toContainEqual({
     path: expect.stringMatching(/^\/.*\/sound\.png$/),
@@ -191,11 +204,12 @@ signed, not that its content is true. Who signed is not confirmed.
 });
 
 test.concurrent('one image named alone has the outcome and the reason in its details', async () => {
-  const folder = await folderWith({ 'changed.jpg': told(CAMERA, 'changed'), 'failed.jpg': told(CAMERA, 'fails'), 'sound.png': told(AI, 'sound') });
+  const folder = await folderWith({ 'changed.jpg': told(CAMERA, 'changed'), 'failed.jpg': told(CAMERA, 'fails'), 'resets.jpg': told(CAMERA, 'resets'), 'sound.png': told(AI, 'sound') });
 
-  const [changed, failed, sound] = await Promise.all([
+  const [changed, failed, reset, sound] = await Promise.all([
     verify(folder, ['--c2patool', tool, 'changed.jpg']),
     verify(folder, ['--c2patool', tool, 'failed.jpg']),
+    verify(folder, ['--c2patool', tool, 'resets.jpg']),
     verify(folder, ['--c2patool', tool, 'sound.png']),
   ]);
 
@@ -214,6 +228,8 @@ Signature                   Invalid
 `);
   // Its status alone, "No marker found", would give 0.
   expect(failed).toMatchObject({ code: 1, stdout: expect.stringContaining('The signature could not be checked') });
+  // Our settings were no longer there: nobody knows which ones it read.
+  expect(reset).toMatchObject({ code: 1, stdout: expect.stringContaining('The signature could not be checked') });
   expect(sound.stdout).toContain(`\
 Signature                   Valid, issuer not verified
                             The file does not appear changed since it was
@@ -264,21 +280,29 @@ test.concurrent('c2patool is looked for only in the full paths of PATH, and with
   // In the current folder, one that must never be started.
   await writeFile(join(folder, 'c2patool'), `#!/bin/sh\ntouch '${join(folder, 'started')}'\necho c2patool 6.6.6\n`, { mode: 0o755 });
   await writeFile(join(folder, 'other'), '#!/bin/sh\necho python 3.0\n', { mode: 0o755 });
+  // One that accepts any settings, one that no settings suit, and one that is not where `link/..` seems to lead.
+  await writeFile(join(folder, 'deaf'), '#!/bin/sh\necho c2patool 0.29.1\n', { mode: 0o755 });
+  await writeFile(join(folder, 'broken'), '#!/bin/sh\n[ "$1" = --version ] && echo c2patool 0.29.1\n', { mode: 0o755 });
+  await symlink(join(tools, 'inside'), join(folder, 'link'));
   const path = (...entries: string[]) => ({ locale: { PATH: entries.join(delimiter) } });
 
-  const [found, missing, ...wrong] = await Promise.all([
+  const [found, linked, missing, ...wrong] = await Promise.all([
     verify(folder, ['--json', 'a.png'], path('', '.', 'bin', resolve(folder, 'bin'), tools)),
+    verify(folder, ['--json', '--c2patool', 'link/../wrapper', 'a.png']),
     verify(folder, ['a.png'], path('', '.', 'bin', '')),
-    ...['bin', 'text', 'other', 'nothing'].map((name) => verify(folder, ['--c2patool', name, 'a.png'])),
+    ...['bin', 'text', 'other', 'deaf', 'broken', 'nothing'].map((name) => verify(folder, ['--c2patool', name, 'a.png'])),
   ]);
   const alone = await imprinta(folder, ['scan', '--c2patool', tool, 'a.png']);
 
   expect(JSON.parse(found.stdout)).toMatchObject({ c2patool_version: '0.29.1' });
+  expect(JSON.parse(linked.stdout)).toMatchObject({ c2patool_version: '0.29.1' });
   expect(missing).toMatchObject({ code: 2, stdout: '', stderr: expect.stringMatching(/^c2patool, .* was not found .*\nTo install c2patool: https:/) });
   expect(wrong.map(({ code, stdout, stderr }) => [code, stdout, stderr.split('\n', 1)[0]])).toEqual([
     [2, '', 'Not a program that can be started: bin'],
     [2, '', 'Not a program that can be started: text'],
     [2, '', 'This program does not start, or is not c2patool: other'],
+    [2, '', 'This c2patool does not read the settings that keep it off the network, as can happen in a container or a sandbox: deaf'],
+    [2, '', 'This c2patool does not read the settings that keep it off the network, as can happen in a container or a sandbox: broken'],
     [2, '', 'Not found: nothing'],
   ]);
   expect(alone).toMatchObject({ code: 2, stdout: '', stderr: expect.stringContaining('add --verify-signatures') });

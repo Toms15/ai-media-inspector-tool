@@ -218,6 +218,7 @@ export interface Texts {
       readonly notInstalled: string;
       readonly not_a_program: (path: string) => string;
       readonly not_c2patool: (path: string) => string;
+      readonly ignores_settings: (path: string) => string;
       readonly no_temporary_folder: (folder: string) => string;
       /** Said after the others, but for the last. */
       readonly install: string;
@@ -749,6 +750,8 @@ With --json and --csv, warnings go to standard error. To save the Report:
       notInstalled: 'c2patool, the program that checks the signatures, was not found among the installed programs.',
       not_a_program: (path) => `Not a program that can be started: ${path}`,
       not_c2patool: (path) => `This program does not start, or is not c2patool: ${path}`,
+      ignores_settings: (path) =>
+        `This c2patool does not read the settings that keep it off the network, as can happen in a container or a sandbox: ${path}`,
       no_temporary_folder: (folder) => `The temporary folder that c2patool needs could not be created in: ${folder}`,
       install:
         'To install c2patool: https://github.com/contentauth/c2patool#installation. If it is already somewhere else, add --c2patool <path>.',
@@ -1324,6 +1327,8 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
       notInstalled: 'c2patool, il programma che controlla le firme, non è stato trovato tra i programmi installati.',
       not_a_program: (path) => `Non è un programma che si può avviare: ${path}`,
       not_c2patool: (path) => `Questo programma non si avvia, o non è c2patool: ${path}`,
+      ignores_settings: (path) =>
+        `Questo c2patool non legge le impostazioni che gli impediscono di usare la rete, come può succedere in un container o in una sandbox: ${path}`,
       no_temporary_folder: (folder) => `Non è stato possibile creare la cartella temporanea che serve a c2patool in: ${folder}`,
       install:
         'Per installare c2patool: https://github.com/contentauth/c2patool#installation. Se si trova già altrove, aggiungi --c2patool <percorso>.',

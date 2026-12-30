@@ -1,14 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { constants, rmSync } from 'node:fs';
-import { access, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, isAbsolute, join, resolve } from 'node:path';
-import { run, type Limits } from './bounded-process.ts';
+import { run, type Answer } from './bounded-process.ts';
 import { readReport, type Checked } from './c2patool-report.ts';
+import { TRIAL_IMAGE } from './trial-image.ts';
 
 /*
  * The one outside program the command starts, and only when asked to: the
- * official c2patool, which each person installs (ADR 0007).
+ * c2patool that each person installs (ADR 0007).
  */
 
 /** Longest time for one answer, in milliseconds. */
@@ -18,18 +19,20 @@ const MAX_REPORT = 8 * 1024 * 1024;
 const MAX_VERSION = 1024;
 
 /** Every fetch off: remote manifests, revoked certificates, identities. */
-const SETTINGS = {
+const SETTINGS = JSON.stringify({
   version: 1,
   core: { allowed_network_hosts: [], decode_identity_assertions: false },
   verify: { remote_manifest_fetch: false, ocsp_fetch: false, ocsp_fetch_should_override: false },
-};
+});
+/** Not JSON: c2patool refuses them, if it reads them. */
+const BROKEN_SETTINGS = '{';
 
 const IS_WINDOWS = process.platform === 'win32';
 
 /** Why there is no c2patool to use. `path` is what is wrong, null when it is not among the installed programs. */
 export type NoC2patool =
   | { readonly problem: 'not_found'; readonly path: string | null }
-  | { readonly problem: 'not_a_program' | 'not_c2patool' | 'no_temporary_folder'; readonly path: string };
+  | { readonly problem: 'not_a_program' | 'not_c2patool' | 'ignores_settings' | 'no_temporary_folder'; readonly path: string };
 
 /** The private folder with the settings and the image being checked, removed also when the command ends halfway. */
 let folder: string | null = null;
@@ -48,9 +51,9 @@ export class C2patool {
     this.#folder = folder;
   }
 
-  /** The program at `path`, or the installed one, once it has said its version. */
+  /** The program at `path`, or the installed one, once it has said its version and shown that it reads our settings. */
   static async open(path: string | null, signal: AbortSignal): Promise<C2patool | NoC2patool> {
-    const program = path === null ? await findInstalled() : resolve(path);
+    const program = path === null ? await findInstalled() : isAbsolute(path) ? path : `${process.cwd()}/${path}`; // `resolve` would drop a `link/..` without following it.
     if (program === null) return { problem: 'not_found', path };
     const problem = await problemWith(program);
     if (problem !== null) return { problem, path: path ?? program };
@@ -59,30 +62,58 @@ export class C2patool {
       // The system gives it a name nobody can guess, and lets only this person in.
       // In full: c2patool starts in another folder, and without its settings it would use the network.
       folder = await mkdtemp(join(resolve(tmpdir()), 'imprinta-'));
-      await writeFile(settingsIn(folder), JSON.stringify(SETTINGS), { flag: 'wx', mode: 0o600 });
+      await writeFile(settingsIn(folder), BROKEN_SETTINGS, { flag: 'wx', mode: 0o600 });
     } catch {
       return { problem: 'no_temporary_folder', path: tmpdir() };
     }
     const answer = await run(program, ['--version'], folder, { time: MAX_TIME, output: MAX_VERSION, signal });
-    const version = /^c2patool v?(\d{1,9}(?:\.[\dA-Za-z+-]{1,32}){0,4})$/.exec(answer?.trim() ?? '')?.[1];
-    if (version === undefined) return { problem: 'not_c2patool', path: path ?? program };
-    return new C2patool(program, version, folder);
+    const version = /^c2patool v?(\d{1,9}(?:\.[\dA-Za-z+-]{1,32}){0,4})$/.exec(answer.output.trim())?.[1];
+    if (answer.code !== 0 || version === undefined) return { problem: 'not_c2patool', path: path ?? program };
+    const c2patool = new C2patool(program, version, folder);
+    return (await c2patool.#readsSettings(signal)) ? c2patool : { problem: 'ignores_settings', path: path ?? program };
+  }
+
+  /**
+   * Whether it reads the settings we give it. When it cannot see them, as in a
+   * container, it uses its own, with the network, and says nothing. So the same
+   * call, on an image of ours, must fail with broken settings and work with the
+   * good ones, which stay for the checks.
+   */
+  async #readsSettings(signal: AbortSignal): Promise<boolean> {
+    const image = join(this.#folder, 'trial.png');
+    const settings = settingsIn(this.#folder);
+    try {
+      await writeFile(image, TRIAL_IMAGE, { flag: 'wx', mode: 0o600 });
+      const { code: broken } = await this.#read(image, signal);
+      // Stopped is not refused: null proves nothing.
+      if (broken === null || broken === 0) return false;
+      await writeFile(settings, SETTINGS);
+      return (await this.#read(image, signal)).code === 0;
+    } catch {
+      return false;
+    } finally {
+      await rm(image, { force: true, maxRetries: 3 }).catch(() => {});
+    }
+  }
+
+  #read(image: string, signal: AbortSignal): Promise<Answer> {
+    const args = [image, '--settings', settingsIn(this.#folder)];
+    return run(this.#program, args, this.#folder, { time: MAX_TIME, output: MAX_REPORT, signal });
+  }
+
+  /** Whether our settings are where c2patool looks for them, as we wrote them. */
+  async #hasSettings(): Promise<boolean> {
+    return (await readFile(settingsIn(this.#folder), 'utf8').catch(() => null)) === SETTINGS;
   }
 
   /** Checks the signature of the file at a path. Null when that fails. Throws the signal's reason when aborted. */
   async checkFile(path: string, signal: AbortSignal): Promise<Checked | null> {
-    const settings = settingsIn(this.#folder);
-    try {
-      // Without its settings c2patool would use its own, with the network, and say nothing.
-      await access(settings);
-    } catch {
-      return null;
-    }
-    const limits: Limits = { time: MAX_TIME, output: MAX_REPORT, signal };
+    if (!(await this.#hasSettings())) return null;
     // A full path, which never starts with a dash: no name can pass for an option.
-    const json = await run(this.#program, [resolve(path), '--settings', settings], this.#folder, limits);
+    const { code, output } = await this.#read(resolve(path), signal);
     signal.throwIfAborted();
-    return json === null ? null : readReport(json);
+    // If the settings went away in the meantime, it may have used its own.
+    return code === 0 && (await this.#hasSettings()) ? readReport(output) : null;
   }
 
   /** The same, for an image that is only in memory: it is on the disk no longer than its check. */

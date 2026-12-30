@@ -16,14 +16,21 @@ export interface Limits {
   readonly signal: AbortSignal;
 }
 
+export interface Answer {
+  /** The exit code. Null when it did not end by itself: it could not start, went over a limit, was stopped or crashed. */
+  readonly code: number | null;
+  readonly output: string;
+}
+
 /**
- * Runs an outside program, without a shell, in `folder`, and gives what it
- * prints. Null when it cannot start, goes over a limit, is stopped by the signal
- * or ends with anything but 0. Its errors are not read.
+ * Runs an outside program, without a shell, in `folder`, and gives how it ended
+ * and what it printed. Its errors are not read. Nothing it started is left
+ * behind, unless it left its group.
  */
-export function run(program: string, args: readonly string[], folder: string, { time, output, signal }: Limits): Promise<string | null> {
+export function run(program: string, args: readonly string[], folder: string, { time, output, signal }: Limits): Promise<Answer> {
   return new Promise((resolve) => {
-    if (signal.aborted) return resolve(null);
+    const notStarted: Answer = { code: null, output: '' };
+    if (signal.aborted) return resolve(notStarted);
     let child;
     try {
       child = spawn(program, args, {
@@ -35,7 +42,7 @@ export function run(program: string, args: readonly string[], folder: string, { 
         windowsHide: true,
       });
     } catch {
-      return resolve(null);
+      return resolve(notStarted);
     }
 
     const { stdout } = child;
@@ -52,7 +59,7 @@ export function run(program: string, args: readonly string[], folder: string, { 
       clearTimeout(timer);
       signal.removeEventListener('abort', stop);
       running.delete(child);
-      resolve(code === 0 && !isStopped ? Buffer.concat(chunks).toString() : null);
+      resolve({ code: isStopped ? null : code, output: Buffer.concat(chunks).toString() });
     };
 
     running.add(child);
@@ -64,15 +71,40 @@ export function run(program: string, args: readonly string[], folder: string, { 
       else chunks.push(chunk);
     });
     child.on('error', () => end(null));
+    child.on('exit', () => killLeftBehind(child));
     child.on('close', end);
   });
 }
 
+/** Stops a program and its group. Not once it has ended: its number could be another's by then. */
 function kill(child: ChildProcess): void {
+  if (child.exitCode !== null || child.signalCode !== null) return;
   try {
     if (process.platform !== 'win32' && child.pid !== undefined) process.kill(-child.pid, 'SIGKILL');
     else child.kill('SIGKILL');
   } catch {
     // It has already ended.
+  }
+}
+
+/**
+ * Stops what a program that has just ended left in its group, as a wrapper can.
+ * While something of the group is alive the system gives its number to nobody
+ * else. If nothing is, the number is free only since Node collected the
+ * program, right before this call: called later, it could hit a stranger. And
+ * when a process has that number already, it is not ours: nothing is stopped.
+ */
+function killLeftBehind({ pid }: ChildProcess): void {
+  if (process.platform === 'win32' || pid === undefined) return;
+  try {
+    process.kill(pid, 0);
+    return;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') return;
+  }
+  try {
+    process.kill(-pid, 'SIGKILL');
+  } catch {
+    // Nothing was left.
   }
 }

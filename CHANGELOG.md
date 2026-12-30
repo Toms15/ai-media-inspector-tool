@@ -15,7 +15,7 @@ Not on npm or on the web page yet.
 ### Added
 
 - **`imprinta scan --verify-signatures` checks the signatures of Content Credentials (C2PA)** with [`c2patool`](https://github.com/contentauth/c2patool), a separate program that you install; `--c2patool <path>` says where it is. The Report says whether each signature is valid and, if it is not, why: the file changed after it was signed, the certificate has expired and the date of the signature is not confirmed, or another problem. What an invalid signature covers no longer counts, so the image can become "Needs review". A valid signature means that the file does not appear changed since it was signed, not that its content is true. ([#144](https://github.com/Toms15/imprinta-tool/pull/144))
-  - **Exit code 1** also when a signature could not be checked, and 2 when `c2patool` is missing or does not work.
+  - **Exit code 1** also when a signature could not be checked, and 2 when `c2patool` is missing, does not work or does not read the settings that keep it off the network.
   - **The web page does not check signatures,** so it can give another status for the same file. The [README](https://github.com/Toms15/imprinta-tool/blob/main/README.md#checking-the-signatures) has the details.
 
 ## 1.5.0 (2026-12-29)

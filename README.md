@@ -91,7 +91,7 @@ imprinta scan --verify-signatures photos
 imprinta scan --verify-signatures --c2patool ~/tools/c2patool photo.jpg
 ```
 
-Content Credentials (C2PA) are signed. By default the command does not check the signature. With `--verify-signatures` it asks [`c2patool`](https://github.com/contentauth/c2patool), the official program of the C2PA's open-source project, which you install yourself: `brew install c2patool` on a Mac, or the file for your system from its [releases](https://github.com/contentauth/c2patool/releases). Any version is accepted; the one tested is 0.29.1. If it is missing, or does not start, that is a usage error, and nothing is scanned or requested.
+Content Credentials (C2PA) are signed. By default the command does not check the signature. With `--verify-signatures` it asks [`c2patool`](https://github.com/contentauth/c2patool), the open-source program of the Content Authenticity Initiative, which you install yourself: `brew install c2patool` on a Mac, or the file for your system from its [releases](https://github.com/contentauth/c2patool/releases). Any version is accepted; the one tested is 0.29.1. If it is missing, does not start or does not read the settings the command gives it, that is a usage error, and nothing is scanned or requested.
 
 | Signature | What it means | Effect on the status |
 | --- | --- | --- |
@@ -104,7 +104,7 @@ Content Credentials (C2PA) are signed. By default the command does not check the
 - **An ingredient,** an image this one was made from, can fail the check while the file itself passes it. The Report says so, and AI signals from ingredients then give "Needs review" at most.
 - **What is checked:** only images with Content Credentials inside the file. Those kept online are never opened. `c2patool` sets the state of the signature and nothing else: the tool reads the markers itself, as always.
 - **In the list** there is a line under each image whose signature is invalid or could not be checked, or with an ingredient that failed, whatever its status. At the end come the counts and the version of `c2patool`.
-- **The network:** `c2patool` is configured not to use it, with settings that turn off every request, and gets none of your environment variables.
+- **The network:** `c2patool` is configured not to use it, with settings that turn off every request, and gets none of your environment variables. Before the scan the command makes sure that `c2patool` reads those settings, with a tiny image of its own. A `c2patool` in a container or a sandbox may not see them: it is refused. If the settings disappear or change during a check, that signature counts as not checked.
 - **Where it is looked for:** in the folders of `PATH` that are written in full. Empty and relative entries are skipped, so a program that came with the images, in the current folder, is not started. `--c2patool` takes any path you write. On Windows it must be an `.exe`.
 - **On the disk:** `c2patool` reads your files where they are. An image from the web is written to a private temporary folder, which only you can open, and deleted right after its check, also on Ctrl-C. Only a crash, a forced stop or a power cut can leave that folder behind (`imprinta-…`, in the temporary folder of the system).
 - **The web page does not check signatures,** so for the same file it can give another status than the command with this option.
