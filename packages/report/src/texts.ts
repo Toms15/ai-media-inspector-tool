@@ -1335,7 +1335,7 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
       ignores_settings: (path) =>
         `Questo c2patool non legge le impostazioni che gli impediscono di usare la rete, come può succedere con una versione vecchia, in un container o in una sandbox: ${path}`,
       unfinished_trial: (path) =>
-        `Questo c2patool non ha finito la prova che precede la scansione, come può succedere quando si blocca o impiega più di 10 secondi: ${path}`,
+        `Questo c2patool non ha finito la prova che precede la scansione, come può succedere quando si chiude all’improvviso o impiega più di 10 secondi: ${path}`,
       no_temporary_folder: (folder) => `Non è stato possibile creare la cartella temporanea che serve a c2patool in: ${folder}`,
       full_temporary_folder: (folder) => `Non è stato possibile scrivere i file che servono a c2patool nella cartella temporanea, che potrebbe essere piena: ${folder}`,
       install:
