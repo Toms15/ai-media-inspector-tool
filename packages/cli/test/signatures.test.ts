@@ -301,8 +301,8 @@ test.concurrent('c2patool is looked for only in the full paths of PATH, and with
     [2, '', 'Not a program that can be started: bin'],
     [2, '', 'Not a program that can be started: text'],
     [2, '', 'This program does not start, or is not c2patool: other'],
-    [2, '', 'This c2patool does not read the settings that keep it off the network, as can happen in a container or a sandbox: deaf'],
-    [2, '', 'This c2patool does not read the settings that keep it off the network, as can happen in a container or a sandbox: broken'],
+    [2, '', 'This c2patool does not read the settings that keep it off the network, as can happen with an old version, in a container or in a sandbox: deaf'],
+    [2, '', 'This c2patool does not read the settings that keep it off the network, as can happen with an old version, in a container or in a sandbox: broken'],
     [2, '', 'Not found: nothing'],
   ]);
   expect(alone).toMatchObject({ code: 2, stdout: '', stderr: expect.stringContaining('add --verify-signatures') });

@@ -75,7 +75,8 @@ export class C2patool {
 
   /**
    * Whether it reads the settings we give it. When it cannot see them, as in a
-   * container, it uses its own, with the network, and says nothing. So the same
+   * container, it uses its own, with the network, and says nothing. Before
+   * 0.26.6 it does not read settings in JSON. So the same
    * call, on an image of ours, must fail with broken settings and work with the
    * good ones, which stay for the checks.
    */

@@ -751,7 +751,7 @@ With --json and --csv, warnings go to standard error. To save the Report:
       not_a_program: (path) => `Not a program that can be started: ${path}`,
       not_c2patool: (path) => `This program does not start, or is not c2patool: ${path}`,
       ignores_settings: (path) =>
-        `This c2patool does not read the settings that keep it off the network, as can happen in a container or a sandbox: ${path}`,
+        `This c2patool does not read the settings that keep it off the network, as can happen with an old version, in a container or in a sandbox: ${path}`,
       no_temporary_folder: (folder) => `The temporary folder that c2patool needs could not be created in: ${folder}`,
       install:
         'To install c2patool: https://github.com/contentauth/c2patool#installation. If it is already somewhere else, add --c2patool <path>.',
@@ -1328,7 +1328,7 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
       not_a_program: (path) => `Non è un programma che si può avviare: ${path}`,
       not_c2patool: (path) => `Questo programma non si avvia, o non è c2patool: ${path}`,
       ignores_settings: (path) =>
-        `Questo c2patool non legge le impostazioni che gli impediscono di usare la rete, come può succedere in un container o in una sandbox: ${path}`,
+        `Questo c2patool non legge le impostazioni che gli impediscono di usare la rete, come può succedere con una versione vecchia, in un container o in una sandbox: ${path}`,
       no_temporary_folder: (folder) => `Non è stato possibile creare la cartella temporanea che serve a c2patool in: ${folder}`,
       install:
         'Per installare c2patool: https://github.com/contentauth/c2patool#installation. Se si trova già altrove, aggiungi --c2patool <percorso>.',
