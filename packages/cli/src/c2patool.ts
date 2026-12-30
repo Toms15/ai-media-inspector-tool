@@ -57,7 +57,8 @@ export class C2patool {
 
     try {
       // The system gives it a name nobody can guess, and lets only this person in.
-      folder = await mkdtemp(join(tmpdir(), 'imprinta-'));
+      // In full: c2patool starts in another folder, and without its settings it would use the network.
+      folder = await mkdtemp(join(resolve(tmpdir()), 'imprinta-'));
       await writeFile(settingsIn(folder), JSON.stringify(SETTINGS), { flag: 'wx', mode: 0o600 });
     } catch {
       return { problem: 'no_temporary_folder', path: tmpdir() };

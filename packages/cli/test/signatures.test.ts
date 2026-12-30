@@ -1,6 +1,6 @@
 import { chmod, mkdir, mkdtemp, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import http from 'node:http';
-import { delimiter, join, resolve } from 'node:path';
+import { delimiter, join, relative, resolve } from 'node:path';
 import { beforeAll, expect, test, vi } from 'vitest';
 import { corpus, folderWith, imprinta, root } from './command.ts';
 import { serve } from './network.ts';
@@ -27,6 +27,7 @@ const REPORTS = {
   trusted: report([...SOUND, 'signingCredential.trusted'], []),
   ingredient: report(SOUND, [UNTRUSTED], [UNTRUSTED, 'assertion.hashedURI.mismatch']),
   changed: report(SOUND.slice(0, 2), [UNTRUSTED, 'assertion.dataHash.mismatch']),
+  'part-changed': report(SOUND, [UNTRUSTED, 'assertion.hashedURI.mismatch']),
   expired: report(['assertion.dataHash.match'], [UNTRUSTED, 'signingCredential.expired']),
   'expired-changed': report([], [UNTRUSTED, 'signingCredential.expired', 'assertion.bmffHash.mismatch']),
   'expired-unknown': report(['assertion.dataHash.match'], ['signingCredential.expired', 'new.code']),
@@ -56,7 +57,7 @@ beforeAll(async () => {
     const mode = (path) => (fs.statSync(path).mode & 0o777).toString(8);
     const what = fs.readFileSync(path, 'latin1').split('>').at(-1);
     const { __CF_USER_TEXT_ENCODING, ...env } = process.env; // macOS adds it.
-    fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ path, option, env, what, pid: process.pid, settings: JSON.parse(fs.readFileSync(settings)), modes: [mode(path), mode(settings), mode(require('node:path').dirname(settings))] }) + '\\n');
+    fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ path, option, env, what, pid: process.pid, files: fs.readdirSync(require('node:path').dirname(settings)).length, settings: JSON.parse(fs.readFileSync(settings)), modes: [mode(path), mode(settings), mode(require('node:path').dirname(settings))] }) + '\\n');
     if (what === 'fails') process.exit(1);
     if (what === 'garbage') return console.log('\\u001b[2J not JSON');
     if (what === 'endless') return setInterval(() => process.stdout.write('['.repeat(1e6)), 1);
@@ -77,6 +78,8 @@ interface Started {
   readonly option: string;
   readonly settings: object;
   readonly modes: string[];
+  /** How many are in the folder of the settings, with them. */
+  readonly files: number;
 }
 const started = async (what: string): Promise<Started[]> =>
   (await readFile(log, 'utf8').catch(() => '')).split('\n').filter(Boolean).map((line) => JSON.parse(line)).filter((entry) => entry.what === what);
@@ -84,10 +87,10 @@ const started = async (what: string): Promise<Started[]> =>
 /** The time limit of 10 seconds, in a test. */
 const SOONER = 'const later = setTimeout; globalThis.setTimeout = (work, time, ...rest) => later(work, time === 10_000 ? 1500 : time, ...rest);';
 
-/** Runs the command with a folder for temporary files that must be empty in the end. */
+/** Runs the command with a folder for temporary files that must be empty in the end. Its path is relative: c2patool starts in another folder, and must find our settings all the same. */
 async function verify(folder: string, args: string[], { preload = '', locale = {} } = {}) {
   const TMPDIR = await mkdtemp(join(root, 'tmp-'));
-  const result = await imprinta(folder, ['scan', '--verify-signatures', ...args], { preload, locale: { LC_ALL: 'en_US.UTF-8', TMPDIR, C2PATOOL_SETTINGS: 'mine', RUST_LOG: 'trace', ...locale } });
+  const result = await imprinta(folder, ['scan', '--verify-signatures', ...args], { preload, locale: { LC_ALL: 'en_US.UTF-8', TMPDIR: relative(folder, TMPDIR), C2PATOOL_SETTINGS: 'mine', RUST_LOG: 'trace', ...locale } });
   expect(await readdir(TMPDIR)).toEqual([]);
   return result;
 }
@@ -111,6 +114,7 @@ test.concurrent('each answer gives its state and reason, and what cannot be reli
     'trusted.png': 'generated untrusted false null',
     'ingredient.png': 'generated untrusted true null',
     'changed.png': 'review invalid false changed',
+    'part-changed.png': 'review invalid false changed',
     'expired.png': 'review invalid false expired',
     'expired-changed.png': 'review invalid false changed',
     'expired-unknown.png': 'review invalid false other',
@@ -129,6 +133,7 @@ test.concurrent('each answer gives its state and reason, and what cannot be reli
     path: expect.stringMatching(/^\/.*\/sound\.png$/),
     what: 'sound',
     pid: expect.any(Number),
+    files: 1,
     option: '--settings',
     env: { PATH: '/usr/bin:/bin', LC_ALL: 'C' },
     settings: {
@@ -186,10 +191,11 @@ signed, not that its content is true. Who signed is not confirmed.
 });
 
 test.concurrent('one image named alone has the outcome and the reason in its details', async () => {
-  const folder = await folderWith({ 'changed.jpg': told(CAMERA, 'changed'), 'sound.png': told(AI, 'sound') });
+  const folder = await folderWith({ 'changed.jpg': told(CAMERA, 'changed'), 'failed.jpg': told(CAMERA, 'fails'), 'sound.png': told(AI, 'sound') });
 
-  const [changed, sound] = await Promise.all([
+  const [changed, failed, sound] = await Promise.all([
     verify(folder, ['--c2patool', tool, 'changed.jpg']),
+    verify(folder, ['--c2patool', tool, 'failed.jpg']),
     verify(folder, ['--c2patool', tool, 'sound.png']),
   ]);
 
@@ -206,6 +212,8 @@ Signature                   Invalid
                             Content Credentials say does not count towards the
                             status.
 `);
+  // Its status alone, "No marker found", would give 0.
+  expect(failed).toMatchObject({ code: 1, stdout: expect.stringContaining('The signature could not be checked') });
   expect(sound.stdout).toContain(`\
 Signature                   Valid, issuer not verified
                             The file does not appear changed since it was
@@ -216,14 +224,15 @@ Signature                   Valid, issuer not verified
 });
 
 test.concurrent('an image from the web is on the disk only during its check', async () => {
-  const images: Record<string, Uint8Array> = { '/signed.png': told(AI, 'expired-changed'), '/none.jpg': await readFile(new URL('jpeg/no-metadata.jpg', corpus)) };
+  const images: Record<string, Uint8Array> = { '/first.png': told(AI, 'sound'), '/signed.png': told(AI, 'expired-changed'), '/none.jpg': await readFile(new URL('jpeg/no-metadata.jpg', corpus)) };
   const site = `http://127.0.0.1:${await serve(http.createServer(({ url = '' }, response) => response.writeHead(200, { 'Content-Type': 'image/png' }).end(images[url])))}`;
 
-  const { stdout } = await verify(root, ['--json', '--c2patool', tool, `${site}/signed.png`, `${site}/none.jpg`]);
+  const { stdout } = await verify(root, ['--json', '--c2patool', tool, `${site}/first.png`, `${site}/signed.png`, `${site}/none.jpg`]);
 
-  expect(JSON.parse(stdout).files).toMatchObject([{ invalid_reason: 'changed' }, { signature_state: 'unsigned' }]);
+  expect(JSON.parse(stdout).files).toMatchObject([{ signature_state: 'untrusted' }, { invalid_reason: 'changed' }, { signature_state: 'unsigned' }]);
   const copy = (await started('expired-changed')).find(({ path }) => !path.endsWith('.png'));
-  expect(copy?.modes).toEqual(['600', '600', '700']);
+  // With the settings, and without the image before.
+  expect(copy).toMatchObject({ modes: ['600', '600', '700'], files: 2 });
   await expect(stat(copy?.path ?? '')).rejects.toThrow('ENOENT');
 });
 
