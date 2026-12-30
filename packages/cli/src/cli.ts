@@ -193,7 +193,7 @@ function exitBy(signal: 'SIGINT' | 'SIGTERM' | 'SIGHUP'): never {
 function noC2patool({ problem, path }: NoC2patool): string[] {
   const { c2patool, notFound } = texts.command;
   if (path === null) return [c2patool.notInstalled, c2patool.install];
-  if (problem === 'no_temporary_folder') return [c2patool[problem](path)];
+  if (problem === 'no_temporary_folder' || problem === 'full_temporary_folder') return [c2patool[problem](path)];
   return [problem === 'not_found' ? notFound(path) : c2patool[problem](path), c2patool.install];
 }
 

@@ -32,7 +32,8 @@ const IS_WINDOWS = process.platform === 'win32';
 /** Why there is no c2patool to use. `path` is what is wrong, null when it is not among the installed programs. */
 export type NoC2patool =
   | { readonly problem: 'not_found'; readonly path: string | null }
-  | { readonly problem: 'not_a_program' | 'not_c2patool' | 'ignores_settings' | 'no_temporary_folder'; readonly path: string };
+  | { readonly problem: 'not_a_program' | 'not_c2patool' | FailedTrial | 'no_temporary_folder'; readonly path: string };
+type FailedTrial = 'ignores_settings' | 'unfinished_trial' | 'full_temporary_folder';
 
 /** The private folder with the settings and the image being checked, removed also when the command ends halfway. */
 let folder: string | null = null;
@@ -62,7 +63,6 @@ export class C2patool {
       // The system gives it a name nobody can guess, and lets only this person in.
       // In full: c2patool starts in another folder, and without its settings it would use the network.
       folder = await mkdtemp(join(resolve(tmpdir()), 'imprinta-'));
-      await writeFile(settingsIn(folder), BROKEN_SETTINGS, { flag: 'wx', mode: 0o600 });
     } catch {
       return { problem: 'no_temporary_folder', path: tmpdir() };
     }
@@ -70,28 +70,34 @@ export class C2patool {
     const version = /^c2patool v?(\d{1,9}(?:\.[\dA-Za-z+-]{1,32}){0,4})$/.exec(answer.output.trim())?.[1];
     if (answer.code !== 0 || version === undefined) return { problem: 'not_c2patool', path: path ?? program };
     const c2patool = new C2patool(program, version, folder);
-    return (await c2patool.#readsSettings(signal)) ? c2patool : { problem: 'ignores_settings', path: path ?? program };
+    const failed = await c2patool.#tryOut(signal);
+    if (failed === null) return c2patool;
+    return { problem: failed, path: failed === 'full_temporary_folder' ? tmpdir() : (path ?? program) };
   }
 
   /**
-   * Whether it reads the settings we give it. When it cannot see them, as in a
-   * container, it uses its own, with the network, and says nothing. Before
-   * 0.26.6 it does not read settings in JSON. So the same
-   * call, on an image of ours, must fail with broken settings and work with the
-   * good ones, which stay for the checks.
+   * Whether it reads the settings we give it: null if it does, otherwise what
+   * went wrong. When it cannot see them, as in a container, it uses its own,
+   * with the network, and says nothing. Before 0.26.6 it does not read settings
+   * in JSON. So the same call, on an image of ours, must fail with broken
+   * settings and work with the good ones, which stay for the checks.
    */
-  async #readsSettings(signal: AbortSignal): Promise<boolean> {
+  async #tryOut(signal: AbortSignal): Promise<FailedTrial | null> {
     const image = join(this.#folder, 'trial.png');
     const settings = settingsIn(this.#folder);
     try {
+      await writeFile(settings, BROKEN_SETTINGS, { flag: 'wx', mode: 0o600 });
       await writeFile(image, TRIAL_IMAGE, { flag: 'wx', mode: 0o600 });
       const { code: broken } = await this.#read(image, signal);
       // Stopped is not refused: null proves nothing.
-      if (broken === null || broken === 0) return false;
+      if (broken === null) return 'unfinished_trial';
+      if (broken === 0) return 'ignores_settings';
       await writeFile(settings, SETTINGS);
-      return (await this.#read(image, signal)).code === 0;
+      const { code: good } = await this.#read(image, signal);
+      if (good === null) return 'unfinished_trial';
+      return good === 0 ? null : 'ignores_settings';
     } catch {
-      return false;
+      return 'full_temporary_folder'; // Only the writes can throw.
     } finally {
       await rm(image, { force: true, maxRetries: 3 }).catch(() => {});
     }

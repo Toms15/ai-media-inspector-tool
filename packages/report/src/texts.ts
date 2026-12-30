@@ -219,8 +219,10 @@ export interface Texts {
       readonly not_a_program: (path: string) => string;
       readonly not_c2patool: (path: string) => string;
       readonly ignores_settings: (path: string) => string;
+      readonly unfinished_trial: (path: string) => string;
       readonly no_temporary_folder: (folder: string) => string;
-      /** Said after the others, but for the last. */
+      readonly full_temporary_folder: (folder: string) => string;
+      /** Said after the others, but for the last two. */
       readonly install: string;
     };
   };
@@ -752,7 +754,10 @@ With --json and --csv, warnings go to standard error. To save the Report:
       not_c2patool: (path) => `This program does not start, or is not c2patool: ${path}`,
       ignores_settings: (path) =>
         `This c2patool does not read the settings that keep it off the network, as can happen with an old version, in a container or in a sandbox: ${path}`,
+      unfinished_trial: (path) =>
+        `This c2patool did not finish the trial that comes before the scan, as can happen when it crashes or takes more than 10 seconds: ${path}`,
       no_temporary_folder: (folder) => `The temporary folder that c2patool needs could not be created in: ${folder}`,
+      full_temporary_folder: (folder) => `The files that c2patool needs could not be written in the temporary folder, which may be full: ${folder}`,
       install:
         'To install c2patool: https://github.com/contentauth/c2patool#installation. If it is already somewhere else, add --c2patool <path>.',
     },
@@ -1329,7 +1334,10 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
       not_c2patool: (path) => `Questo programma non si avvia, o non è c2patool: ${path}`,
       ignores_settings: (path) =>
         `Questo c2patool non legge le impostazioni che gli impediscono di usare la rete, come può succedere con una versione vecchia, in un container o in una sandbox: ${path}`,
+      unfinished_trial: (path) =>
+        `Questo c2patool non ha finito la prova che precede la scansione, come può succedere quando si blocca o impiega più di 10 secondi: ${path}`,
       no_temporary_folder: (folder) => `Non è stato possibile creare la cartella temporanea che serve a c2patool in: ${folder}`,
+      full_temporary_folder: (folder) => `Non è stato possibile scrivere i file che servono a c2patool nella cartella temporanea, che potrebbe essere piena: ${folder}`,
       install:
         'Per installare c2patool: https://github.com/contentauth/c2patool#installation. Se si trova già altrove, aggiungi --c2patool <percorso>.',
     },
