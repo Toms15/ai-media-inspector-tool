@@ -1,0 +1,12 @@
+{
+	"version": 1,
+	"core": {
+		"allowed_network_hosts": [],
+		"decode_identity_assertions": false
+	},
+	"verify": {
+		"remote_manifest_fetch": false,
+		"ocsp_fetch": false,
+		"ocsp_fetch_should_override": false
+	}
+}

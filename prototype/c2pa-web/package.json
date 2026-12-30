@@ -1,0 +1,12 @@
+{
+  "name": "c2pa-web-prototype",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "vite build" },
+  "devDependencies": {
+    "@contentauth/c2pa-wasm": "0.15.5",
+    "@contentauth/c2pa-web": "0.17.5",
+    "playwright": "1.66.1",
+    "vite": "^8.4.5"
+  }
+}

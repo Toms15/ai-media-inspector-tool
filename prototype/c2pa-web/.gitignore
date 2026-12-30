@@ -1,0 +1,5 @@
+node_modules
+dist
+src/wasm-base64.js
+*.pem
+results
