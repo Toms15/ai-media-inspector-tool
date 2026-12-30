@@ -15,6 +15,7 @@ import type { GroupId, SectionId } from './image-groups.ts';
 import type { Declaration, ProvenanceCombination } from './provenance.ts';
 import type { Reading } from './reading.ts';
 import type { InformationReason } from './signal-groups.ts';
+import type { SignatureCheck } from './signature-check.ts';
 
 /** The tool's full name, the same in every language. */
 export const TOOL_NAME = 'Imprinta – AI Image Provenance';
@@ -93,6 +94,30 @@ export interface Texts {
   readonly scopes: Readonly<Record<Scope, string>>;
   readonly confidences: Readonly<Record<Confidence, string>>;
   readonly signatures: Readonly<Record<SignatureState, string>>;
+  /**
+   * What came of checking the signatures with c2patool, which only the command
+   * does. A sound one never says that the content is true, nor who signed.
+   */
+  readonly signatureCheck: {
+    /** Under the name of an image in the list. */
+    readonly notes: Readonly<Record<Exclude<SignatureCheck, 'sound'>, string>>;
+    /** Under the state of the signature, in the details of one image. */
+    readonly explanations: Readonly<Record<SignatureCheck, string>>;
+    /** An ingredient failure, in the list and in the details. */
+    readonly ingredient: string;
+    /** In place of the meaning of `review`, when only the signature asks for it. */
+    readonly reviewMeaning: string;
+    /** `version` is that of c2patool. */
+    readonly checkedBy: (version: string) => string;
+    /** Before the counts of the outcomes. */
+    readonly countsTitle: (version: string) => string;
+    readonly failedCount: string;
+    /** The same count, in a warning on its own. */
+    readonly failedWarning: string;
+    readonly ingredientCount: string;
+    readonly meaning: string;
+    readonly none: string;
+  };
   /** Which provenance metadata a file has, never that it declares AI. */
   readonly provenance: {
     readonly iptcPresent: string;
@@ -187,6 +212,17 @@ export interface Texts {
     readonly noFolders: (path: string) => string;
     readonly originNeeded: string;
     readonly badAiSystem: string;
+    /** Why the signatures cannot be checked. */
+    readonly c2patool: {
+      readonly withoutVerify: string;
+      readonly notInstalled: string;
+      readonly not_a_program: (path: string) => string;
+      readonly not_c2patool: (path: string) => string;
+      readonly ignores_settings: (path: string) => string;
+      readonly no_temporary_folder: (folder: string) => string;
+      /** Said after the others, but for the last. */
+      readonly install: string;
+    };
   };
   /** The outcomes of Marker writing. */
   readonly marking: {
@@ -495,6 +531,36 @@ const en: Texts = {
     untrusted: 'Valid, issuer not verified',
     invalid: 'Invalid',
   },
+  signatureCheck: {
+    notes: {
+      changed: 'Invalid signature: the file changed after it was signed.',
+      expired:
+        'Invalid signature: the file does not appear changed, but the certificate has expired and the date of the signature is not confirmed.',
+      other: 'Invalid signature: there is another problem with it.',
+      failed: 'The signature could not be checked.',
+    },
+    explanations: {
+      sound:
+        'The file does not appear changed since it was signed. Who signed it is not confirmed, and a valid signature does not mean that the content is true.',
+      changed: 'The file changed after it was signed. What its Content Credentials say does not count towards the status.',
+      expired:
+        'The file does not appear changed, but the certificate has expired and the date of the signature is not confirmed. What its Content Credentials say does not count towards the status.',
+      other: 'There is another problem with the signature. What the Content Credentials say does not count towards the status.',
+      failed: 'The signature could not be checked: what the Content Credentials say could have been altered.',
+    },
+    ingredient:
+      'The Content Credentials of an ingredient failed the signature check. AI signals from ingredients give “Needs review” at most.',
+    reviewMeaning:
+      'The signature of the Content Credentials is invalid, and nothing else in the file clearly points to AI. An invalid signature is not a sign of AI: a person should check.',
+    checkedBy: (version) => `Signature checked by c2patool ${version}, configured not to use the network.`,
+    countsTitle: (version) => `Signatures, checked by c2patool ${version}, configured not to use the network`,
+    failedCount: 'Could not be checked',
+    failedWarning: 'Signatures that could not be checked',
+    ingredientCount: 'Valid, but with an ingredient that failed the check',
+    meaning:
+      'A valid signature means that the file does not appear changed since it was signed, not that its content is true. Who signed is not confirmed.',
+    none: 'No image has Content Credentials inside the file, so there was no signature to check.',
+  },
   provenance: {
     iptcPresent: 'Present',
     c2pa: {
@@ -621,7 +687,8 @@ const en: Texts = {
   ],
   command: {
     usage: `\
-Usage: imprinta scan [--all] [--json | --csv] <file, folder or address>...
+Usage: imprinta scan [--all] [--json | --csv] [--verify-signatures]
+                     [--c2patool <path>] <file, folder or address>...
        imprinta mark --origin generated|edited [--ai-system <name>] [--in-place] <file>...`,
     help: `\
 scan finds the AI-generation markers that image files declare in their metadata.
@@ -633,6 +700,11 @@ Options of scan:
              Content Credentials only online
   --json     Print every image as JSON, for scripts: the same in every language
   --csv      Print every image as CSV, for a spreadsheet
+  --verify-signatures
+             Check the signatures of Content Credentials (C2PA) with c2patool, a
+             separate program: https://github.com/contentauth/c2patool
+  --c2patool <path>
+             Where c2patool is, if it is not among the installed programs
 
 Options of mark:
   --origin generated|edited  What to declare: made with AI, or edited with AI
@@ -656,6 +728,10 @@ those pages and the addresses these redirect to. Some images may be missing,
 since JavaScript is not run. A site can send a copy without the metadata of the
 original, which is the file to check.
 
+--verify-signatures starts c2patool, configured not to use the network, on each
+image with Content Credentials inside the file. A valid signature means that the
+file does not appear changed since it was signed, not that its content is true.
+
 With --json and --csv, warnings go to standard error. To save the Report:
   imprinta scan --csv photos > report.csv`,
     jsonOrCsv: 'Use either --json or --csv, not both.',
@@ -669,6 +745,17 @@ With --json and --csv, warnings go to standard error. To save the Report:
     noFolders: (path) => `This is a folder: ${path}. Name the images one by one: each marking is a declaration about that image.`,
     originNeeded: 'Say what to declare: --origin generated or --origin edited.',
     badAiSystem: 'The name of the AI system must be plain text, not empty and at most 200 bytes long.',
+    c2patool: {
+      withoutVerify: '--c2patool only says where the program is: add --verify-signatures to check the signatures.',
+      notInstalled: 'c2patool, the program that checks the signatures, was not found among the installed programs.',
+      not_a_program: (path) => `Not a program that can be started: ${path}`,
+      not_c2patool: (path) => `This program does not start, or is not c2patool: ${path}`,
+      ignores_settings: (path) =>
+        `This c2patool does not read the settings that keep it off the network, as can happen with an old version, in a container or in a sandbox: ${path}`,
+      no_temporary_folder: (folder) => `The temporary folder that c2patool needs could not be created in: ${folder}`,
+      install:
+        'To install c2patool: https://github.com/contentauth/c2patool#installation. If it is already somewhere else, add --c2patool <path>.',
+    },
   },
   marking: {
     outcomes: { marked: 'Marked', unchanged: 'Already marked', refused: 'Not marked' },
@@ -1013,6 +1100,36 @@ const it: Texts = {
     untrusted: 'Valida, emittente non verificato',
     invalid: 'Non valida',
   },
+  signatureCheck: {
+    notes: {
+      changed: 'Firma non valida: il file è cambiato dopo la firma.',
+      expired:
+        'Firma non valida: il file non risulta cambiato, ma il certificato è scaduto e la data della firma non è confermata.',
+      other: 'Firma non valida: c’è un altro problema con la firma.',
+      failed: 'Non è stato possibile controllare la firma.',
+    },
+    explanations: {
+      sound:
+        'Il file non risulta cambiato da quando è stato firmato. Chi lo ha firmato non è confermato, e una firma valida non significa che il contenuto sia vero.',
+      changed: 'Il file è cambiato dopo la firma. Ciò che dicono le sue Content Credentials non conta per lo stato.',
+      expired:
+        'Il file non risulta cambiato, ma il certificato è scaduto e la data della firma non è confermata. Ciò che dicono le sue Content Credentials non conta per lo stato.',
+      other: 'C’è un altro problema con la firma. Ciò che dicono le Content Credentials non conta per lo stato.',
+      failed: 'Non è stato possibile controllare la firma: ciò che dicono le Content Credentials potrebbe essere stato alterato.',
+    },
+    ingredient:
+      'Le Content Credentials di un ingrediente non hanno superato il controllo della firma. I segnali IA degli ingredienti danno al massimo “Da verificare”.',
+    reviewMeaning:
+      'La firma delle Content Credentials non è valida e nient’altro nel file indica chiaramente l’IA. Una firma non valida non è un segno di IA: serve il controllo di una persona.',
+    checkedBy: (version) => `Firma controllata da c2patool ${version}, configurato per non usare la rete.`,
+    countsTitle: (version) => `Firme, controllate da c2patool ${version}, configurato per non usare la rete`,
+    failedCount: 'Non è stato possibile controllarla',
+    failedWarning: 'Firme che non è stato possibile controllare',
+    ingredientCount: 'Valide, ma con un ingrediente che non ha superato il controllo',
+    meaning:
+      'Una firma valida significa che il file non risulta cambiato da quando è stato firmato, non che il suo contenuto sia vero. Chi ha firmato non è confermato.',
+    none: 'Nessuna immagine ha Content Credentials dentro il file, quindi non c’erano firme da controllare.',
+  },
   provenance: {
     iptcPresent: 'Presente',
     c2pa: {
@@ -1145,7 +1262,8 @@ const it: Texts = {
   ],
   command: {
     usage: `\
-Uso: imprinta scan [--all] [--json | --csv] <file, cartella o indirizzo>...
+Uso: imprinta scan [--all] [--json | --csv] [--verify-signatures]
+                   [--c2patool <percorso>] <file, cartella o indirizzo>...
      imprinta mark --origin generated|edited [--ai-system <nome>] [--in-place] <file>...`,
     help: `\
 scan trova i marcatori di generazione con IA che i file immagine dichiarano nei
@@ -1157,6 +1275,11 @@ Opzioni di scan:
              Content Credentials solo online
   --json     Scrive tutte le immagini in JSON, per gli script: uguale in ogni lingua
   --csv      Scrive tutte le immagini in CSV, per un foglio di calcolo
+  --verify-signatures
+             Controlla le firme delle Content Credentials (C2PA) con c2patool, un
+             programma a parte: https://github.com/contentauth/c2patool
+  --c2patool <percorso>
+             Dove si trova c2patool, se non è tra i programmi installati
 
 Opzioni di mark:
   --origin generated|edited  Che cosa dichiarare: generata con IA (generated) o
@@ -1182,6 +1305,10 @@ quelle pagine e per gli indirizzi a cui questi rimandano. Alcune immagini
 possono mancare, perché JavaScript non viene eseguito. Un sito può inviare una
 copia senza i metadati dell’originale, che è il file da controllare.
 
+--verify-signatures avvia c2patool, configurato per non usare la rete, su ogni
+immagine con Content Credentials dentro il file. Una firma valida significa che
+il file non risulta cambiato dalla firma, non che il suo contenuto sia vero.
+
 Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
   imprinta scan --csv foto > report.csv`,
     jsonOrCsv: 'Usa --json oppure --csv, non entrambi.',
@@ -1195,6 +1322,17 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     noFolders: (path) => `Questa è una cartella: ${path}. Indica le immagini una per una: ogni marcatura è una dichiarazione su quell’immagine.`,
     originNeeded: 'Indica che cosa dichiarare: --origin generated (generata) oppure --origin edited (modificata).',
     badAiSystem: 'Il nome del sistema IA deve essere testo semplice, non vuoto e lungo al massimo 200 byte.',
+    c2patool: {
+      withoutVerify: '--c2patool dice solo dove si trova il programma: per controllare le firme aggiungi --verify-signatures.',
+      notInstalled: 'c2patool, il programma che controlla le firme, non è stato trovato tra i programmi installati.',
+      not_a_program: (path) => `Non è un programma che si può avviare: ${path}`,
+      not_c2patool: (path) => `Questo programma non si avvia, o non è c2patool: ${path}`,
+      ignores_settings: (path) =>
+        `Questo c2patool non legge le impostazioni che gli impediscono di usare la rete, come può succedere con una versione vecchia, in un container o in una sandbox: ${path}`,
+      no_temporary_folder: (folder) => `Non è stato possibile creare la cartella temporanea che serve a c2patool in: ${folder}`,
+      install:
+        'Per installare c2patool: https://github.com/contentauth/c2patool#installation. Se si trova già altrove, aggiungi --c2patool <percorso>.',
+    },
   },
   marking: {
     outcomes: { marked: 'Marcata', unchanged: 'Già marcata', refused: 'Non marcata' },

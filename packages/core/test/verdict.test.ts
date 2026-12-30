@@ -39,3 +39,10 @@ test('an invalid signature takes C2PA off the ladder and asks for a review when 
   expect(deriveVerdict([c2pa, xmp], 'invalid')).toEqual({ status: 'edited', confidence: 'high', signal: xmp });
   expect(deriveVerdict([c2pa], 'invalid')).toEqual({ status: 'review', confidence: 'low', signal: null });
 });
+
+test('after an ingredient failure the Signal that would decide without it still decides, for a review', () => {
+  const component: Signal = { ...base, kind: 'digital_source_type', value: GENERATED, container: 'c2pa', scope: 'component_of' };
+  const parent: Signal = { ...component, scope: 'parent_of' };
+
+  expect(deriveVerdict([component, parent], 'valid', true)).toEqual({ status: 'review', confidence: 'low', signal: parent });
+});

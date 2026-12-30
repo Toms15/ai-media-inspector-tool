@@ -16,6 +16,7 @@ import { randomUUID } from 'node:crypto';
 import { basename, dirname, format, join, parse } from 'node:path';
 import { mark, type Declaration, type RefusalReason } from '@imprinta/core';
 import { copyName } from '@imprinta/report';
+import { isSame } from './files.ts';
 
 /** What came of marking one file. `copy` is the path of the Marked copy, or null when the file itself was changed. */
 export type FileOutcome =
@@ -92,10 +93,6 @@ async function writeNew(path: string, content: Blob, mode: number): Promise<void
   } finally {
     await file.close();
   }
-}
-
-function isSame(before: BigIntStats, now: BigIntStats): boolean {
-  return (['dev', 'ino', 'size', 'mtimeNs'] as const).every((field) => before[field] === now[field]);
 }
 
 /** Gives a new file the permissions of the source and, when it takes its place, its owner and group too. */

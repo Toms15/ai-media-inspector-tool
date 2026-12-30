@@ -17,5 +17,6 @@ export { groupImages, type GroupId, type ImageGroup, type SectionId } from './im
 export { imageReasons } from './image-reasons.ts';
 export { printable } from './printable.ts';
 export { combinationOf, isC2paOnline, type ProvenanceCombination } from './provenance.ts';
+export { countSignature, NO_SIGNATURES, type SignatureCheck, type SignatureCounts } from './signature-check.ts';
 export { errorText, languageOf, TEXTS, TOOL_NAME, type Language, type Texts } from './texts.ts';
 export { mayHaveThumbnail, Thumbnails, type OpenFile } from './thumbnails.ts';

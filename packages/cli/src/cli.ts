@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { DETECTOR_VERSION, isAiSystemName } from '@imprinta/core';
 import { languageOf, printable, TEXTS, TOOL_NAME } from '@imprinta/report';
 import { isAddress, lookUpAddress, withoutPassword } from './addresses.ts';
+import { C2patool, type NoC2patool } from './c2patool.ts';
 import { lookUp, type NamedPath } from './files.ts';
 import { addressFormat, csvFormat, detailsFormat, jsonFormat, textFormat, type Format } from './formats.ts';
 import { markFiles } from './mark.ts';
@@ -32,7 +33,13 @@ const locale = LC_ALL || LC_MESSAGES || LANG || Intl.DateTimeFormat().resolvedOp
 const texts = TEXTS[languageOf(locale)];
 
 const COMMON_OPTIONS = { help: { type: 'boolean' }, version: { type: 'boolean' } } as const;
-const SCAN_OPTIONS = { all: { type: 'boolean' }, json: { type: 'boolean' }, csv: { type: 'boolean' } } as const;
+const SCAN_OPTIONS = {
+  all: { type: 'boolean' },
+  json: { type: 'boolean' },
+  csv: { type: 'boolean' },
+  'verify-signatures': { type: 'boolean' },
+  c2patool: { type: 'string' },
+} as const;
 const MARK_OPTIONS = {
   origin: { type: 'string' },
   'ai-system': { type: 'string' },
@@ -56,7 +63,7 @@ async function main(args: string[]): Promise<number> {
   for (const token of tokens) {
     if (token.kind !== 'option') continue;
     const { name, rawName, value, inlineValue } = token;
-    const takesValue = Object.hasOwn(MARK_OPTIONS, name) && MARK_OPTIONS[name as keyof typeof MARK_OPTIONS].type === 'string'; // Just checked.
+    const takesValue = Object.hasOwn(OPTIONS, name) && OPTIONS[name as keyof typeof OPTIONS].type === 'string'; // Just checked.
     if (!Object.hasOwn(known, name) || (!takesValue && value !== undefined)) {
       // Its value could be a password, or an address with one.
       return usageError(texts.command.unknownOption(withoutPassword(rawName) + (inlineValue ? '=…' : '')));
@@ -76,6 +83,11 @@ async function main(args: string[]): Promise<number> {
     return EXIT.done;
   }
   if (values.json === true && values.csv === true) return usageError(texts.command.jsonOrCsv);
+  const verifies = values['verify-signatures'] === true;
+  // Without strict, an option that takes a value may have none: refused above.
+  const program = values.c2patool?.toString() ?? null;
+  if (program === '') return usageError(texts.command.missingValue('--c2patool'));
+  if (program !== null && !verifies) return usageError(texts.command.c2patool.withoutVerify);
 
   if ((command !== 'scan' && command !== 'mark') || paths.length === 0) return usageError();
 
@@ -100,16 +112,27 @@ async function main(args: string[]): Promise<number> {
     return runMark(named, String(values.origin ?? ''), values['ai-system']?.toString(), values['in-place'] === true);
   }
 
+  const signal = interruption();
+  let c2patool: C2patool | null = null;
+  if (verifies) {
+    exitOnOtherSignals();
+    const opened = await C2patool.open(program, signal);
+    if (signal.aborted) return EXIT.interrupted;
+    if (!(opened instanceof C2patool)) return usageError(...noC2patool(opened));
+    c2patool = opened;
+  }
+  const verifier = c2patool?.version ?? null;
+
   let format: Format;
-  if (values.json === true) format = jsonFormat(texts);
+  if (values.json === true) format = jsonFormat(texts, verifier);
   else if (values.csv === true) format = csvFormat(texts);
   // By what was named, never by what is found: a folder gives the same Report whatever it holds.
   // Only the site can tell whether an address is that of an image or of a page.
-  else if (named.length === 1 && named[0]?.kind === 'address') format = addressFormat(texts, values.all === true);
-  else if (named.length === 1 && named[0]?.kind !== 'folder') format = detailsFormat(texts);
-  else format = textFormat(texts, values.all === true, addresses.length > 0);
+  else if (named.length === 1 && named[0]?.kind === 'address') format = addressFormat(texts, values.all === true, verifier);
+  else if (named.length === 1 && named[0]?.kind !== 'folder') format = detailsFormat(texts, verifier);
+  else format = textFormat(texts, values.all === true, addresses.length > 0, verifier);
 
-  const outcome = await scan(named, format, interruption());
+  const outcome = await scan(named, format, c2patool, signal);
   if (outcome.isPartial) return EXIT.interrupted;
   return outcome.needsALook ? EXIT.notDone : EXIT.done;
 }
@@ -130,7 +153,7 @@ async function runMark(
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
     process.on(signal, () => {
       console.error(texts.marking.interrupted);
-      process.exit(128 + constants.signals[signal]);
+      exitBy(signal);
     });
   }
 
@@ -156,6 +179,22 @@ function interruption(): AbortSignal {
     controller.abort();
   });
   return controller.signal;
+}
+
+/** Ends the command so that c2patool is stopped and the temporary files are removed, which a signal alone would not do. */
+function exitOnOtherSignals(): void {
+  for (const signal of ['SIGTERM', 'SIGHUP'] as const) process.on(signal, () => exitBy(signal));
+}
+
+function exitBy(signal: 'SIGINT' | 'SIGTERM' | 'SIGHUP'): never {
+  process.exit(128 + constants.signals[signal]);
+}
+
+function noC2patool({ problem, path }: NoC2patool): string[] {
+  const { c2patool, notFound } = texts.command;
+  if (path === null) return [c2patool.notInstalled, c2patool.install];
+  if (problem === 'no_temporary_folder') return [c2patool[problem](path)];
+  return [problem === 'not_found' ? notFound(path) : c2patool[problem](path), c2patool.install];
 }
 
 function usageError(...messages: string[]): number {

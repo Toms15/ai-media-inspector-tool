@@ -2,6 +2,7 @@ import { aiSourceType, type DetectionResult, type Signal, type SignalKind } from
 import { printable } from './printable.ts';
 import { c2paDeclaration, decidingVerdict, iptcDeclaration, isReadInFull } from './provenance.ts';
 import { groupSignals, type InformationReason } from './signal-groups.ts';
+import type { SignatureCheck } from './signature-check.ts';
 import { errorText, type Texts } from './texts.ts';
 
 /*
@@ -37,21 +38,25 @@ export interface ImageDetails {
   readonly groups: readonly { readonly title: string; readonly signals: readonly SignalDetails[] }[];
 }
 
-export function imageDetails(texts: Texts, result: DetectionResult): ImageDetails {
-  return { rows: factRows(texts, result), groups: signalGroups(texts, result) };
+/** `check` is null when no Signature verifier was asked, as in the page. */
+export function imageDetails(texts: Texts, result: DetectionResult, check: SignatureCheck | null = null): ImageDetails {
+  return { rows: factRows(texts, result, check), groups: signalGroups(texts, result) };
 }
 
-function factRows(texts: Texts, result: DetectionResult): DetailRow[] {
+function factRows(texts: Texts, result: DetectionResult, check: SignatureCheck | null): DetailRow[] {
   const { labels, statusMeanings, explanations } = texts.details;
   const { status, c2pa, signature_state: signature, skipped_text: skipped } = result;
-  const confidence = decidingVerdict(result)?.confidence;
+  const verdict = decidingVerdict(result);
+  const confidence = verdict?.confidence;
+  // No Signal asks for this review: the signature alone does.
+  const isForSignature = status === 'review' && verdict?.signal === null;
   const iptcSays = iptcDeclaration(result);
   const c2paSays = c2paDeclaration(result);
   const unreadable = c2paSays === 'declares_ai' ? explanations.partlyRead : explanations.unreadable;
   const isStoreRead = c2pa.presence === 'embedded' && c2paSays !== 'unreadable';
 
   return [
-    row(labels.status, texts.statuses[status], errorText(texts, result), statusMeanings[status]),
+    row(labels.status, texts.statuses[status], errorText(texts, result), isForSignature ? texts.signatureCheck.reviewMeaning : statusMeanings[status]),
     ...(confidence ? [row(labels.confidence, texts.confidences[confidence])] : []),
     // In a file read in full, what is not known is a Digital Source Type, or an XMP packet, that was skipped: the row of the skipped metadata names it.
     row(labels.iptc, iptcSays === 'unknown' && isReadInFull(result) ? texts.provenance.notKnown : texts.declarations[iptcSays]),
@@ -64,7 +69,8 @@ function factRows(texts: Texts, result: DetectionResult): DetailRow[] {
     row(
       labels.signature,
       c2paSays === 'unknown' ? texts.provenance.notKnown : texts.signatures[signature],
-      isStoreRead && signature === 'not_verified' ? explanations.notVerified : null,
+      check !== null ? texts.signatureCheck.explanations[check] : isStoreRead && signature === 'not_verified' ? explanations.notVerified : null,
+      result.ingredient_failure ? texts.signatureCheck.ingredient : null,
     ),
     ...(result.tool === null ? [] : [fileRow(labels.software, result.tool)]),
     ...(result.ai_tools.length === 0 ? [] : [row(labels.aiTools, result.ai_tools.join(', '), explanations.aiTools)]),
