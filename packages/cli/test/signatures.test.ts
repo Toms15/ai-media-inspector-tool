@@ -283,6 +283,10 @@ test.concurrent('c2patool is looked for only in the full paths of PATH, and with
   // One that accepts any settings, one that no settings suit, and one that is not where `link/..` seems to lead.
   await writeFile(join(folder, 'deaf'), '#!/bin/sh\necho c2patool 0.29.1\n', { mode: 0o755 });
   await writeFile(join(folder, 'broken'), '#!/bin/sh\n[ "$1" = --version ] && echo c2patool 0.29.1\n', { mode: 0o755 });
+  // One that crashes instead of refusing the broken settings, and one after which nothing can be written.
+  await writeFile(join(folder, 'crashes'), '#!/bin/sh\n[ "$1" = --version ] && exec echo c2patool 0.29.1\n[ "$(cat "$3")" != "{" ] || kill -9 $$\n', { mode: 0o755 });
+  await writeFile(join(folder, 'dies'), '#!/bin/sh\n[ "$1" = --version ] && exec echo c2patool 0.29.1\n[ "$(cat "$3")" = "{" ] || kill -9 $$\nexit 1\n', { mode: 0o755 });
+  await writeFile(join(folder, 'closes'), '#!/bin/sh\nchmod 500 .\necho c2patool 0.29.1\n', { mode: 0o755 });
   await symlink(join(tools, 'inside'), join(folder, 'link'));
   const path = (...entries: string[]) => ({ locale: { PATH: entries.join(delimiter) } });
 
@@ -290,7 +294,7 @@ test.concurrent('c2patool is looked for only in the full paths of PATH, and with
     verify(folder, ['--json', 'a.png'], path('', '.', 'bin', resolve(folder, 'bin'), tools)),
     verify(folder, ['--json', '--c2patool', 'link/../wrapper', 'a.png']),
     verify(folder, ['a.png'], path('', '.', 'bin', '')),
-    ...['bin', 'text', 'other', 'deaf', 'broken', 'nothing'].map((name) => verify(folder, ['--c2patool', name, 'a.png'])),
+    ...['bin', 'text', 'other', 'deaf', 'broken', 'crashes', 'dies', 'closes', 'nothing'].map((name) => verify(folder, ['--c2patool', name, 'a.png'])),
   ]);
   const alone = await imprinta(folder, ['scan', '--c2patool', tool, 'a.png']);
 
@@ -303,6 +307,9 @@ test.concurrent('c2patool is looked for only in the full paths of PATH, and with
     [2, '', 'This program does not start, or is not c2patool: other'],
     [2, '', 'This c2patool does not read the settings that keep it off the network, as can happen with an old version, in a container or in a sandbox: deaf'],
     [2, '', 'This c2patool does not read the settings that keep it off the network, as can happen with an old version, in a container or in a sandbox: broken'],
+    [2, '', 'This c2patool did not finish the trial that comes before the scan, as can happen when it crashes or takes more than 10 seconds: crashes'],
+    [2, '', 'This c2patool did not finish the trial that comes before the scan, as can happen when it crashes or takes more than 10 seconds: dies'],
+    [2, '', expect.stringMatching(/^The files that c2patool needs could not be written in the temporary folder, which may be full: /)],
     [2, '', 'Not found: nothing'],
   ]);
   expect(alone).toMatchObject({ code: 2, stdout: '', stderr: expect.stringContaining('add --verify-signatures') });

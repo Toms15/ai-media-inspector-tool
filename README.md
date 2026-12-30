@@ -91,7 +91,7 @@ imprinta scan --verify-signatures photos
 imprinta scan --verify-signatures --c2patool ~/tools/c2patool photo.jpg
 ```
 
-Content Credentials (C2PA) are signed. By default the command does not check the signature. With `--verify-signatures` it asks [`c2patool`](https://github.com/contentauth/c2patool), the open-source program of the Content Authenticity Initiative, which you install yourself: `brew install c2patool` on a Mac, or the file for your system from its [releases](https://github.com/contentauth/c2patool/releases). It must be version 0.26.6 or later; the one tested is 0.29.1. If it is missing, does not start or does not read the settings the command gives it, that is a usage error, and nothing is scanned or requested.
+Content Credentials (C2PA) are signed. By default the command does not check the signature. With `--verify-signatures` it asks [`c2patool`](https://github.com/contentauth/c2patool), the open-source program of the Content Authenticity Initiative, which you install yourself: `brew install c2patool` on a Mac, or the file for your system from its [releases](https://github.com/contentauth/c2patool/releases). It must be version 0.26.6 or later; the one tested is 0.29.1, on macOS and Linux and not on Windows. If it is missing, does not work or does not read the settings the command gives it, or if nothing can be written in the temporary folder, that is a usage error, and nothing is scanned or requested.
 
 | Signature | What it means | Effect on the status |
 | --- | --- | --- |
@@ -118,7 +118,7 @@ Content Credentials (C2PA) are signed. By default the command does not check the
 
   ```json
   {
-    "detector_version": "1.5.0",
+    "detector_version": "1.6.0",
     "rules_version": "1.2",
     "files": [{ "path": "photos/a.jpg", "page": null, "status": "generated", "signals": [] }],
     "unreadable_folders": [],
