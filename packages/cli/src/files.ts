@@ -1,4 +1,4 @@
-import type { Dirent } from 'node:fs';
+import type { BigIntStats, Dirent } from 'node:fs';
 import { lstat, readdir, realpath, stat } from 'node:fs/promises';
 import { isAbsolute, join, normalize, relative, resolve } from 'node:path';
 import { withoutPassword } from './addresses.ts';
@@ -128,4 +128,9 @@ function isFirstVisit(real: string, visited: Set<string> | null): boolean {
   if (visited?.has(real)) return false;
   visited?.add(real);
   return true;
+}
+
+/** Whether a file is as it was, by what the system says of it. */
+export function isSame(before: BigIntStats, now: BigIntStats): boolean {
+  return (['dev', 'ino', 'size', 'mtimeNs'] as const).every((field) => before[field] === now[field]);
 }

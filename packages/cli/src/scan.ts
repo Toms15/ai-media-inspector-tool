@@ -1,10 +1,24 @@
 import { openAsBlob } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import { basename, posix } from 'node:path';
-import { detect, UNREADABLE, type DetectionResult } from '@imprinta/core';
-import { countImage, DETECTED_STATUSES, hasImageExtension, isIgnored, needsALook, NO_COUNTS, type DownloadFailure } from '@imprinta/report';
+import { applySignatureOutcome, detect, UNREADABLE, type DetectionResult } from '@imprinta/core';
+import {
+  countImage,
+  countSignature,
+  DETECTED_STATUSES,
+  hasImageExtension,
+  isIgnored,
+  needsALook,
+  NO_COUNTS,
+  NO_SIGNATURES,
+  type DownloadFailure,
+  type SignatureCheck,
+} from '@imprinta/report';
 import { hostOf, isLocalHost } from './addresses.ts';
+import type { Checked } from './c2patool-report.ts';
+import type { C2patool } from './c2patool.ts';
 import { downloadImage, downloadImageOrPage, type DownloadedImage, type DownloadedPage, type NotDownloaded } from './download.ts';
-import { findFiles, type NamedPath } from './files.ts';
+import { findFiles, isSame, type NamedPath } from './files.ts';
 import type { Format } from './formats.ts';
 import { decodePage, findImages } from './page.ts';
 import { clearProgress, print, showProgress } from './terminal.ts';
@@ -26,11 +40,17 @@ export interface ScanOutcome {
 
 /**
  * Reads the files under the named paths, and the images and web pages at the
- * named addresses, one at a time and prints the Report in the given format. `signal` ends the Scan
- * early, with a partial Report.
+ * named addresses, one at a time and prints the Report in the given format. With `c2patool` it
+ * checks the signatures too. `signal` ends the Scan early, with a partial Report.
  */
-export async function scan(named: readonly NamedPath[], format: Format, signal: AbortSignal): Promise<ScanOutcome> {
+export async function scan(
+  named: readonly NamedPath[],
+  format: Format,
+  c2patool: C2patool | null,
+  signal: AbortSignal,
+): Promise<ScanOutcome> {
   let counts = NO_COUNTS;
+  let signatures = NO_SIGNATURES;
   let unreadableFolders = 0;
   let notDownloaded = 0;
   const pages = { read: 0, notRead: 0, incomplete: 0 };
@@ -40,17 +60,24 @@ export async function scan(named: readonly NamedPath[], format: Format, signal: 
   /** The addresses already in the Report. */
   const seen = new Set<string>();
 
+  const count = ({ result, check }: CheckedImage) => {
+    counts = countImage(counts, result);
+    if (check !== null) signatures = countSignature(signatures, check, result);
+  };
+
   const reportImage = async (address: string, page: string | null, answer: DownloadedImage | NotDownloaded) => {
-    const result = await readImage(address, answer);
-    if ('outcome' in result) {
+    const found = answer.outcome === 'downloaded' ? await readImage(address, answer) : answer;
+    if (found.outcome === 'not_downloaded') {
       notDownloaded++;
-      await print(format.notDownloaded(address, page, result));
+      await print(format.notDownloaded(address, page, found));
       return;
     }
-    counts = countImage(counts, result);
+    const { bytes, result } = found;
+    const image = c2patool && hasStore(result) ? withSignature(result, await c2patool.checkBytes(bytes, signal)) : { result, check: null };
+    count(image);
     servedCopies.images++;
-    if (result.status === 'no_marker') servedCopies.withoutMarker++;
-    await print(format.servedCopy(address, page, result));
+    if (image.result.status === 'no_marker') servedCopies.withoutMarker++;
+    await print(format.servedCopy(address, page, image.result, image.check));
   };
 
   const scanPage = async (page: string, { bytes, charset, address: place, privateHost }: DownloadedPage) => {
@@ -104,10 +131,10 @@ export async function scan(named: readonly NamedPath[], format: Format, signal: 
         continue;
       }
 
-      const result = await read(path);
-      if (isIgnored(basename(path), result)) continue;
-      counts = countImage(counts, result);
-      await print(format.file(path, result));
+      const image = c2patool ? await readAndCheck(path, c2patool, signal) : { result: await read(path), check: null };
+      if (isIgnored(basename(path), image.result)) continue;
+      count(image);
+      await print(format.file(path, image.result, image.check));
     }
   } catch (error) {
     if (!signal.aborted || error !== signal.reason) throw error;
@@ -115,7 +142,7 @@ export async function scan(named: readonly NamedPath[], format: Format, signal: 
   }
 
   clearProgress();
-  const totals = { counts, unreadableFolders, notDownloaded, pagesRead: pages.read, pagesNotRead: pages.notRead, servedCopies, isPartial };
+  const totals = { counts, unreadableFolders, notDownloaded, pagesRead: pages.read, pagesNotRead: pages.notRead, servedCopies, signatures, isPartial };
   await print(format.end(totals));
   for (const warning of format.warnings(totals)) console.error(warning);
   return {
@@ -125,6 +152,7 @@ export async function scan(named: readonly NamedPath[], format: Format, signal: 
       notDownloaded > 0 ||
       pages.notRead > 0 ||
       pages.incomplete > 0 ||
+      signatures.failed > 0 ||
       DETECTED_STATUSES.some((status) => needsALook(status) && counts.statuses[status] > 0),
   };
 }
@@ -139,22 +167,52 @@ async function read(path: string): Promise<DetectionResult> {
   return detect(file);
 }
 
+/** What was read of an image and, when it was asked for and there is one, what came of checking its signature. */
+interface CheckedImage {
+  readonly result: DetectionResult;
+  readonly check: SignatureCheck | null;
+}
+
+/** Whether there is a signature to check. That of a manifest kept online is not in the file. */
+function hasStore({ c2pa }: DetectionResult): boolean {
+  return c2pa.presence === 'embedded';
+}
+
+function withSignature(result: DetectionResult, checked: Checked | null): CheckedImage {
+  return checked ? { result: applySignatureOutcome(result, checked.outcome), check: checked.check } : { result, check: 'failed' };
+}
+
+/** Reads a file and checks its signature. If the file changed between the two, the check was of something else: it does not count. */
+async function readAndCheck(path: string, c2patool: C2patool, signal: AbortSignal): Promise<CheckedImage> {
+  const now = () => stat(path, { bigint: true }).catch(() => null);
+  const before = await now();
+  const result = await read(path);
+  if (!hasStore(result)) return { result, check: null };
+  const checked = await c2patool.checkFile(path, signal);
+  const after = await now();
+  return withSignature(result, before && after && isSame(before, after) ? checked : null);
+}
+
 /** Content types that do not say what the content is. */
 const SAYS_NOTHING = /^(?:|(?:application|binary)\/(?:x-)?(?:octet-stream|binary))$/;
+
+interface ReadImage {
+  readonly outcome: 'read';
+  readonly bytes: Uint8Array;
+  readonly result: DetectionResult;
+}
 
 /**
  * Reads what was downloaded from an address. What tells an image is its bytes
  * or, when the core does not know them, what the site says of them. The name in
  * the address counts only when the site says nothing.
  */
-async function readImage(address: string, answer: DownloadedImage | NotDownloaded): Promise<DetectionResult | NotDownloaded> {
-  if (answer.outcome === 'not_downloaded') return answer;
-
-  const { bytes, contentType } = answer;
+async function readImage(address: string, { bytes, contentType }: DownloadedImage): Promise<ReadImage | NotDownloaded> {
   const result = await detect(bytes);
-  if (contentType.startsWith('image/')) return result;
+  const image = { outcome: 'read', bytes, result } as const;
+  if (contentType.startsWith('image/')) return image;
   const name = SAYS_NOTHING.test(contentType) ? nameIn(address) : '';
-  return isIgnored(name, result) ? notDownloadedFor('not_an_image') : result;
+  return isIgnored(name, result) ? notDownloadedFor('not_an_image') : image;
 }
 
 /** The name of the file in an address. */

@@ -118,8 +118,9 @@ export function deriveVerdict(
   const invalid = signatureState === 'invalid';
   let best: (Indication & { readonly signal: Signal }) | null = null;
 
+  // Ranked as without the ingredient failure, which changes what an ingredient gives and not which one decides.
   for (const signal of signals) {
-    const indication = indicationOf(signal, signatureState, ingredientFailure);
+    const indication = indicationOf(signal, signatureState, false);
     if (indication && (!best || outranks(indication, best))) best = { ...indication, signal };
   }
 
@@ -128,7 +129,8 @@ export function deriveVerdict(
   }
   if (!best) return { status: 'no_marker', confidence: null, signal: null };
 
-  const { status, cap, signal } = best;
+  const { signal } = best;
+  const { status, cap } = indicationOf(signal, signatureState, ingredientFailure) ?? best;
   const confidence = CONFIDENCE_ORDER[signal.confidence] < CONFIDENCE_ORDER[cap] ? signal.confidence : cap;
   return { status, confidence, signal };
 }

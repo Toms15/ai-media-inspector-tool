@@ -82,7 +82,7 @@ Leave **Restrict creations** off, or you could not push a new tag. Do not requir
 
 - `npx imprinta@latest --version`, from a folder outside this repository, prints the version.
 - <https://www.npmjs.com/package/imprinta> shows the README, the version, and **Provenance** with a link to the run.
-- The page opens, scans a folder, and its link at the bottom opens the licences.
+- The page opens, scans a folder, and "Third-party licences" at the bottom opens them.
 
 ### After 1.0.0: no more tokens
 

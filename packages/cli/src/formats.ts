@@ -13,6 +13,8 @@ import {
   topTools,
   type Counts,
   type DetailRow,
+  type SignatureCheck,
+  type SignatureCounts,
   type Texts,
 } from '@imprinta/report';
 import type { NotDownloaded } from './download.ts';
@@ -28,6 +30,8 @@ export interface ScanTotals {
   readonly pagesNotRead: number;
   /** The images read from an address, and how many of them have no marker. */
   readonly servedCopies: { readonly images: number; readonly withoutMarker: number };
+  /** All at 0 when no signature was to be checked. */
+  readonly signatures: SignatureCounts;
   readonly isPartial: boolean;
 }
 
@@ -48,9 +52,10 @@ export interface PageFound {
  */
 export interface Format {
   readonly start: () => string;
-  readonly file: (path: string, result: DetectionResult) => string;
+  /** `check` is null when there was no signature to check, or nobody asked. */
+  readonly file: (path: string, result: DetectionResult, check: SignatureCheck | null) => string;
   /** An image read from an address. `page` is the address of the web page it is in, null when the person named the image. */
-  readonly servedCopy: (address: string, page: string | null, result: DetectionResult) => string;
+  readonly servedCopy: (address: string, page: string | null, result: DetectionResult, check: SignatureCheck | null) => string;
   readonly notDownloaded: (address: string, page: string | null, why: NotDownloaded) => string;
   /** A web page. Its images come right after. */
   readonly page: (address: string, found: PageFound) => string;
@@ -65,27 +70,30 @@ export interface Format {
 
 /**
  * The Report for a person: the images that need a look and those whose Content
- * Credentials are only online, or all of them, then the counts.
+ * Credentials are only online or did not pass a check, or all of them, then the
+ * counts. `verifier` is the version of c2patool, null when it is not used.
  */
-export function textFormat(texts: Texts, all: boolean, hasAddresses: boolean): Format {
+export function textFormat(texts: Texts, all: boolean, hasAddresses: boolean, verifier: string | null): Format {
   // Files and folders alone keep the width they had before addresses.
   const { addresses, pages } = texts;
   const labels = [...Object.values(texts.statuses), texts.folderNotRead, ...(hasAddresses ? [addresses.notDownloaded, pages.label, pages.notRead] : [])];
   const labelWidth = Math.max(...labels.map((label) => label.length));
   const row = (label: string, path: string) => `${ownLabel(label, labelWidth)}  ${printablePath(path)}\n`;
-  const image = (path: string, result: DetectionResult, indent = '') => {
+  const image = (path: string, result: DetectionResult, check: SignatureCheck | null, indent = '') => {
     const isOnline = isC2paOnline(result);
-    if (!all && !isOnline && !needsALook(result.status)) return '';
+    const signatureNote = signatureNoteOf(texts, result, check);
+    if (!all && !isOnline && signatureNote === null && !needsALook(result.status)) return '';
     const notes = [errorText(texts, result), isOnline ? texts.provenanceCounts.onlineFile : null];
     // Indented by more than the blanks a file name keeps, so that none can pass for them.
     const lines = notes.filter((note) => note !== null).map((note) => `${indent}${' '.repeat(labelWidth)}  ${note}\n`);
+    if (signatureNote !== null) lines.push(...wrap(signatureNote, `${indent}${' '.repeat(labelWidth)}  `).map((line) => `${line}\n`));
     return indent + row(texts.statuses[result.status], path) + lines.join('');
   };
 
   return {
     start: () => '',
-    file: (path, result) => image(path, result),
-    servedCopy: (address, page, result) => image(address, result, indentIn(page)),
+    file: (path, result, check) => image(path, result, check),
+    servedCopy: (address, page, result, check) => image(address, result, check, indentIn(page)),
     notDownloaded: (address, page, why) => failureRow(addresses.notDownloaded, address, notDownloadedReason(texts, why), labelWidth, indentIn(page)),
     page: (address, found) => {
       const lines = [`${pages.images}: ${texts.number(found.images)}`, ...pageNotes(texts, found)];
@@ -93,10 +101,16 @@ export function textFormat(texts: Texts, all: boolean, hasAddresses: boolean): F
     },
     pageNotRead: (address, why) => failureRow(pages.notRead, address, pageNotReadReason(texts, why), labelWidth),
     unreadableFolder: (path) => row(texts.folderNotRead, path),
-    end: (totals) => summary(texts, totals),
+    end: (totals) => summary(texts, totals, verifier),
     warnings: () => [],
     progress: pages.progress,
   };
+}
+
+/** What a person must know of the signature of an image in a list: nothing when it is sound, or was not checked because nobody asked. */
+function signatureNoteOf({ signatureCheck }: Texts, { ingredient_failure }: DetectionResult, check: SignatureCheck | null): string | null {
+  if (check === null || check === 'sound') return ingredient_failure ? signatureCheck.ingredient : null;
+  return signatureCheck.notes[check];
 }
 
 /** The images of a page stand further in than the page, and than what comes after them. */
@@ -119,11 +133,11 @@ function pageNotes({ pages, number }: Texts, { images, repeated, hasMore, embedd
  * The Report on the one file, or address, a person named: why it has its status.
  * A file that is not an image leaves the counts, all at 0.
  */
-export function detailsFormat(texts: Texts): Format {
+export function detailsFormat(texts: Texts, verifier: string | null): Format {
   let isDone = false;
-  const details = (path: string, result: DetectionResult, isServedCopy: boolean) => {
+  const details = (path: string, result: DetectionResult, check: SignatureCheck | null, isServedCopy: boolean) => {
     isDone = true;
-    const { rows, groups } = imageDetails(isServedCopy ? ofServedCopy(texts) : texts, result);
+    const { rows, groups } = imageDetails(isServedCopy ? ofServedCopy(texts) : texts, result, check);
     const facts: DetailRow[] = [
       // The address is the one the person wrote: whole, so that it can be copied.
       isServedCopy
@@ -143,7 +157,10 @@ export function detailsFormat(texts: Texts): Format {
         ]),
       ]),
       ...(isServedCopy ? [wrap(servedCopyNote(texts, result.status === 'no_marker'))] : []),
-      [texts.rulesVersion(result.rules_version)],
+      [
+        ...(verifier === null || check === null || check === 'failed' ? [] : wrap(texts.signatureCheck.checkedBy(verifier))),
+        texts.rulesVersion(result.rules_version),
+      ],
     ];
     return `${sections.map((lines) => lines.join('\n')).join('\n\n')}\n`;
   };
@@ -154,13 +171,13 @@ export function detailsFormat(texts: Texts): Format {
 
   return {
     start: () => '',
-    file: (path, result) => details(path, result, false),
-    servedCopy: (address, _page, result) => details(address, result, true),
+    file: (path, result, check) => details(path, result, check, false),
+    servedCopy: (address, _page, result, check) => details(address, result, check, true),
     notDownloaded: (address, _page, why) => failure(texts.addresses.notDownloaded, address, notDownloadedReason(texts, why)),
     page: () => '',
     pageNotRead: (address, why) => failure(texts.pages.notRead, address, pageNotReadReason(texts, why)),
     unreadableFolder: () => '',
-    end: (totals) => (isDone ? '' : summary(texts, totals)),
+    end: (totals) => (isDone ? '' : summary(texts, totals, verifier)),
     warnings: () => [],
     progress: texts.pages.progress,
   };
@@ -170,9 +187,9 @@ export function detailsFormat(texts: Texts): Format {
  * The Report on the one address a person named: the details of an image or, once
  * the site has answered with a web page, the list, even when it holds one image.
  */
-export function addressFormat(texts: Texts, all: boolean): Format {
-  const details = detailsFormat(texts);
-  const list = textFormat(texts, all, true);
+export function addressFormat(texts: Texts, all: boolean, verifier: string | null): Format {
+  const details = detailsFormat(texts, verifier);
+  const list = textFormat(texts, all, true, verifier);
   let format = details;
 
   return {
@@ -234,7 +251,7 @@ function table(rows: readonly DetailRow[], width: number, indent = ''): string[]
 }
 
 /** What closes the Report, after the list of files. */
-function summary(texts: Texts, { counts, unreadableFolders, notDownloaded, pagesRead, pagesNotRead, servedCopies, isPartial }: ScanTotals): string {
+function summary(texts: Texts, { counts, unreadableFolders, notDownloaded, pagesRead, pagesNotRead, servedCopies, signatures, isPartial }: ScanTotals, verifier: string | null): string {
   const { statuses, provenance, c2paOnline } = counts;
   const { provenanceCounts, toolCounts } = texts;
   const total = DETECTED_STATUSES.reduce((sum, status) => sum + statuses[status], 0);
@@ -265,6 +282,7 @@ function summary(texts: Texts, { counts, unreadableFolders, notDownloaded, pages
           ...wrap(tools.length > 0 ? toolCounts.meaning : toolCounts.none),
           '',
         ]),
+    ...(verifier === null ? [] : [...signatureCounts(texts, signatures, verifier), '']),
     ...(unreadableFolders > 0 ? [`${texts.foldersNotRead}: ${texts.number(unreadableFolders)}`] : []),
     ...(notDownloaded > 0 ? [`${texts.addresses.notDownloadedCount}: ${texts.number(notDownloaded)}`] : []),
     ...(pagesNotRead > 0 ? [`${texts.pages.notReadCount}: ${texts.number(pagesNotRead)}`] : []),
@@ -274,6 +292,22 @@ function summary(texts: Texts, { counts, unreadableFolders, notDownloaded, pages
     texts.rulesVersion(RULES_VERSION),
     '',
   ].join('\n');
+}
+
+/** The outcomes of the checks, which c2patool made in this version. */
+function signatureCounts(texts: Texts, { sound, invalid, failed, ingredientFailures }: SignatureCounts, verifier: string): string[] {
+  const { signatureCheck, signatures, number } = texts;
+  if (sound + invalid + failed === 0) return wrap(signatureCheck.none);
+  return [
+    ...wrap(signatureCheck.countsTitle(verifier)),
+    ...countTable(texts, [
+      [signatures.untrusted, sound],
+      [signatures.invalid, invalid],
+      [signatureCheck.failedCount, failed],
+    ]),
+    ...(ingredientFailures > 0 ? [`${signatureCheck.ingredientCount}: ${number(ingredientFailures)}`] : []),
+    ...wrap(signatureCheck.meaning),
+  ];
 }
 
 /** Lines of a name and its number of images. */
@@ -286,16 +320,17 @@ function countTable(texts: Texts, counts: readonly (readonly [label: string, ima
 
 /**
  * The Report for a script: one JSON object, with each file on a line of its own
- * in the corpus result format. It is valid JSON after Ctrl-C too.
+ * in the corpus result format. It is valid JSON after Ctrl-C too. Without a
+ * `verifier` it has no key about one.
  */
-export function jsonFormat(texts: Texts): Format {
+export function jsonFormat(texts: Texts, verifier: string | null): Format {
   const problems = new Problems(texts);
   const pages: (PageFound & { readonly address: string })[] = [];
   let separator = '\n';
-  const image = (path: string, page: string | null, result: DetectionResult) => {
+  const image = (path: string, page: string | null, result: DetectionResult, check: SignatureCheck | null) => {
     // The versions are the same for every file, and the reason is not in the corpus result format.
     const { status, error_reason, detector_version, rules_version, ...rest } = result;
-    const entry = separator + json({ path, page, status, ...rest });
+    const entry = separator + json({ path, page, status, ...rest, ...(verifier !== null && { invalid_reason: result.signature_state === 'invalid' ? check : null }) });
     separator = ',\n';
     return entry;
   };
@@ -303,8 +338,8 @@ export function jsonFormat(texts: Texts): Format {
   return {
     ...problems.format,
     start: () =>
-      `{\n"detector_version": ${json(DETECTOR_VERSION)},\n"rules_version": ${json(RULES_VERSION)},\n"files": [`,
-    file: (path, result) => image(path, null, result),
+      `{\n"detector_version": ${json(DETECTOR_VERSION)},\n"rules_version": ${json(RULES_VERSION)},\n${verifier === null ? '' : `"c2patool_version": ${json(verifier)},\n`}"files": [`,
+    file: (path, result, check) => image(path, null, result, check),
     servedCopy: image,
     page: (address, found) => {
       pages.push({ ...found, address });
@@ -387,11 +422,12 @@ class Problems {
         this.unreadableFolders.push(path);
         return '';
       },
-      warnings: ({ pagesRead, isPartial }) => [
+      warnings: ({ pagesRead, signatures, isPartial }) => [
         ...this.unreadableFolders.map((path) => warning(texts.folderNotRead, path)),
         ...this.pagesNotRead.map((why) => warning(pages.notRead, why.address, pageNotReadReason(texts, why))),
         ...incompletePages,
         ...this.notDownloaded.map((why) => warning(addresses.notDownloaded, why.address, notDownloadedReason(texts, why))),
+        ...(signatures.failed > 0 ? [`${texts.signatureCheck.failedWarning}: ${texts.number(signatures.failed)}`] : []),
         ...(pagesRead > 0 ? [pages.mayBeMissing] : []),
         ...(isPartial ? [texts.partialReport] : []),
       ],

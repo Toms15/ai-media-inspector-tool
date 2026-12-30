@@ -18,7 +18,7 @@ What changed in each version: [changelog](https://github.com/Toms15/imprinta-too
 
 - **"No marker found" does not mean "not AI".** The tool reads only the metadata, which is what a file declares about itself. It does not look at the picture, so it cannot recognise an AI image by sight.
 - **Metadata is often lost.** Many CDNs, image optimizers, social networks and messaging apps remove it. Check the original file when you can.
-- **C2PA signatures are not verified.** What a manifest declares counts as it is written, and could have been altered.
+- **C2PA signatures are not verified, unless you ask the command to.** What a manifest declares counts as it is written, and could have been altered. With `--verify-signatures` the command [checks them with `c2patool`](#checking-the-signatures), a separate program. Even a valid signature does not mean that the content is true.
 - **The tool does not guarantee compliance with the EU AI Act.**
 
 ## The command
@@ -40,6 +40,7 @@ imprinta scan https://example.com/article     # the images of a web page
 imprinta scan --all photos a.jpg
 imprinta scan --csv photos > report.csv
 imprinta scan --json photos > report.json
+imprinta scan --verify-signatures photos      # also checks the C2PA signatures, with c2patool
 imprinta --help
 imprinta --version
 ```
@@ -49,6 +50,8 @@ imprinta --version
 | `--all` | Lists every image, and not only those that need a look or have Content Credentials only online |
 | `--json` | Prints every image as JSON, for scripts |
 | `--csv` | Prints every image as CSV, for a spreadsheet |
+| `--verify-signatures` | Checks the signatures of Content Credentials (C2PA) with [`c2patool`](#checking-the-signatures), which you install |
+| `--c2patool <path>` | Where `c2patool` is, when it is not among the installed programs. Only with `--verify-signatures` |
 | `--help` | Shows the help |
 | `--version` | Prints the version, alone |
 
@@ -75,11 +78,36 @@ imprinta scan https://example.com/article photos       # in the list, with a fol
 - **What is read is a served copy,** the file the site sends to its visitors. It may have lost the metadata of the original, so "No marker found" says even less in it, and the Report says so: the original is the file to check.
 - **What the site gets:** a request that says it comes from `imprinta` and its version, with no cookies and no login, and without saying which page you come from. An address with a user name or a password is a usage error. A refusal is reported, and an invalid certificate is refused.
 - **Addresses can hold access codes,** as in `photo.jpg?token=…`. The Report, the CSV and the JSON show the whole address, without what follows `#`: check it before you share them. The shell may also keep it in its history.
-- **Limits:** 10 MB, 1,000 images and 50,000 addresses looked at for a page, 50 MB for an image, 30 seconds for an answer, 2 minutes for a download, 5 redirects. When a site gives no answer at all for three images of a page in a row, it is not asked for the others of that page, and the next page starts again. A site that answers with a redirect, or whose download breaks off, has answered. After 30 minutes, the images left in a page are not requested either. The Report says so when a limit is met. Images are downloaded one at a time, into memory: nothing is written to disk.
+- **Limits:** 10 MB, 1,000 images and 50,000 addresses looked at for a page, 50 MB for an image, 30 seconds for an answer, 2 minutes for a download, 5 redirects. When a site gives no answer at all for three images of a page in a row, it is not asked for the others of that page, and the next page starts again. A site that answers with a redirect, or whose download breaks off, has answered. After 30 minutes, the images left in a page are not requested either. The Report says so when a limit is met. Images are downloaded one at a time, into memory: nothing is written to disk, unless you ask to [check the signatures](#checking-the-signatures).
 - **Private addresses,** such as those of your computer and your home network, are reached only when you write them: an IP address such as `http://192.168.1.10/`, or a name that can only be local (`localhost`, one without dots, or one that ends in `.localhost`, `.local`, `.test`, `.internal` or `.home.arpa`). From there a redirect, or an image of the page, can go to the same host, on any port, or to public ones. Any other name that leads to a private address is refused, and so is a public site that leads to one, with a redirect or an image.
 - **What cannot be downloaded** is listed as "Page not read" or "Image not downloaded", with the reason. When the site does not say which of the two an address is, its name does: it is an image if it ends like one, as in `.jpg`. What was not downloaded has no status and is not counted, since nothing was read; the rest goes on, and the exit code is 1.
 
 An address in quotes is safer: the shell gives `&` and `?` a meaning of their own.
+
+### Checking the signatures
+
+```sh
+imprinta scan --verify-signatures photos
+imprinta scan --verify-signatures --c2patool ~/tools/c2patool photo.jpg
+```
+
+Content Credentials (C2PA) are signed. By default the command does not check the signature. With `--verify-signatures` it asks [`c2patool`](https://github.com/contentauth/c2patool), the official program of the C2PA's open-source project, which you install yourself: `brew install c2patool` on a Mac, or the file for your system from its [releases](https://github.com/contentauth/c2patool/releases). Any version is accepted; the one tested is 0.29.1. If it is missing, or does not start, that is a usage error, and nothing is scanned or requested.
+
+| Signature | What it means | Effect on the status |
+| --- | --- | --- |
+| Valid, issuer not verified | The file does not appear changed since it was signed. Who signed it is not confirmed, since the tool has no list of trusted issuers: so it never says just "Valid". It does not mean that the content is true | None |
+| Invalid: the file changed after it was signed | The content, or a part of the Content Credentials, is not what was signed | What the Content Credentials say does not count. If nothing else declares AI, the status is "Needs review", also for an image that never spoke of AI |
+| Invalid: the certificate has expired | The file does not appear changed, but the certificate has expired and the date of the signature is not confirmed. The file may well have a time stamp: the tool has no list of the authorities that give them. `c2patool` says the same of a certificate that is not valid yet, as when the clock of the computer is wrong | The same |
+| Invalid: another problem | Anything else, such as a signature that does not match | The same |
+| Not verified | There was no way to check: `c2patool` gave an error, took more than 10 seconds or gave an answer that cannot be used, or the file changed in the meantime | None. The Report says how many there are, and the exit code is 1 |
+
+- **An ingredient,** an image this one was made from, can fail the check while the file itself passes it. The Report says so, and AI signals from ingredients then give "Needs review" at most.
+- **What is checked:** only images with Content Credentials inside the file. Those kept online are never opened. `c2patool` sets the state of the signature and nothing else: the tool reads the markers itself, as always.
+- **In the list** there is a line under each image whose signature is invalid or could not be checked, or with an ingredient that failed, whatever its status. At the end come the counts and the version of `c2patool`.
+- **The network:** `c2patool` is configured not to use it, with settings that turn off every request, and gets none of your environment variables.
+- **Where it is looked for:** in the folders of `PATH` that are written in full. Empty and relative entries are skipped, so a program that came with the images, in the current folder, is not started. `--c2patool` takes any path you write. On Windows it must be an `.exe`.
+- **On the disk:** `c2patool` reads your files where they are. An image from the web is written to a private temporary folder, which only you can open, and deleted right after its check, also on Ctrl-C. Only a crash, a forced stop or a power cut can leave that folder behind (`imprinta-…`, in the temporary folder of the system).
+- **The web page does not check signatures,** so for the same file it can give another status than the command with this option.
 
 ### CSV and JSON
 
@@ -105,6 +133,8 @@ An address in quotes is safer: the shell gives `&` and `?` a meaning of their ow
   }
   ```
 
+  With `--verify-signatures` there are two more keys: `c2patool_version`, and in each file `invalid_reason`, which is `changed`, `expired` or `other` when `signature_state` is `invalid`, otherwise `null`. A file whose signature could not be checked has `signature_state` `not_verified` and `c2pa.presence` `embedded`; how many they are is told on standard error.
+
   Each file has its path, as it was named (with a symlink before `..`, the path of the real folder instead; for an image on the web, its address in standard form, without what follows `#`), `page`, the address of the web page it is in, or `null`, and all the keys of the [corpus result format](https://github.com/Toms15/imprinta-ai-image-provenance/blob/main/tests/corpus/README.md#expected-result) except `file`, `description` and `assume` (the example leaves most of them out); `ai_tools` and `skipped_text` are always there, even empty. `partial` is `true` after Ctrl-C. In `pages`, `images_found` counts the images with an address, also those already listed under another page; `more_images` is `true` when the page has more than the tool reads; `embedded_images` are those written inside the page, placeholders included, and `unusable_addresses` those whose address the tool does not open, such as one with a password. In `images_not_downloaded` and `pages_not_read`, `http_status` is the code of the site's answer when that is the reason, otherwise `null`, and `reason` is one of `not_found`, `refused`, `other_answer`, `web_page`, `not_an_image`, `no_answer`, `too_slow`, `too_large`, `too_many_redirects`, `bad_redirect`, `private_address`, `certificate_expired`, `certificate_other_site`, `certificate`, `host_not_found`, `connection`, `bad_answer`, `site_given_up` and `page_too_slow`. The JSON never holds a prompt or other free text, but it does hold short values the file declares, such as the software name and the address of a remote manifest: treat them as untrusted.
 
 ### Exit codes of `scan`
@@ -112,8 +142,8 @@ An address in quotes is safer: the shell gives `&` and `?` a meaning of their ow
 | Exit code | Meaning |
 | --- | --- |
 | 0 | No image is generated, edited, to review or in error, or `--help` or `--version` was asked for. It never means "no AI": unsupported images were not read, and they do not change the code |
-| 1 | At least one is, or a folder or a page could not be read, or an image could not be downloaded, or a page has no images, more than the tool reads, or some whose address it does not open |
-| 2 | Usage error, such as a path that does not exist, or an address that is mistyped or has a password: nothing was scanned or requested |
+| 1 | At least one is, or a folder or a page could not be read, or an image could not be downloaded, or a page has no images, more than the tool reads, or some whose address it does not open, or a signature could not be checked with `--verify-signatures` |
+| 2 | Usage error, such as a path that does not exist, an address that is mistyped or has a password, or `--verify-signatures` without a `c2patool` that works: nothing was scanned or requested |
 | 130 | Interrupted with Ctrl-C, after a partial Report |
 
 ### Writing a marker

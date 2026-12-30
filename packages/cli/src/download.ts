@@ -13,7 +13,7 @@ import { hasCredentials, hostOf, isLocalHost, isPublicAddress } from './addresse
 /*
  * The one place that uses the network (ADR 0005). The server is hostile: it can
  * lie, never end, or lead somewhere else. One request at a time, each on a
- * connection of its own, and nothing is written to disk.
+ * connection of its own, and nothing is written to disk from here.
  */
 
 /** Most bytes of an image, as they arrive and once decompressed. */
