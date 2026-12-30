@@ -83,7 +83,7 @@ export async function open(browser, server, names, { errors = [] } = {}) {
 }
 
 export function typeOf(path) {
-  return { '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.avif': 'image/avif', '.heic': 'image/heic', '.heif': 'image/heif' }[extname(path).toLowerCase()];
+  return { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.avif': 'image/avif', '.heic': 'image/heic', '.heif': 'image/heif' }[extname(path).toLowerCase()];
 }
 
 export function check(page, path, settings = OFFLINE) {
