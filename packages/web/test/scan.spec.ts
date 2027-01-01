@@ -408,8 +408,13 @@ test('a browser in Italian opens the page in Italian, until English is chosen', 
     await expect(page).toHaveURL(address);
     await page.goto('about:blank');
     await page.goto(address);
-    await expect(page.getByRole('link', { name: 'Italiano' })).toBeVisible();
     await expect(page).toHaveURL(address);
+
+    // A middle click opens a new tab without telling the page: still a newer choice than the Italian stored.
+    await page.getByRole('link', { name: 'Italiano' }).click();
+    const newTab = context.waitForEvent('page');
+    await page.getByRole('link', { name: 'English' }).click({ button: 'middle' });
+    await expect((await newTab).getByRole('link', { name: 'Italiano' })).toBeVisible();
     expect(errors).toEqual([]);
   } finally {
     await server.close();

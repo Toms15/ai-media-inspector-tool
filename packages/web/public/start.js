@@ -15,11 +15,14 @@
 
   // The language (src/language.ts). Only the main address, in English, sends
   // elsewhere, so there is no loop: to Italian, when it was chosen here or is the
-  // browser's. Who comes from the Italian page has followed its link to English
-  // before the code ran: a choice too, which does not replace one already stored.
+  // browser's. Who has just followed the link to English of the Italian page, in a
+  // new tab or before the code ran, has chosen too, and later than what is stored.
+  // Not who reloads or goes back: the referrer is still there, but Italian may
+  // have been chosen since.
   if (root.lang === 'en') {
     const italian = new URL('it/', location.href);
-    if (language === null && document.referrer.startsWith(italian.href)) {
+    const isFollowed = performance.getEntriesByType('navigation')[0]?.type === 'navigate';
+    if (document.referrer.startsWith(italian.href) && (language === null || isFollowed)) {
       language = 'en';
       try {
         localStorage.setItem('imprinta-language', language);

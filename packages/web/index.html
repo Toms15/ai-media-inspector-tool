@@ -12,10 +12,11 @@
       their own sites, are opened only by who chooses them, in a new tab. The link
       to the other language is the exception: it loads that page in the same tab
       before the code runs, or without JavaScript, when there is no Report to
-      lose. After that it loads nothing. The policy comes before anything it governs. worker-src is there because it
-      would otherwise fall back to script-src, and a worker loaded from a file does
-      not inherit this policy. The structured data that the build adds is a
-      `script` that never runs, so the policy leaves it alone.
+      lose. After that it loads nothing. The policy comes before anything it
+      governs. worker-src is there because it would otherwise fall back to
+      script-src, and a worker loaded from a file does not inherit this policy.
+      The structured data that the build adds is a `script` that never runs, so
+      the policy leaves it alone.
     -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1">
