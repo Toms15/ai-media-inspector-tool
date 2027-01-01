@@ -9,8 +9,10 @@
       not stop navigation, WebRTC, preconnect in some browsers, or scripts and
       styles from the page's own site, so the code must not use them after load:
       the links to other pages, to the licences here and to GitHub and npm on
-      their own sites, are opened only by who chooses them, in a new tab. The
-      policy comes before anything it governs. worker-src is there because it
+      their own sites, are opened only by who chooses them, in a new tab. The link
+      to the other language is the exception: it loads that page in the same tab
+      before the code runs, or without JavaScript, when there is no Report to
+      lose. After that it loads nothing. The policy comes before anything it governs. worker-src is there because it
       would otherwise fall back to script-src, and a worker loaded from a file does
       not inherit this policy. The structured data that the build adds is a
       `script` that never runs, so the policy leaves it alone.

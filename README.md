@@ -187,7 +187,7 @@ Open <https://toms15.github.io/imprinta-tool/> in Safari 16.4, Chrome 111 or Fir
 
 The files are read in the browser and never leave the computer: once loaded, the page makes no network request. As a second safeguard, a rule written in the page, its Content Security Policy, tells the browser to block the usual ways of sending data out: background requests, forms, embedded pages and images from the web. That rule has limits. It does not block opening another address, direct connections to other computers (WebRTC), connecting to a site in advance (`preconnect`, in some browsers) or loading scripts and styles from the page's own site. The page's code does none of these once loaded.
 
-Its links to other pages open in a new tab, and only when you choose them: the third-party licences, on the same site, and this project on GitHub and npm. Those two see the visit as any site does, but the page does not tell them where you come from. The page is hosted by GitHub Pages, which sees the visits as any host does, but never your files.
+Its links to other pages open in a new tab, and only when you choose them: the third-party licences, on the same site, and this project on GitHub and npm. Those two see the visit as any site does, but the page does not tell them where you come from. The link to the other language is the exception: if you choose it before the page's code runs, or without JavaScript, it opens that page in the same tab; after that it loads nothing. The page is hosted by GitHub Pages, which sees the visits as any host does, but never your files.
 
 ## Development
 
