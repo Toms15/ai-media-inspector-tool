@@ -56,7 +56,9 @@ test('scans a chosen folder without any network request', async ({ page, context
     page.on('request', (request) => requests.push(request.url()));
 
     // The opening: one title, a command to copy, and links that say nothing to the other sites.
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(['Imprinta – AI Image Provenance']);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText([
+      'Imprinta – AI Image Provenance Find which images declare the use of AI, or declare it yourself.',
+    ]);
     // Before anything takes the focus, which would scroll the page.
     const chooseFolder = page.getByRole('button', { name: 'Choose a folder' });
     await expect(chooseFolder).toBeInViewport({ ratio: 1 });
@@ -121,14 +123,22 @@ test('scans a chosen folder without any network request', async ({ page, context
     await page.goForward();
     await menu.getByRole('link', { name: 'Scan' }).click();
 
-    await page.getByRole('button', { name: 'Italiano' }).click();
+    // The other language has its own address. The Report stays, and so does the step before, which takes that language too.
+    await page.getByRole('link', { name: 'Italiano' }).click();
+    await expect(page).toHaveURL(/\/it\/#scan$/);
+    await expect(page).toHaveTitle('Controlla se un’immagine dichiara l’IA · Imprinta – AI Image Provenance');
     await expect(page.locator('html')).toHaveAttribute('lang', 'it');
+    await expect(page.locator('meta[name=description]')).toHaveAttribute('content', /^Leggi i metadati/);
+    await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', /\/it\/$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/it\/#how$/);
+    await page.goForward();
     // The version is read out in words, and is not part of the heading.
     await expect(page.getByRole('banner')).toMatchAriaSnapshot(`
       - heading "Imprinta – AI Image Provenance" [level=1]
       - paragraph: /^Versione \\d+\\.\\d+\\.\\d+$/
       - 'button "Tema: Sistema"'
-      - button "English"
+      - link "English"
       - navigation "Sezioni"
     `);
     await expect(rows).toContainText('Modificata con IA');
@@ -151,10 +161,10 @@ test('scans a chosen folder without any network request', async ({ page, context
     const otherTab = await page.context().newPage();
     await otherTab.goto(page.url());
     expect(await colours(otherTab)).toEqual(dark);
-    await otherTab.getByRole('button', { name: 'Theme: Dark' }).click();
-    await otherTab.getByRole('menuitemradio', { name: 'System' }).click();
+    await otherTab.getByRole('button', { name: 'Tema: Scuro' }).click();
+    await otherTab.getByRole('menuitemradio', { name: 'Sistema' }).click();
     await expect(page.getByRole('button', { name: 'Tema: Sistema' })).toBeVisible();
-    expect(await page.evaluate(() => localStorage.length)).toBe(0);
+    expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['imprinta-language']);
     expect(await colours(page)).toEqual(light);
     await page.emulateMedia({ colorScheme: 'dark' });
     expect(await colours(page)).toEqual(dark);
@@ -359,6 +369,56 @@ test('declares one image in the section of its own, step by step', async ({ page
     await expect(section.getByRole('button')).toHaveText(['Another image']);
   } finally {
     await server.close();
+  }
+});
+
+test('a browser in Italian opens the page in Italian, until English is chosen', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'it-IT' });
+  const page = await context.newPage();
+  // Of React, when the HTML is not what it expects, and of the page's policy.
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+  const server = await servePage();
+  try {
+    const address = server.resolvedUrls?.local[0] ?? '';
+    await page.goto('about:blank');
+    await page.goto(`${address}#how`);
+    await expect(page).toHaveURL(`${address}it/#how`);
+    await expect(page.getByRole('heading', { name: 'Quali metadati vengono letti' })).toBeVisible();
+    // The main address is no step of the history: Back does not meet it.
+    await page.goBack();
+    await expect(page).toHaveURL('about:blank');
+
+    // Chosen before the page's code runs, as if it never came: remembered too.
+    const code = '**/assets/*.js';
+    await page.route(code, (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
+    await page.goto(address);
+    await expect(page).toHaveURL(`${address}it/`);
+    await page.getByRole('link', { name: 'English' }).click();
+    await expect(page).toHaveURL(address);
+    await page.unroute(code);
+    await page.goto('about:blank');
+    await page.goto(address);
+    await expect(page).toHaveURL(address);
+
+    await page.getByRole('link', { name: 'Italiano' }).click();
+    await expect(page).toHaveURL(`${address}it/`);
+    await page.getByRole('link', { name: 'English' }).click();
+    await expect(page).toHaveURL(address);
+    await page.goto('about:blank');
+    await page.goto(address);
+    await expect(page).toHaveURL(address);
+
+    // A middle click opens a new tab without telling the page: still a newer choice than the Italian stored.
+    await page.getByRole('link', { name: 'Italiano' }).click();
+    const newTab = context.waitForEvent('page');
+    await page.getByRole('link', { name: 'English' }).click({ button: 'middle' });
+    await expect((await newTab).getByRole('link', { name: 'Italiano' })).toBeVisible();
+    expect(errors).toEqual([]);
+  } finally {
+    await server.close();
+    await context.close();
   }
 });
 

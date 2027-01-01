@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Both pages are made from this one: language-pages.ts gives each its language, title, descriptions, addresses and text. -->
 <html lang="en">
   <head>
     <meta charset="utf-8">
@@ -8,17 +9,21 @@
       not stop navigation, WebRTC, preconnect in some browsers, or scripts and
       styles from the page's own site, so the code must not use them after load:
       the links to other pages, to the licences here and to GitHub and npm on
-      their own sites, are opened only by who chooses them, in a new tab. The
-      policy comes before anything it governs. worker-src is there because it
-      would otherwise fall back to script-src, and a worker loaded from a file does
-      not inherit this policy.
+      their own sites, are opened only by who chooses them, in a new tab. The link
+      to the other language is the exception: it loads that page in the same tab
+      before the code runs, or without JavaScript, when there is no Report to
+      lose. After that it loads nothing. The policy comes before anything it
+      governs. worker-src is there because it would otherwise fall back to
+      script-src, and a worker loaded from a file does not inherit this policy.
+      The structured data that the build adds is a `script` that never runs, so
+      the policy leaves it alone.
     -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
-    <!-- After the line it changes, and before the styles, so that the page is never drawn in another theme. -->
-    <script src="/theme.js"></script>
-    <title>Imprinta – AI Image Provenance</title>
+    <!-- After the line it changes, and before the styles, so that the page is never drawn in another theme or language. -->
+    <script src="/start.js"></script>
+    <title></title>
     <!-- Inline, because a browser would ask for /favicon.ico by itself. -->
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23155e63'/%3E%3Ccircle cx='7' cy='7' r='3.2' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3Cpath d='m9.5 9.5 3 3' stroke='%23fff' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="/src/page.css">

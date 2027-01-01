@@ -6,12 +6,13 @@ Read by the **reviewer** of every PR. Mechanical rules live in the TypeScript co
 
 The suite must stay fast. CI runs on pull requests only, skips documentation-only changes, and has one job without a matrix. Checks that do not depend on each other run side by side, never one after the other and never twice.
 
-A good test checks behaviour from the outside and survives a rewrite of the inside. There are three seams; put each test at the cheapest one that can see the behaviour:
+A good test checks behaviour from the outside and survives a rewrite of the inside. There are four seams; put each test at the cheapest one that can see the behaviour:
 
 | Seam | Runs | For |
 | --- | --- | --- |
 | The core's public interface | Vitest, bytes in and Detection result out | Most tests. Reading: every case of the shared corpus. Hostile input and limits the corpus does not cover: bytes generated in the test. Marker writing: the written file read back by the detector |
 | The `imprinta` command | Vitest, the command run on a temporary folder | Output, JSON, CSV, exit codes, language, hidden files and symlinks. Also covers the module shared with the page |
+| The page's built HTML | Vitest, the page built once in memory | What the page serves before its code runs: text, headings, title, description, addresses, link previews |
 | The web page | Playwright, Chromium | Only what needs a browser. One test per user flow, not per variation |
 
 - **What only the page uses of `packages/report`** is tested in Vitest through that package's public interface, without a browser.

@@ -9,10 +9,11 @@ import type { ListFiles } from './use-scan.ts';
 /** What will take the files that are being dragged over the page. */
 export const DROPPING = 'rounded-xl bg-muted/50 ring-3 ring-ring/50';
 
-/** Some mobile browsers have no folder picker. */
-export const HAS_FOLDER_PICKER = 'webkitdirectory' in HTMLInputElement.prototype;
+/** Some mobile browsers have no folder picker: public/start.js says so to the styles, so that the page is right from the HTML on. */
+export const WITH_FOLDERS = 'in-data-no-folders:hidden';
+export const WITHOUT_FOLDERS = 'not-in-data-no-folders:hidden';
 
-interface ChooseButtonProps extends Pick<Parameters<typeof Button>[0], 'variant' | 'size'> {
+interface ChooseButtonProps extends Pick<Parameters<typeof Button>[0], 'variant' | 'size' | 'className'> {
   readonly what: 'folder' | 'files';
   readonly start: (list: ListFiles) => Promise<void>;
 }
@@ -58,7 +59,7 @@ export function ChooseFiles({ start, isDropping }: ChooseFilesProps) {
   const { page } = useTexts();
   return (
     <div className={cn('flex flex-wrap items-center gap-2', isDropping && DROPPING)}>
-      {HAS_FOLDER_PICKER && <ChooseButton what="folder" start={start} variant="outline" />}
+      <ChooseButton what="folder" start={start} variant="outline" className={WITH_FOLDERS} />
       <ChooseButton what="files" start={start} variant="outline" />
       <p className="text-sm text-muted-foreground max-md:hidden">{page.dropHint}</p>
     </div>
