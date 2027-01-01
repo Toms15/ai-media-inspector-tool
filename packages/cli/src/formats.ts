@@ -137,7 +137,7 @@ export function detailsFormat(texts: Texts, verifier: string | null): Format {
   let isDone = false;
   const details = (path: string, result: DetectionResult, check: SignatureCheck | null, isServedCopy: boolean) => {
     isDone = true;
-    const { rows, groups } = imageDetails(isServedCopy ? ofServedCopy(texts) : texts, result, check);
+    const { rows, groups } = imageDetails(ofCommand(texts, isServedCopy), result, check);
     const facts: DetailRow[] = [
       // The address is the one the person wrote: whole, so that it can be copied.
       isServedCopy
@@ -204,10 +204,14 @@ export function addressFormat(texts: Texts, all: boolean, verifier: string | nul
   };
 }
 
-/** The texts for the details of a Served copy. The command has used the network, but not to read what a file only points to. */
-function ofServedCopy(texts: Texts): Texts {
-  const explanations = { ...texts.details.explanations, remote: texts.addresses.remote };
-  return { ...texts, details: { ...texts.details, explanations } };
+/**
+ * The texts for the details of an image, where those shared with the page are not true of the command.
+ * It can check the signature. For a Served copy it has used the network, but not to read what a file only points to.
+ */
+function ofCommand(texts: Texts, isServedCopy: boolean): Texts {
+  const { explanations } = texts.details;
+  const remote = isServedCopy ? texts.addresses.remote : explanations.remote;
+  return { ...texts, details: { ...texts.details, explanations: { ...explanations, remote, notVerified: texts.signatureCheck.notAsked } } };
 }
 
 function servedCopyNote({ addresses }: Texts, hasNoMarker: boolean): string {

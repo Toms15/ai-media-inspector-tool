@@ -29,6 +29,9 @@ function servePage() {
   return preview({ root: fileURLToPath(new URL('..', import.meta.url)), preview: { port: 0 }, logLevel: 'error' });
 }
 
+/** In the details, in the Report and in "How it works": the page cannot check signatures, and names no option of the command. */
+const NOT_VERIFIED = 'This tool does not check the signature: what the Content Credentials say could have been altered.';
+
 test('scans a chosen folder without any network request', async ({ page, context }, testInfo) => {
   const folder = testInfo.outputPath('photos');
   const files = {
@@ -111,6 +114,7 @@ test('scans a chosen folder without any network request', async ({ page, context
     await expect(page.getByRole('heading', { name: 'How it works' })).toBeFocused();
     await expect(menu.getByRole('link', { name: 'How it works' })).toHaveAttribute('aria-current', 'page');
     await expect(panel).toBeHidden();
+    await expect(page.getByText(NOT_VERIFIED).filter({ visible: true })).toHaveCount(1);
     await page.goBack();
     await expect(page.getByRole('heading', { name: 'Scan', exact: true })).toBeFocused();
     await expect(sections).toHaveText(['0 of 1 To look at', '1 of 2 AI already declared', '0 of 2 The rest']);
@@ -286,7 +290,9 @@ test('declares the origin of an image in a copy, which is then read as declared'
     await dialog.getByRole('button', { name: 'Next image' }).press('Enter');
     await expect(dialog.getByRole('region', { name: 'Declare the use of AI' })).toContainText(/^Declare the use of AIThis image cannot be marked.*C2PA/);
     await expect(submit).toHaveCount(0);
+    await expect(dialog).toContainText(NOT_VERIFIED);
     await page.keyboard.press('Escape');
+    await expect(page.getByText(NOT_VERIFIED).filter({ visible: true })).toHaveCount(1);
 
     await choose(page, [copy]);
     await page.getByRole('button', { name: 'copy.png' }).press('Enter');

@@ -4,6 +4,14 @@ What changes for the people who use the `imprinta` command or [the web page](htt
 
 Changes to paths, JSON, CSV, exit codes or texts are under **Can affect your scripts**.
 
+## Unreleased
+
+Not on npm or on the web page yet.
+
+### Can affect your scripts
+
+- **The details of an image say how to check its signature.** When `imprinta scan` reads one image with Content Credentials (C2PA) without `--verify-signatures`, the text under "Not verified" now says that the signature was not checked, and to add that option to check it. The status, the JSON, the CSV and the exit codes do not change, and neither does the web page. ([#PR](https://github.com/Toms15/imprinta-tool/pull/PR))
+
 ## 1.6.0 (2026-12-30)
 
 Only the `imprinta` command changes. The web page does the same as in 1.5.0.
