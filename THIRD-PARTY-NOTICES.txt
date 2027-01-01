@@ -238,7 +238,7 @@ THIS IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRE
 EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
-rolldown 1.5.1
+rolldown 1.6.0
 
 https://github.com/rolldown/rolldown
 Used in the command and in the page: the bundler's own small functions, some of
