@@ -242,6 +242,12 @@ export interface Texts {
   };
   /** What only the web page says. Its numbers come already formatted. */
   readonly page: {
+    /** What a search engine or a shared link shows of the page. Nothing here may promise more than the tool does: it reads what a file declares. */
+    readonly about: {
+      /** Before the name of the tool, in the title of the page. */
+      readonly title: string;
+      readonly description: string;
+    };
     /** The name of the language that is not shown, in that language. */
     readonly otherLanguage: string;
     readonly theme: {
@@ -249,7 +255,7 @@ export interface Texts {
       /** Names the button that opens the choice, with the present one. */
       readonly present: (theme: string) => string;
       readonly names: Readonly<Record<'system' | 'light' | 'dark', string>>;
-      /** What the page stores, the only thing. */
+      /** What the page stores, and nothing else: the theme and the language. */
       readonly stored: string;
     };
     /** The menu of the page, whose sections are not those of the Report. */
@@ -267,6 +273,8 @@ export interface Texts {
       readonly lead: string;
       /** Before the command that scans a web page. */
       readonly site: string;
+      /** In place of what needs JavaScript, where there is none. "How it works" is then below. */
+      readonly noScript: string;
     };
     readonly chooseFolder: string;
     readonly chooseFiles: string;
@@ -800,13 +808,18 @@ With --json and --csv, warnings go to standard error. To save the Report:
     interrupted: 'Interrupted. The files not listed above were not marked.',
   },
   page: {
+    about: {
+      title: 'Check whether an image declares AI',
+      description:
+        'Read the metadata of your images in your browser and find the C2PA, IPTC and XMP markers that declare AI. No file is sent. You can also declare it yourself.',
+    },
     otherLanguage: 'Italiano',
     theme: {
       title: 'Theme',
       present: (theme) => `Theme: ${theme}`,
       names: { system: 'System', light: 'Light', dark: 'Dark' },
       stored:
-        'When you close it, this page remembers only the theme, if you chose Light or Dark. The choice stays in this browser and says nothing about your files.',
+        'When you close it, this page remembers only the theme, if you chose Light or Dark, and the language, if you changed it. They stay in this browser and say nothing about your files.',
     },
     menu: {
       name: 'Sections',
@@ -818,6 +831,7 @@ With --json and --csv, warnings go to standard error. To save the Report:
     opening: {
       lead: 'Find which images declare the use of AI, or declare it yourself.',
       site: 'To check the images of a web page, run this in a terminal, with its address in place of the example:',
+      noScript: 'To read your files, this page needs JavaScript, which is turned off in this browser. The imprinta command works without this page.',
     },
     chooseFolder: 'Choose a folder',
     chooseFiles: 'Choose files',
@@ -961,7 +975,7 @@ With --json and --csv, warnings go to standard error. To save the Report:
     copied: 'Command copied.',
     notCopied: 'The browser did not let this page copy. Select the command and copy it by hand.',
     howItWorks: {
-      readTitle: 'What is read',
+      readTitle: 'Which metadata is read',
       read: [
         'This tool reads the metadata stored in each image file and looks for markers: what says, or may suggest, that the image was generated or edited with AI.',
         'It looks in the IPTC fields, in the Content Credentials (C2PA), in the label that Chinese providers write (AIGC), in the settings that AI image generators save, in the fields that say which software was used, and in texts such as titles, descriptions and comments.',
@@ -981,7 +995,7 @@ With --json and --csv, warnings go to standard error. To save the Report:
         'In “Declare AI”, or in the details of an image of the Report, you can make a copy that declares that it was generated or edited with AI. IPTC’s Digital Source Type is written in its XMP metadata and, if you give it, the name of the AI system used.',
         'It is your declaration: this tool records it and does not check it. The original stays as it is, and what a file already declares is never replaced.',
       ],
-      terminalTitle: 'From the terminal',
+      terminalTitle: 'Checking images from the terminal',
       terminal: {
         why: 'This page reads only the files you choose. To check images that are already online, use the imprinta command, which needs Node.js 24 or later.',
         withoutInstalling: 'Without installing it, for a folder or for a web page:',
@@ -1384,13 +1398,18 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     interrupted: 'Interrotto. I file non elencati sopra non sono stati marcati.',
   },
   page: {
+    about: {
+      title: 'Controlla se un’immagine dichiara l’IA',
+      description:
+        'Leggi i metadati delle tue immagini nel browser e trova i marcatori C2PA, IPTC e XMP che dichiarano l’IA. Nessun file viene inviato. Puoi anche dichiararla tu.',
+    },
     otherLanguage: 'English',
     theme: {
       title: 'Tema',
       present: (theme) => `Tema: ${theme}`,
       names: { system: 'Sistema', light: 'Chiaro', dark: 'Scuro' },
       stored:
-        'Quando la chiudi, la pagina ricorda solo il tema, se hai scelto Chiaro o Scuro. La scelta resta in questo browser e non dice nulla dei tuoi file.',
+        'Quando la chiudi, la pagina ricorda solo il tema, se hai scelto Chiaro o Scuro, e la lingua, se l’hai cambiata. Restano in questo browser e non dicono nulla dei tuoi file.',
     },
     menu: {
       name: 'Sezioni',
@@ -1402,6 +1421,7 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     opening: {
       lead: 'Trova le immagini che dichiarano l’uso dell’IA, o dichiaralo tu.',
       site: 'Per controllare le immagini di una pagina web, esegui questo comando in un terminale, con il suo indirizzo al posto dell’esempio:',
+      noScript: 'Per leggere i tuoi file questa pagina ha bisogno di JavaScript, che in questo browser è disattivato. Il comando imprinta funziona senza questa pagina.',
     },
     chooseFolder: 'Scegli una cartella',
     chooseFiles: 'Scegli dei file',
@@ -1545,7 +1565,7 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
     copied: 'Comando copiato.',
     notCopied: 'Il browser non ha permesso alla pagina di copiare. Seleziona il comando e copialo a mano.',
     howItWorks: {
-      readTitle: 'Che cosa viene letto',
+      readTitle: 'Quali metadati vengono letti',
       read: [
         'Questo strumento legge i metadati contenuti in ogni file immagine e cerca i marcatori: ciò che dichiara, o può far pensare, che l’immagine sia stata generata o modificata con l’IA.',
         'Li cerca nei campi IPTC, nelle Content Credentials (C2PA), nell’etichetta che scrivono i fornitori cinesi (AIGC), nelle impostazioni salvate dai generatori di immagini IA, nei campi che indicano il software usato e in testi come titoli, descrizioni e commenti.',
@@ -1565,7 +1585,7 @@ Con --json e --csv gli avvisi vanno nello standard error. Per salvare il Report:
         'In “Dichiara IA”, o nei dettagli di un’immagine del Report, puoi creare una copia che dichiara di essere stata generata o modificata con IA. Nei metadati XMP viene scritto il Digital Source Type di IPTC e, se lo indichi, il nome del sistema IA usato.',
         'È una tua dichiarazione: lo strumento la registra e non la controlla. L’originale resta com’è, e ciò che un file dichiara già non viene mai sostituito.',
       ],
-      terminalTitle: 'Dal terminale',
+      terminalTitle: 'Controllare le immagini dal terminale',
       terminal: {
         why: 'Questa pagina legge solo i file che scegli. Per controllare le immagini già online usa il comando imprinta, che richiede Node.js 24 o successivo.',
         withoutInstalling: 'Senza installarlo, per una cartella o per una pagina web:',
