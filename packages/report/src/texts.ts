@@ -103,6 +103,8 @@ export interface Texts {
     readonly notes: Readonly<Record<Exclude<SignatureCheck, 'sound'>, string>>;
     /** Under the state of the signature, in the details of one image. */
     readonly explanations: Readonly<Record<SignatureCheck, string>>;
+    /** In the same place when nobody asked to check it. The page, which cannot, says `details.explanations.notVerified`. */
+    readonly notAsked: string;
     /** An ingredient failure, in the list and in the details. */
     readonly ingredient: string;
     /** In place of the meaning of `review`, when only the signature asks for it. */
@@ -170,6 +172,7 @@ export interface Texts {
       readonly unreadable: string;
       /** In place of `unreadable` when what was read declares AI. */
       readonly partlyRead: string;
+      /** Of the page. The command, which can check the signature, says `signatureCheck.notAsked`. */
       readonly notVerified: string;
       readonly aiTools: string;
       readonly skippedText: string;
@@ -550,6 +553,7 @@ const en: Texts = {
       other: 'There is another problem with the signature. What the Content Credentials say does not count towards the status.',
       failed: 'The signature could not be checked: what the Content Credentials say could have been altered.',
     },
+    notAsked: 'The signature was not checked: what the Content Credentials say could have been altered. To check it, add --verify-signatures.',
     ingredient:
       'The Content Credentials of an ingredient failed the signature check. AI signals from ingredients give “Needs review” at most.',
     reviewMeaning:
@@ -1122,6 +1126,8 @@ const it: Texts = {
       other: 'C’è un altro problema con la firma. Ciò che dicono le Content Credentials non conta per lo stato.',
       failed: 'Non è stato possibile controllare la firma: ciò che dicono le Content Credentials potrebbe essere stato alterato.',
     },
+    notAsked:
+      'La firma non è stata controllata: ciò che dicono le Content Credentials potrebbe essere stato alterato. Per controllarla, aggiungi --verify-signatures.',
     ingredient:
       'Le Content Credentials di un ingrediente non hanno superato il controllo della firma. I segnali IA degli ingredienti danno al massimo “Da verificare”.',
     reviewMeaning:

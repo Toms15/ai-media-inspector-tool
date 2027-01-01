@@ -243,8 +243,9 @@ test.concurrent('one file named alone says why it has its status', async () => {
   });
 
   const it = { locale: { LC_ALL: 'it_IT.UTF-8' } };
-  const [agent, conflict, mention, online, unreadable, watermark, disclosure, traces, composite, partly, xmpOnly, label, both, onlyOne, skipped] = await Promise.all([
+  const [agent, agentInItalian, conflict, mention, online, unreadable, watermark, disclosure, traces, composite, partly, xmpOnly, label, both, onlyOne, skipped] = await Promise.all([
     imprinta(folder, ['scan', 'agent.png']),
+    imprinta(folder, ['scan', 'agent.png'], it),
     imprinta(folder, ['scan', '--all', 'conflict.png'], it),
     imprinta(folder, ['scan', 'mention.webp']),
     imprinta(folder, ['scan', 'online.jpg'], it),
@@ -271,8 +272,9 @@ Confidence                  High
 IPTC (Digital Source Type)  None found
 C2PA (Content Credentials)  Declares AI
 Signature                   Not verified
-                            This tool does not check the signature: what the
-                            Content Credentials say could have been altered.
+                            The signature was not checked: what the Content
+                            Credentials say could have been altered. To check
+                            it, add --verify-signatures.
 Software named              OpenAI Media Service API
 AI tools mentioned          OpenAI
                             A name does not prove that the tool was used.
@@ -297,6 +299,12 @@ Confirmations (other AI markers, not in conflict with the status)
 Rules version: 1.2
 `,
   });
+  expect(agentInItalian.stdout).toContain(`
+Firma                       Non verificata
+                            La firma non è stata controllata: ciò che dicono le
+                            Content Credentials potrebbe essere stato alterato.
+                            Per controllarla, aggiungi --verify-signatures.
+`);
   expect(conflict.stdout).toBe(`\
 File                        conflict.png
 Stato                       Modificata con IA

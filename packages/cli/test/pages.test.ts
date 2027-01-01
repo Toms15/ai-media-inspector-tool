@@ -273,7 +273,7 @@ test.concurrent('gives up on a site that does not answer, and on a page that tak
   pages['/long'] = '<img src=/long-1.jpg><img src=/long-2.jpg>';
 
   const [dead, closed, answering, long] = await Promise.all([
-    report([`${site}/dead`], network({ shorter: { 30_000: 600 } })),
+    report([`${site}/dead`], network({ silent: '/silent' })),
     report([`${site}/closed`, `${site}/after-closed`]),
     report([`${site}/answers`]),
     // From the first image on, the clock is an hour ahead.

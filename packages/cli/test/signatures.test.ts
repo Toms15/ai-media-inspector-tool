@@ -70,6 +70,7 @@ beforeAll(async () => {
     }
     if (what === 'ctrl-c') process.kill(process.ppid, 'SIGINT');
     if (what === 'terminated') process.kill(process.ppid, 'SIGTERM');
+    if (what === 'hangs') process.kill(process.ppid, 'SIGUSR2');
     if (['hangs', 'ctrl-c', 'terminated'].includes(what)) return setInterval(() => {}, 1000);
     console.log(JSON.stringify((${JSON.stringify(REPORTS)})[['edited', 'resets', 'leaves'].includes(what) ? 'sound' : what]));
   `);
@@ -93,8 +94,15 @@ interface Started {
 const started = async (what: string): Promise<Started[]> =>
   (await readFile(log, 'utf8').catch(() => '')).split('\n').filter(Boolean).map((line) => JSON.parse(line)).filter((entry) => entry.what === what);
 
-/** The time limit of 10 seconds, in a test. */
-const SOONER = 'const later = setTimeout; globalThis.setTimeout = (work, time, ...rest) => later(work, time === 10_000 ? 1500 : time, ...rest);';
+/** Ends the limit of 10 seconds of the program that hangs when it says so, with a signal. The others keep theirs, however busy the computer is. */
+const END_HANG = `
+  const later = setTimeout;
+  let endTime;
+  globalThis.setTimeout = (work, time, ...rest) => {
+    if (time === 10_000) endTime = work;
+    return later(work, time, ...rest);
+  };
+  process.on('SIGUSR2', () => endTime());`;
 
 /** Runs the command with a folder for temporary files that must be empty in the end. Its path is relative: c2patool starts in another folder, and must find our settings all the same. */
 async function verify(folder: string, args: string[], { preload = '', locale = {} } = {}) {
@@ -112,7 +120,7 @@ test.concurrent('each answer gives its state and reason, and what cannot be reli
     'online.jpg': 'jpeg/remote-reference.jpg',
   });
 
-  const { code, stdout, stderr } = await verify(folder, ['--json', '--c2patool', tool, '.'], { preload: SOONER });
+  const { code, stdout, stderr } = await verify(folder, ['--json', '--c2patool', tool, '.'], { preload: END_HANG });
 
   expect({ code, stderr }).toEqual({ code: 1, stderr: 'Signatures that could not be checked: 8\n' });
   const { files, c2patool_version } = JSON.parse(stdout);
