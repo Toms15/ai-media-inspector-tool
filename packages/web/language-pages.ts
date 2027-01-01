@@ -74,8 +74,7 @@ function headOf(language: Language): HtmlTagDescriptor[] {
   const link = (attrs: Readonly<Record<string, string>>): HtmlTagDescriptor => ({ tag: 'link', attrs });
 
   return [
-    ...meta('name', { description: about.description }),
-    ...(SEARCH_CONSOLE_CODE === null ? [] : meta('name', { 'google-site-verification': SEARCH_CONSOLE_CODE })),
+    ...meta('name', { description: about.description, 'google-site-verification': SEARCH_CONSOLE_CODE }),
     link({ rel: 'canonical', href: address }),
     ...Object.entries(FOLDERS).map(([hreflang, folder]) => link({ rel: 'alternate', hreflang, href: SITE + folder })),
     link({ rel: 'alternate', hreflang: 'x-default', href: SITE }),

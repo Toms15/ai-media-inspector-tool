@@ -54,13 +54,13 @@ In **Settings**, under "Code, planning, and automation", **Rulesets**, **Ruleset
 
 Leave **Restrict creations** off, or you could not push a new tag. Do not require the check "Check" on `main`: it does not run on pull requests of documents alone, which could then never be merged.
 
-### 5. Google Search Console (when you want it)
+### 5. Google Search Console
 
 1. On <https://search.google.com/search-console> add a property of type **URL prefix** with the address of the page, and choose **HTML tag** to verify it. Google shows a `<meta name="google-site-verification" content="…">`.
-2. In a PR, put what is in `content` in `SEARCH_CONSOLE_CODE`, in `packages/web/src/site.ts`. Until then the page has no such tag.
-3. After the release with it, click **Verify**. Then ask for the indexing of both addresses, the main one and `/it/`, with **URL inspection**.
+2. In a PR, put what is in `content` in `SEARCH_CONSOLE_CODE`, in `packages/web/src/site.ts`. It is there from 1.7.0, and both pages have the tag. Leave it there: without it Google stops considering the site yours.
+3. After the release with it, 1.7.0, click **Verify**. Then ask for the indexing of both addresses, the main one and `/it/`, with **URL inspection**.
 
-The address of the page is in that file too, in `SITE`: another domain changes that line, and the links in the documents.
+The address of the page is in that file too, in `SITE`: another domain changes that line and the links in the documents, and needs a property of its own, with the code that Google gives for it.
 
 The images that go with a shared link are `packages/web/public/preview-en.png` and `preview-it.png`. To make them again, on a Mac: `node packages/web/preview-images.ts`.
 

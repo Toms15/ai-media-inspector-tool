@@ -86,6 +86,7 @@ describe.each([
     expect(values('lang', '<html')).toEqual([language]);
     expect(/<title>(.*?)<\/title>/.exec(html())?.[1]).toBe(title);
     expect(values('content', 'name="description"')).toEqual([description]);
+    expect(values('content', 'name="google-site-verification"')).toEqual(['Jui3fMMBpHSNAUPg7wQZAyd9y6B9zII-gKvnmtMTF-E']);
     expect(values('href', 'rel="canonical"')).toEqual([address]);
     expect(['en', 'it', 'x-default'].flatMap((name) => values('href', 'rel="alternate"', `hreflang="${name}"`))).toEqual([SITE, `${SITE}it/`, SITE]);
     const data = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/.exec(html())?.[1] ?? '');
