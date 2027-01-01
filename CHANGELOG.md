@@ -10,8 +10,8 @@ Not on npm or on the web page yet.
 
 ### Added
 
-- **The web page has an address for each language,** the main one in English and `/it/` in Italian. A browser in Italian goes from the first to the second by itself, unless you chose English with the button: the page now remembers that choice, as it does the theme. Changing language still loses nothing. ([#PR](https://github.com/Toms15/imprinta-tool/pull/PR))
-- **The web page can be read before its code runs, and without JavaScript:** what it does and "How it works" are in the HTML. Search engines find a description of it, and a link to it that is shared has a preview. Two titles in "How it works" are clearer. ([#PR](https://github.com/Toms15/imprinta-tool/pull/PR))
+- **The web page has an address for each language,** the main one in English and `/it/` in Italian. A browser in Italian goes from the first to the second by itself, unless you chose English with the button: the page now remembers that choice, as it does the theme. Changing language still loses nothing. ([#151](https://github.com/Toms15/imprinta-tool/pull/151))
+- **The web page can be read before its code runs, and without JavaScript:** what it does and "How it works" are in the HTML. Search engines find a description of it, and a link to it that is shared has a preview. Two titles in "How it works" are clearer. ([#151](https://github.com/Toms15/imprinta-tool/pull/151))
 
 ### Can affect your scripts
 
