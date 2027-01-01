@@ -2,10 +2,11 @@ import { cn } from 'cn';
 import { LoaderCircleIcon } from 'lucide-react';
 import { TOOL_NAME, type Language } from '@imprinta/report';
 import { keepHeight } from './keep-height.ts';
-import { useTexts } from './language.ts';
-import { followLink, SECTIONS, usePlace } from './navigation.ts';
+import { rememberLanguage, useTexts } from './language.ts';
+import { followLink, isForNewTab, SECTIONS, usePlace } from './navigation.ts';
 import { ThemeMenu } from './theme-menu.tsx';
-import { Button } from './ui/button.tsx';
+import { FOLDERS, toSite } from './site.ts';
+import { buttonVariants } from './ui/button.tsx';
 import { TabLink, TabLinks } from './ui/tab-links.tsx';
 import { VersionBadge } from './version-badge.tsx';
 
@@ -43,14 +44,32 @@ export function PageHeader({ language, onLanguage, isScanning, isNamedBelow }: P
   );
 }
 
-/** With two languages one button is enough: it says the one it changes to, in that language. */
+/**
+ * With two languages one is enough: it says the one it changes to, in that
+ * language. A link, because each language has an address: a search engine finds
+ * the other through it, and it works without JavaScript.
+ */
 function LanguageButton({ language, onLanguage }: Pick<PageHeaderProps, 'language' | 'onLanguage'>) {
   const { otherLanguage } = useTexts().page;
+  const { section } = usePlace();
   const other = language === 'it' ? 'en' : 'it';
   return (
-    <Button variant="outline" size="icon" lang={other} aria-label={otherLanguage} title={otherLanguage} onClick={() => onLanguage(other)}>
+    <a
+      href={toSite(language) + FOLDERS[other] + (section === 'scan' ? '' : `#${section}`)}
+      hrefLang={other}
+      lang={other}
+      aria-label={otherLanguage}
+      title={otherLanguage}
+      className={cn(buttonVariants({ variant: 'outline', size: 'icon' }))}
+      onClick={(event) => {
+        // In a new tab too, where the address alone would go back to the browser's language.
+        if (isForNewTab(event)) return rememberLanguage(other);
+        event.preventDefault();
+        onLanguage(other);
+      }}
+    >
       {other.toUpperCase()}
-    </Button>
+    </a>
   );
 }
 

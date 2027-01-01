@@ -139,6 +139,13 @@
   }
 }
 
+@keyframes not-ready {
+  to {
+    opacity: 0.5;
+    cursor: progress;
+  }
+}
+
 @layer base {
   /*
    * What is gone to, or takes the focus, stops clear of what is over the page,
@@ -159,6 +166,27 @@
 
     @variant tall {
       scroll-margin-top: calc(var(--dialog-header-height, 0px) + 0.5rem);
+    }
+  }
+
+  /* Until the page's code runs: public/start.js says so, and where. The HTML shows the first section, so at the address of another nothing is drawn. */
+  :root[data-starting='elsewhere'] #root {
+    visibility: hidden;
+  }
+
+  /* Nothing answers a button yet. Only after a while, so that a page that starts at once does not flicker. */
+  :root[data-starting] button {
+    animation: not-ready 0s 0.5s forwards;
+  }
+
+  /* Without JavaScript the page is there to be read: what would do nothing goes away, and "How it works" is open. Important, as the rule of Tailwind for `hidden` is. */
+  @media (scripting: none) {
+    :is(button, nav, a[href^='#'], [data-slot='empty']) {
+      display: none !important;
+    }
+
+    [aria-labelledby='title-how'][hidden] {
+      display: block !important;
     }
   }
 

@@ -8,6 +8,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenu
 
 const ICONS = { system: MonitorIcon, light: SunIcon, dark: MoonIcon } as const;
 
+/** Of the icons in the button, only that of the present theme is shown. By the styles, so that it is the right one from the HTML on. */
+const SHOWN = {
+  system: 'in-data-theme:hidden',
+  light: 'not-in-data-[theme=light]:hidden',
+  dark: 'not-in-data-[theme=dark]:hidden',
+} as const;
+
 /** A button with the icon of the present theme, and the menu it opens. */
 export function ThemeMenu() {
   const { theme: texts } = useTexts().page;
@@ -17,7 +24,6 @@ export function ThemeMenu() {
   const [openedIn, setOpenedIn] = useState<SectionName | null>(null);
   // For good: it does not open again on coming back.
   if (openedIn !== null && openedIn !== section) setOpenedIn(null);
-  const PresentIcon = ICONS[theme];
   const name = texts.present(texts.names[theme]);
   return (
     <DropdownMenu open={openedIn === section} onOpenChange={(isOpen) => setOpenedIn(isOpen ? section : null)}>
@@ -28,7 +34,10 @@ export function ThemeMenu() {
         onKeyDownCapture={ignoreHeldEnter}
         render={<Button variant="outline" size="icon" />}
       >
-        <PresentIcon />
+        {THEMES.map((value) => {
+          const Icon = ICONS[value];
+          return <Icon key={value} className={SHOWN[value]} />;
+        })}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuRadioGroup

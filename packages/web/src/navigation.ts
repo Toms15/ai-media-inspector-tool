@@ -1,4 +1,6 @@
 import { useSyncExternalStore, type MouseEvent } from 'react';
+import type { Language } from '@imprinta/report';
+import { FOLDERS, toSite } from './site.ts';
 
 /** The sections of the page, in the order of its menu. Each has its name as its address, such as `#how`. */
 export const SECTIONS = ['scan', 'declare', 'how'] as const;
@@ -26,27 +28,49 @@ interface Place {
  * the Report under them, so that Back closes them. The entry says only that they
  * are details, never of which image. They close when that entry is left, whether
  * by Back or by the page itself, so nothing is left behind in the history.
+ *
+ * Each language has an address of its own too, but a change of language is no
+ * step: it changes the address of the present entry, and of the others as they
+ * are gone back to.
  */
 
-let place: Place = { section: sectionOfAddress(), opened: null };
+/** Where the page opens, in the HTML too. */
+const FIRST_PLACE: Place = { section: 'scan', opened: null };
+
+let place = FIRST_PLACE;
+/** The path of the page in the language it is shown in. */
+let path = '';
 const listeners = new Set<() => void>();
 const scrolled: Partial<Record<SectionName, number>> = {};
 /** From when the page asks to go back until it has. */
 let isGoingBack = false;
 
-holdScroll();
-window.addEventListener('popstate', () => {
-  isGoingBack = false;
+/** Once, before the page is shown, at an address in its language. Gives the section of that address. */
+export function startNavigation(language: Language): SectionName {
+  path = pathIn(language, language);
+  place = { section: sectionOfAddress(), opened: null };
   holdScroll();
-  // Forward, to details that were closed.
-  if (isDetailsEntry() && !place.opened) closeDetails();
-  arrive();
-});
-// Reloaded with the details open: the Report is gone.
-if (isDetailsEntry()) closeDetails();
+  window.addEventListener('popstate', () => {
+    isGoingBack = false;
+    holdScroll();
+    keepPath();
+    // Forward, to details that were closed.
+    if (isDetailsEntry() && !place.opened) closeDetails();
+    arrive();
+  });
+  // Reloaded with the details open: the Report is gone.
+  if (isDetailsEntry()) closeDetails();
+  return place.section;
+}
 
 export function usePlace(): Place {
-  return useSyncExternalStore(subscribe, () => place);
+  return useSyncExternalStore(subscribe, () => place, () => FIRST_PLACE);
+}
+
+/** Gives the page the address of another language, in the same place. Nothing is loaded. */
+export function changeAddress(from: Language, to: Language): void {
+  path = pathIn(from, to);
+  keepPath();
 }
 
 /** Where a section was scrolled when it was left. */
@@ -61,10 +85,14 @@ export function goTo(section: SectionName): void {
   arrive();
 }
 
+/** Whether a click on a link is left to the browser: a new tab or window. */
+export function isForNewTab(event: MouseEvent): boolean {
+  return event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+}
+
 /** For `onClick` of a link to a section. */
 export function followLink(event: MouseEvent, section: SectionName): void {
-  // Left to the browser: a new tab or window.
-  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (isForNewTab(event)) return;
   event.preventDefault();
   goTo(section);
 }
@@ -91,6 +119,18 @@ export function dropDetails(): void {
   if (!place.opened) return;
   if (isDetailsEntry()) closeDetails();
   show({ ...place, opened: null });
+}
+
+/** The path of a language, from the present address, which is that of `from`. */
+function pathIn(from: Language, language: Language): string {
+  return new URL(toSite(from) + FOLDERS[language], location.href).pathname;
+}
+
+/** An entry made in the other language takes the address of this one. */
+function keepPath(): void {
+  if (location.pathname === path) return;
+  history.replaceState(history.state, '', path + location.search + location.hash);
+  holdScroll();
 }
 
 function sectionOfAddress(): SectionName {

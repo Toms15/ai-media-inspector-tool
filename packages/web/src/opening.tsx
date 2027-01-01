@@ -1,7 +1,7 @@
 import { cn } from 'cn';
 import { PenLineIcon } from 'lucide-react';
 import { TOOL_NAME } from '@imprinta/report';
-import { ChooseButton, DROPPING, HAS_FOLDER_PICKER } from './choose-files.tsx';
+import { ChooseButton, DROPPING, WITH_FOLDERS, WITHOUT_FOLDERS } from './choose-files.tsx';
 import { Commands } from './commands.tsx';
 import { useTexts } from './language.ts';
 import { followLink } from './navigation.ts';
@@ -12,15 +12,20 @@ import type { ListFiles } from './use-scan.ts';
 import { VersionBadge } from './version-badge.tsx';
 
 /**
- * The name of the tool, which the header then leaves out with the version: the page has one `h1`.
+ * The name of the tool, which the header then leaves out with the version: the
+ * page has one `h1`. Under it, in the same heading, what the tool is for.
  * Smaller in a low window, where the choice of a folder must be in sight, and
  * with the text at 200% on a phone, where a word would not fit.
  */
 export function OpeningTitle() {
+  const { opening } = useTexts().page;
   return (
-    <h1 className="text-center text-3xl font-semibold tracking-tight text-balance wrap-anywhere max-[20rem]:text-2xl sm:tall:pt-4 sm:tall:text-5xl">
-      {/* On a phone the second line starts from "AI". */}
-      {TOOL_NAME.replace('AI ', 'AI\u00A0')}
+    <h1 className="grid gap-3 text-center text-balance">
+      <span className="text-3xl font-semibold tracking-tight wrap-anywhere max-[20rem]:text-2xl sm:tall:pt-4 sm:tall:text-5xl">
+        {/* On a phone the second line starts from "AI". */}
+        {TOOL_NAME.replace('AI ', 'AI\u00A0')}
+      </span>{' '}
+      <span className="sm:tall:text-xl">{opening.lead}</span>
     </h1>
   );
 }
@@ -38,11 +43,14 @@ export function Opening({ start, isDropping }: OpeningProps) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] justify-items-center gap-4 tall:gap-8">
       <div className="grid justify-items-center gap-3 text-center text-balance">
-        <p className="sm:tall:text-xl">{opening.lead}</p>
         {/* Before the buttons, so that it is read before any file is chosen. */}
         <p className="max-w-xl text-sm text-muted-foreground">{page.privacy}</p>
+        <noscript>
+          <p className="max-w-xl text-sm">{opening.noScript}</p>
+        </noscript>
         <div className="flex flex-wrap justify-center gap-2 pt-2">
-          <ChooseButton what={HAS_FOLDER_PICKER ? 'folder' : 'files'} start={start} size="lg" />
+          <ChooseButton what="folder" start={start} size="lg" className={WITH_FOLDERS} />
+          <ChooseButton what="files" start={start} size="lg" className={WITHOUT_FOLDERS} />
           <a
             href="#declare"
             className={cn(buttonVariants({ variant: 'outline', size: 'lg' }))}
@@ -55,11 +63,9 @@ export function Opening({ start, isDropping }: OpeningProps) {
       </div>
       <Empty className={cn('border p-4 tall:p-6', isDropping && DROPPING)}>
         {/* First, to be in sight without scrolling on a small phone and in a low window. */}
-        {HAS_FOLDER_PICKER && (
-          <EmptyContent>
-            <ChooseButton what="files" start={start} variant="outline" />
-          </EmptyContent>
-        )}
+        <EmptyContent className={WITH_FOLDERS}>
+          <ChooseButton what="files" start={start} variant="outline" />
+        </EmptyContent>
         <EmptyHeader>
           <EmptyTitle>{page.dropHint}</EmptyTitle>
           <EmptyDescription>{page.uploadPrompt}</EmptyDescription>
