@@ -37,6 +37,8 @@ export function App({ firstLanguage }: AppProps) {
   useLayoutEffect(() => {
     document.documentElement.lang = language;
     document.title = `${section === 'scan' ? page.about.title : page.menu.sections[section]} · ${TOOL_NAME}`;
+    // Not the `og:` tags: they are for who loads the address and reads its HTML, which has the right ones.
+    document.querySelector('meta[name=description]')?.setAttribute('content', page.about.description);
     // The HTML has the address of each language.
     const [canonical, own] = ['link[rel=canonical]', `link[hreflang=${language}]`].map((link) => document.querySelector<HTMLLinkElement>(link));
     if (canonical && own) canonical.href = own.href;

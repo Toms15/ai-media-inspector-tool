@@ -128,6 +128,7 @@ test('scans a chosen folder without any network request', async ({ page, context
     await expect(page).toHaveURL(/\/it\/#scan$/);
     await expect(page).toHaveTitle('Controlla se un’immagine dichiara l’IA · Imprinta – AI Image Provenance');
     await expect(page.locator('html')).toHaveAttribute('lang', 'it');
+    await expect(page.locator('meta[name=description]')).toHaveAttribute('content', /^Leggi i metadati/);
     await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', /\/it\/$/);
     await page.goBack();
     await expect(page).toHaveURL(/\/it\/#how$/);
@@ -389,7 +390,19 @@ test('a browser in Italian opens the page in Italian, until English is chosen', 
     await page.goBack();
     await expect(page).toHaveURL('about:blank');
 
+    // Chosen before the page's code runs, as if it never came: remembered too.
+    const code = '**/assets/*.js';
+    await page.route(code, (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
     await page.goto(address);
+    await expect(page).toHaveURL(`${address}it/`);
+    await page.getByRole('link', { name: 'English' }).click();
+    await expect(page).toHaveURL(address);
+    await page.unroute(code);
+    await page.goto('about:blank');
+    await page.goto(address);
+    await expect(page).toHaveURL(address);
+
+    await page.getByRole('link', { name: 'Italiano' }).click();
     await expect(page).toHaveURL(`${address}it/`);
     await page.getByRole('link', { name: 'English' }).click();
     await expect(page).toHaveURL(address);
