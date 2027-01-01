@@ -30,9 +30,11 @@ const NAMES = {
 
 /**
  * Loaded by the command and by the process that looks names up: a network where 8.8.8.8 is the
- * test's server and only this computer can be reached. `shorter` maps a limit to the time it lasts.
+ * test's server and only this computer can be reached. `shorter` maps a limit to the time it lasts:
+ * only for a run where nothing has to end within it, or a busy computer makes the test fail. For the
+ * others, `silent` is how the paths that get no answer start: their wait ends as soon as they are asked for.
  */
-export function network({ shorter = {}, atAnswer = '' }: { shorter?: Record<number, number>; atAnswer?: string } = {}): Record<string, string> {
+export function network({ shorter = {}, silent = null, atAnswer = '' }: { shorter?: Record<number, number>; silent?: string | null; atAnswer?: string } = {}): Record<string, string> {
   const code = `
     import dns from 'node:dns';
     import http from 'node:http';
@@ -59,7 +61,15 @@ export function network({ shorter = {}, atAnswer = '' }: { shorter?: Record<numb
     };
     const later = globalThis.setTimeout;
     const shorter = ${JSON.stringify(shorter)};
-    globalThis.setTimeout = (work, time, ...rest) => later(work, shorter[time] ?? time, ...rest);
+    const silent = ${JSON.stringify(silent)};
+    let endWait;
+    globalThis.setTimeout = (work, time, ...rest) => {
+      if (time === 30_000) endWait = work;
+      return later(work, shorter[time] ?? time, ...rest);
+    };
+    channel.subscribe('http.client.request.start', ({ request }) => {
+      if (silent !== null && request.path.startsWith(silent)) later(endWait, 0);
+    });
     channel.subscribe('http.client.response.finish', ({ request }) => { ${atAnswer} });
   `;
   return { LC_ALL: 'en_US.UTF-8', NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(code)}` };
